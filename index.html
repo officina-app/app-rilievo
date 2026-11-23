@@ -343,6 +343,7 @@
 <div id="group-draw" class="floating-menu">
   <div class="menu-item tool-item" id="ti-wall" onclick="pickTool('wall')"><span class="ti">▭</span><span class="tt"><b>Muro</b><small>Traccia i muri, un vertice dopo l'altro</small></span></div>
   <div class="menu-item tool-item" id="ti-room" onclick="pickTool('room')"><span class="ti">⬚</span><span class="tt"><b>Stanza rettangolare</b><small>Trascina un rettangolo: 4 muri e l'ambiente in un colpo</small></span></div>
+  <div class="menu-item tool-item" id="ti-roompoly" onclick="pickTool('roompoly')"><span class="ti">⬠</span><span class="tt"><b>Stanza poligonale</b><small>Tocca i vertici uno per uno e chiudi sul primo: l'ambiente con i suoi muri esterni</small></span></div>
   <div class="menu-item tool-item" id="ti-wstd" onclick="wpStdDialog()"><span class="ti">▥</span><span class="tt"><b>Spessori standard</b><small>Muri esterni e tramezze, una volta per tutto il rilievo</small></span></div>
   <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Ambiente</div><div class="grp-b">
     <div class="menu-item tool-item" id="ti-roompts" onclick="pickTool('roompts')"><span class="ti">⬠</span><span class="tt"><b>Ambiente da punti</b><small>Tocca i vertici in ordine: nel Progetto, per le stanze unite</small></span></div>
@@ -417,6 +418,7 @@
   <div class="menu-item" id="fm-path" onclick="pathToggle()"><span class="ck">☐</span> Percorso guidato<small class="md">Barra con i passi del rilievo, dalla base alla restituzione: facoltativa, si spegne quando vuoi</small></div>
   <div class="menu-item" id="fm-meta" onclick="metaDialog()">🏷 Dati del rilievo<small class="md">Indirizzo, catasto, committente e tecnico: vanno nel cartiglio e nel nome dei file</small></div>
   <div class="menu-item" id="fm-verify" onclick="verifyOpen()">✅ Verifica rilievo<small class="md">Cosa manca prima di esportare</small></div>
+  <div class="menu-item" id="fm-vtable" onclick="lkTableOpen()">🔒 Misure validate<small class="md">Tabella delle misure inserite e bloccate, con data e origine; si esporta in CSV</small></div>
   <div class="menu-item" id="fm-save" onclick="saveProject()">💾 Salva progetto (.json)<small class="md">Archivia il rilievo o passalo a un collega</small></div>
   <div class="menu-item" id="fm-open" onclick="loadProject()">📂 Apri progetto (.json)<small class="md">Riprendi un rilievo salvato</small></div>
   <div class="menu-item" id="menu-install" style="display:none" onclick="installApp()">📲 Installa app<small class="md">Icona sul telefono, funziona anche senza rete</small></div>
@@ -427,6 +429,7 @@
   <div class="menu-item" onclick="menuAction('wall')">▭ Muro da qui<small class="md">Continua a tracciare muri partendo da qui</small></div>
   <div class="menu-item" onclick="menuAction('connect')">/ Collega a…<small class="md">Linea da questo punto a un altro</small></div>
   <div class="menu-item" onclick="menuAction('measure')">📏 Misura da qui<small class="md">Distanza da questo punto a un altro</small></div>
+  <div class="menu-item" data-lock id="pt-or90" style="display:none" onclick="menuAction('or90')">∠ Mantieni ortogonalità<small class="md">Spostando un punto o cambiando una misura, gli angoli retti dell'ambiente restano a 90</small></div>
   <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Costruisci</div><div class="grp-b">
     <div class="menu-item" onclick="menuAction('circumference')">◎ Circonferenza<small class="md">Cerchio di raggio misurato: il punto nuovo sta sull'incrocio</small></div>
     <div class="menu-item" data-lock onclick="menuAction('absorb')">⟷ Riassorbi punto nella linea<small class="md">Toglie il vertice: le due linee diventano una</small></div>
@@ -484,15 +487,16 @@
 </div></div>
 <div id="quota-context" class="floating-menu ctx"><div class="ctx-in">
   <div class="menu-item" data-lock onclick="quotaMenuAction('set')">✎ Imposta misura<small class="md">Scrivi la misura rilevata: il muro si adegua</small></div>
-  <div class="menu-item"    id="qm-val"   onclick="quotaMenuAction('validate')">✔ Valida così com'è<small class="md">La misura del disegno è giusta: la quota diventa verde</small></div>
-  <div class="menu-item"    id="qm-unval" onclick="quotaMenuAction('unvalidate')">↺ Togli convalida<small class="md">Torna da verificare</small></div>
+  <div class="menu-item"    id="qm-val"   onclick="quotaMenuAction('validate')">✔ Valida così com'è<small class="md">Convalida la misura del disegno, anche se non l'hai rilevata: la quota diventa verde e si blocca</small></div>
+  <div class="menu-item"    id="qm-unval" onclick="quotaMenuAction('unvalidate')">🔓 Sblocca<small class="md">Toglie il blocco: la quota torna da verificare (il valore inserito resta nella tabella)</small></div>
   <div class="menu-item"    id="qm-reset" onclick="quotaMenuAction('reset')">⌖ Riporta la quota al suo posto<small class="md">Il numero torna accanto al muro</small></div>
 </div></div>
 <div id="amb-context" class="floating-menu ctx smart"><div class="ctx-in">
   <div class="menu-item" data-demo onclick="ambMenuAction('demo')"></div>
   <div class="menu-item" data-lock onclick="ambMenuAction('edit')">✎ Modifica ambiente<small class="md">Nome, altezza e categoria; mostra superficie e pareti</small></div>
   <div class="menu-item" data-lock id="am-move" onclick="ambMenuAction('move')">✥ Sposta ambiente<small class="md">Trascina l'ambiente con i suoi muri, liberamente: nessun aggancio e nessun vincolo</small></div>
-  <div class="menu-item" data-lock id="am-or90" onclick="ambMenuAction('or90')">∠ Mantieni angoli a 90<small class="md">Cambiando la misura di un muro gli angoli retti dell'ambiente restano a 90</small></div>
+  <div class="menu-item" data-lock id="am-refit" onclick="ambMenuAction('refit')">🧱 Rifai muri esterni<small class="md">Rimette i muri esterni sul perimetro di adesso (spessore standard); Annulla li riporta com'erano</small></div>
+  <div class="menu-item" data-lock id="am-or90" onclick="ambMenuAction('or90')">∠ Mantieni ortogonalità<small class="md">Cambiando la misura di un muro gli angoli retti dell'ambiente restano a 90</small></div>
   <div class="menu-item" data-lock id="am-vgraf" onclick="ambMenuAction('vgraf')">⌒ Volta sul disegno<small class="md">Tocchi i quattro punti d'imposta sul disegno, poi le quote</small></div>
   <div class="menu-item" data-lock id="am-volta" onclick="ambMenuAction('volta')">⌒ Volta<small class="md">A botte o a crociera: quote d'imposta e in chiave, tratteggio in pianta, H min e H max</small></div>
   <div class="menu-item" data-lock id="am-novolta" onclick="ambMenuAction('novolta')">⌓ Togli volta<small class="md">Torna al soffitto piano, con l'altezza dell'ambiente</small></div>
@@ -627,7 +631,7 @@
   <span id="sb-tool">Seleziona</span>
   <span id="sb-points">Punti: 0</span>
   <span id="sb-segments">Linee: 0</span>
-  <span id="sb-valid">Misure validate: 0/0</span>
+  <span id="sb-valid" onclick="lkTableOpen()" style="cursor:pointer" title="Tabella delle misure validate">Misure validate: 0/0</span>
   <span id="sb-dubbi" style="display:none;color:#ff4fd8;cursor:pointer" title="Seleziona i muri non assegnati (fucsia tratteggiati)" onclick="selectDubbi()"></span>
   <span id="sb-ambienti">Ambienti: 0</span>
   <span id="sb-coords">X:0.00 Y:0.00</span>
@@ -1138,14 +1142,115 @@ function hitAmbLabel(sx, sy) {
 
 // ---- quote dei muri: posizione, convalida (valida finche' la lunghezza resta quella validata)
 function segOk(g, len) { return !!g.ok && Math.abs(len - g.okLen) < 0.01; }
+// ═══ MISURE VALIDATE = BLOCCATE (2.58) ═══
+// Un segmento validato (g.ok e lunghezza uguale a g.okLen) e' bloccato: nessuna operazione ne cambia la lunghezza. Il controllo e' UNO (lkEnforce): si fa
+// l'operazione, si confrontano le lunghezze dei segmenti bloccati con quelle di prima e, se una e' cambiata, si torna indietro e si dice quale muro lo impedisce,
+// con "Sblocca e modifica" (scelta esplicita, annullabile). Sposta ambiente (traslazione rigida) non e' controllato. Il valore inserito resta nel segmento
+// (g.vr = {v valore, t data, o origine, p valore precedente, u data dello sblocco}) e si salva col progetto: e' la tabella "Misure validate".
+const LK_TOL = 0.002;
+const LK_ORIG = {imposta:'Imposta misura', loco:'In loco', valida:"Valida così com'è", tutte:'Valida tutte', precedente:'Convalidata in precedenza'};
+function lkMark(g, len, origin) {
+  const old = g.vr, prev = old && old.v!==undefined && Math.abs(old.v - len) > 0.0005 ? old.v : (old ? old.p : undefined);
+  g.ok = true; g.okLen = len; g.vr = {v:Math.round(len*1000)/1000, t:Date.now(), o:origin};
+  if (prev!==undefined) g.vr.p = prev;
+}
+function lkUnlock(g) { g.ok = false; if (g.vr) g.vr.u = Date.now(); }
+function lkKey(A, B) { return A.label < B.label ? A.label+'|'+B.label : B.label+'|'+A.label; }
+function lkMap(S) {                                              // i segmenti bloccati di uno stato (state o istantanea): chiave = etichette degli estremi
+  const m = new Map();
+  (S.segments || []).forEach(g => {
+    if (!g.ok) return; const A = S.points[g.a], B = S.points[g.b]; if (!A || !B) return;
+    const L = Math.hypot(B.x-A.x, B.y-A.y); if (Math.abs(L - g.okLen) >= 0.01) return;
+    m.set(lkKey(A, B), {A:A.label, B:B.label, len:L, val:g.okLen});
+  });
+  return m;
+}
+function lkBroken(before) {                                      // segmenti bloccati di prima la cui lunghezza adesso e' diversa (quelli spariti o spezzati non contano)
+  if (!before.size) return [];
+  const now = new Map();
+  state.segments.forEach(g => { const A = state.points[g.a], B = state.points[g.b]; if (A && B) now.set(lkKey(A, B), Math.hypot(B.x-A.x, B.y-A.y)); });
+  const out = [];
+  before.forEach((b, k) => { const L = now.get(k); if (L!==undefined && Math.abs(L - b.len) > LK_TOL) out.push({k, b, L}); });
+  return out;
+}
+function lkAsk(br, redo) {
+  const txt = br.slice(0, 3).map(x => 'muro '+x.b.A+' - '+x.b.B+' validato a '+num(x.b.val)+' m (diventerebbe '+num(x.L)+' m)').join('; ')+(br.length > 3 ? ' e altri '+(br.length-3) : '');
+  const keys = new Set(br.map(x => x.k));
+  askDialog('Misura validata e bloccata', [], "L'operazione non è stata eseguita: cambierebbe la lunghezza di un muro bloccato: "+txt+". Con «Sblocca e modifica» "+(br.length===1 ? 'sblocchi quel muro' : 'sblocchi quei muri')+" e l'operazione viene rifatta (Annulla la toglie).", () => {
+    saveHistory();
+    state.segments.forEach(g => { const A = state.points[g.a], B = state.points[g.b]; if (A && B && g.ok && keys.has(lkKey(A, B))) lkUnlock(g); });
+    if (redo) redo(); else commit('Muri sbloccati.', true);
+  }, () => { draw(); setTip('Non eseguito: '+txt+'.', 'warn'); });
+  dlgButtons('Sblocca e modifica', "Lascia com'è");
+}
+function lkEnforce(before, back, redo) {                         // true = l'operazione resta; false = annullata e proposto lo sblocco
+  const br = lkBroken(before); if (!br.length) return true;
+  back(); lkAsk(br, redo); return false;
+}
+function lkUnlockAsk(si, then) {                                 // un muro validato che si vuole cambiare apposta: prima lo si sblocca
+  const g = state.segments[si], A = g && state.points[g.a], B = g && state.points[g.b]; if (!A || !B) return;
+  askDialog('Misura validata e bloccata', [], 'Il muro '+A.label+' - '+B.label+' è validato a '+num(Math.hypot(B.x-A.x, B.y-A.y))+' m e bloccato. Vuoi sbloccarlo per cambiarne la misura? Annulla lo ribloccherà.', () => {
+    saveHistory(); lkUnlock(g); commit('Muro '+A.label+' - '+B.label+' sbloccato.', true); then();
+  }, () => draw());
+  dlgButtons('Sblocca e modifica', "Lascia com'è");
+}
+function lkWarnThen(go) {                                        // convalidare misure del disegno fuori da In loco: avviso (Non mostrare piu' ricordato nel browser)
+  if (locoOn()) { go(); return; }
+  let skip = null; try { skip = localStorage.getItem('app_rilievo_valida_avviso'); } catch (e) {}
+  if (skip==='0') { go(); return; }
+  const save = () => { const c = $id('dlg_nm'); if (c && c.checked) try { localStorage.setItem('app_rilievo_valida_avviso', '0'); } catch (e) {} };
+  askDialog('Convalida', [{label:'Non mostrare più', id:'nm', type:'check', value:''}], 'Stai convalidando misure lette dal disegno, non rilevate. Continuare?', () => { save(); go(); }, save);
+  dlgButtons('Continua', 'Annulla');
+}
+// TABELLA "Misure validate": i segmenti validati o gia' inseriti, con ambiente, misura, origine, data e stato
+function lkRows() {
+  const rows = [];
+  state.segments.forEach((g, i) => {
+    if (hid(g)) return; const A = state.points[g.a], B = state.points[g.b]; if (!A || !B || !(g.ok || g.vr)) return;
+    const len = Math.hypot(B.x-A.x, B.y-A.y), vr = g.vr || {v:g.okLen, o:'precedente'}, am = state.ambienti.find(a => live(a) && ringHasEdge(a, g.a, g.b));
+    rows.push({i, amb:am ? am.name : '-', seg:A.label+' - '+B.label, v:vr.v, o:LK_ORIG[vr.o] || vr.o,
+      t:vr.t ? new Date(vr.t).toLocaleString('it-IT', {day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'non registrata',
+      st:segOk(g, len) ? 'bloccato' : (g.ok ? 'da verificare' : 'sbloccato'), p:vr.p});
+  });
+  rows.sort((a, b) => a.amb.localeCompare(b.amb) || a.seg.localeCompare(b.seg, undefined, {numeric:true}));
+  return rows;
+}
+function lkTableOpen() {
+  hideAllMenus(); const rows = lkRows(), nb = rows.filter(r => r.st==='bloccato').length;
+  askDialog('Misure validate', [], rows.length ? nb+' bloccate su '+rows.length+'. Tocca una riga per vederla sul disegno. Una misura bloccata non cambia con nessuna operazione, finché non la sblocchi tu.' : 'Nessuna misura validata. Si valida da Imposta misura, dalla scheda In loco o con "Valida così com\'è" sul menu di una quota.', null);
+  const box = document.getElementById('dialog-fields');
+  rows.forEach(r => {
+    const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small');
+    d.className = 'vr-row'; b.textContent = (r.st==='bloccato' ? '🔒 ' : '🔓 ')+'Muro '+r.seg+' · '+num(r.v)+' m · '+r.st;
+    s.textContent = r.amb+' · '+r.o+' · '+r.t+(r.p!==undefined ? ' · prima '+num(r.p)+' m' : '');
+    d.append(b, s); d.onclick = () => lkGo(r.i); box.appendChild(d);
+  });
+  const btn = (txt, fn) => { const k = document.createElement('button'); k.type = 'button'; k.className = 'vr-all'; k.style.marginRight = '8px'; k.textContent = txt; k.onclick = fn; box.appendChild(k); };
+  if (rows.length) {
+    btn('Esporta CSV', () => { downloadCSV(fileBase()+'_misure_validate.csv', [['Ambiente', 'Muro', 'Misura (m)', 'Origine', 'Data', 'Stato', 'Misura precedente (m)']].concat(rows.map(r => [r.amb, r.seg, String(r.v).replace('.', ','), r.o, r.t, r.st, r.p!==undefined ? String(r.p).replace('.', ',') : '']))); });
+    if (nb) btn('Sblocca tutte', () => { closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null; lkUnlockAll(); });
+  }
+}
+function lkGo(si) {
+  closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null;
+  const g = state.segments[si]; if (!g) return;
+  setTool('select'); state.selSeg = new Set([si]); state.sel = null;
+  const P = [state.points[g.a], state.points[g.b]].filter(Boolean); zoomToPts(P); if (P.length) state.selAnchor = {x:P[0].x, y:P[0].y};
+  draw();
+}
+function lkUnlockAll() {
+  askDialog('Sblocca tutte le misure', [], 'Tutte le misure validate tornano modificabili: restano nella tabella come "sbloccato", con il valore inserito. Annulla le ribloccherà.', () => {
+    saveHistory(); let n = 0;
+    state.segments.forEach(g => { const A = state.points[g.a], B = state.points[g.b]; if (A && B && segOk(g, Math.hypot(B.x-A.x, B.y-A.y))) { lkUnlock(g); n++; } });
+    commit(n+' misure sbloccate.', true);
+  }, () => draw());
+  dlgButtons('Sblocca tutte', 'Annulla');
+}
 // 2.57: punti nello stesso posto del punto trascinato (entro 1 mm) che si muovono con lui. Mai i punti di un ALTRO ambiente (ogni ambiente ha i suoi punti)
-// ne' quelli degli ambienti parametrici: restano dove sono
 function dragCo(i) {
-  const P = state.points[i], par = new Set(), mine = state.ambienti.filter(a => a.indices.includes(i)); if (!P) return [];
-  state.ambienti.forEach(a => { if (a.wt && !a.wpx) a.indices.forEach(k => par.add(k)); });
-  if (par.has(i)) return [];
+  const P = state.points[i], mine = state.ambienti.filter(a => a.indices.includes(i)); if (!P) return [];
   const r = []; state.points.forEach((Q, k) => {
-    if (k===i || !Q || hid(Q) || locked(Q) || par.has(k) || Math.abs(Q.x-P.x) >= 0.001 || Math.abs(Q.y-P.y) >= 0.001) return;
+    if (k===i || !Q || hid(Q) || locked(Q) || Math.abs(Q.x-P.x) >= 0.001 || Math.abs(Q.y-P.y) >= 0.001) return;
     if (state.ambienti.some(a => a.indices.includes(k) && !mine.includes(a))) return;            // appartiene a un altro ambiente
     r.push(k);
   });
@@ -1190,7 +1295,8 @@ function ambDetachPoint(i, keep) {
   return n;
 }
 // 2.57 ANGOLI A 90: un ambiente a linee con tutti gli angoli retti (tolleranza 2 gradi) li mantiene quando cambia la lunghezza di un muro (setWallLength):
-// i punti vicini seguono e l'angolo resta retto. Si toglie per ambiente dal suo menu (campo `no90`). Il trascinamento dei punti resta libero.
+// i punti vicini seguono e l'angolo resta retto. 2.58: acceso solo sugli ambienti NUOVI (campo `or90`, messo alla creazione se gli angoli sono retti); gli ambienti dei
+// progetti caricati restano com'erano (spenti, salvo `or90` gia' nel file); si accende e spegne per ambiente dal suo menu. Il trascinamento dei punti resta libero.
 // Se un angolo non si puo' mantenere non blocca nulla: quel muro segue il movimento normalmente.
 const ORTHO_COS = Math.sin(2*Math.PI/180), ORTHO_COL = Math.cos(2*Math.PI/180);
 function orthoAng(O, P, Q) {                                   // |coseno| dell'angolo in O tra O->P e O->Q
@@ -1198,14 +1304,15 @@ function orthoAng(O, P, Q) {                                   // |coseno| dell'
   const ax = P.x-O.x, ay = P.y-O.y, bx = Q.x-O.x, by = Q.y-O.y, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
   return la < 1e-6 || lb < 1e-6 ? 1 : Math.abs(ax*bx + ay*by)/(la*lb);
 }
-function roomOrtho(a) {                                        // tutti gli angoli a 90 (o 270) gradi; i punti allineati non contano
-  const P = a.indices.map(i => state.points[i]), n = P.length;
+function roomOrtho(a, pts) {                                   // tutti gli angoli a 90 (o 270) gradi; i punti allineati non contano (pts = altri punti, es. di un file da migrare)
+  const PT = pts || state.points, P = a.indices.map(i => PT[i]), n = P.length;
   if (n < 3 || P.some(p => !p)) return false;
   let r = false;
   for (let k = 0; k < n; k++) { const c = orthoAng(P[k], P[(k+n-1)%n], P[(k+1)%n]); if (c > ORTHO_COS && c < ORTHO_COL) return false; if (c <= ORTHO_COS) r = true; }
   return r;
 }
-function or90(a) { return !!a && !a.no90 && !a.wt && roomOrtho(a); }       // gli ambienti parametrici (wt) hanno il loro solver
+function or90(a) { return !!a && a.or90===true && !a.no90 && roomOrtho(a); }
+function or90Init(a) { if (a && roomOrtho(a)) a.or90 = true; }                     // ambiente nuovo con angoli retti: li mantiene di norma
 function orthoOn() { const s = new Set(); state.ambienti.forEach(a => { if (or90(a)) a.indices.forEach(i => s.add(i)); }); return s; }
 // sposta i punti seeds [[i, dx, dy]] e fa seguire i vicini ad angolo retto: il vicino scorre sull'altro suo muro (il muro tra i due non ruota, gli angoli restano
 // a 90). Si propaga finche' serve. Un punto mosso a mano fa seguire i vicini solo se ha lui un angolo retto. Ritorna le posizioni di prima (keepBack le rimette)
@@ -1274,7 +1381,12 @@ function drawQuota(i) {
   ctx.save(); ctx.translate(q.cx, q.cy); ctx.rotate(q.ang);
   ctx.fillStyle = q.ok ? C.quotaOk : C.quota; ctx.font = quoteFont();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  haloText(q.txt, 0, 0); ctx.restore();
+  haloText(q.txt, 0, 0);
+  if (q.ok && !PRINT) {                                    // lucchetto sobrio a sinistra della quota bloccata (solo a video)
+    const x0 = -q.w/2 - 8; ctx.strokeStyle = C.quotaOk; ctx.fillStyle = C.quotaOk; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(x0, -1, 2.3, Math.PI, 0); ctx.stroke(); ctx.fillRect(x0-3.3, -1, 6.6, 5);
+  }
+  ctx.restore();
 }
 function updateValid() {
   if (PRINT) return;
@@ -2515,12 +2627,13 @@ function wallThickMenuAction(only) {
     sm ? 'Ora: '+sm.full+'.' : '',
     mixT || mixS ? 'Dove vedi "diversi" o vuoto, i muri hanno valori differenti: lasciandolo così restano invariati.' : '',
     !compiled && last ? 'Proposti i valori dell\'ultimo muro compilato.' : '',
+    !mixS && !d.thick && d.commType ? 'Spessore proposto: lo standard del tipo (Disegna > Spessori standard).' : '',
     nd ? 'Tipo proposto dall\'app, da validare: OK lo conferma.' : '',
   ].filter(Boolean).join(' ');
   askDialog('Spessore e tipo muro'+(idxs.length>1 ? ' ('+idxs.length+')' : ''), [
     {label:'Tipo', id:'ct', type:'select', value: mixT ? '__keep' : (d.commType||''), options: mixT ? [{value:'__keep', label:'(diversi: non cambiare)'}].concat(WALL_TYPES) : WALL_TYPES},
-    {label:'Spessore (m)'+(mixS ? ' - diversi, vuoto = invariato' : ''), id:'th', value: mixS ? '' : (d.thick ? String(d.thick) : ''), type:'number'},
-  ], hint, v => {
+    {label:'Spessore (m)'+(mixS ? ' - diversi, vuoto = invariato' : ''), id:'th', value: mixS ? '' : (d.thick ? String(d.thick) : (d.commType ? String(wpStdOfType(d.commType)) : '')), type:'number'},
+  ], hint, v => { const run = () => {
     const th = parseFloat(v.th), now = Date.now();
     saveHistory();
     // la classe vale per il muro intero: anche per l'altra faccia (se non e' bloccata nel Progetto)
@@ -2529,12 +2642,13 @@ function wallThickMenuAction(only) {
     [...all].forEach(i => { const g = state.segments[i]; if (v.ct!=='__keep') g.commType = v.ct || undefined; delete g.cv; delete g.cvOp; g.wt = now; });
     let plain = [];
     if (isFinite(th) && th>0) {
-      plain = wallSetThick(wpThickFromMenu(idxs, th), th);                                         // lo spessore si disegna: la linea opposta si sposta (o nasce) a quella distanza
+      plain = wallSetThick(idxs, th);                                                               // lo spessore si disegna: la linea opposta si sposta (o nasce) a quella distanza
       plain.forEach(i => { const g = state.segments[i]; if (g) { g.thick = th; delete g.thAuto; } });     // dove non si puo' disegnare resta solo scritto
     }
-    wpThickAfter(); autoWallThick();
+    if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), run)) return;     // un muro validato non cambia
+    autoWallThick();
     commit('Spessore/tipo aggiornato su '+idxs.length+' mur'+(idxs.length>1 ? 'i' : 'o')+(plain.length ? '; su '+plain.length+' non c\'e\' una linea da spostare: spessore solo scritto.' : '.'), true);
-  });
+  }; run(); });
 }
 
 // Codice delle Valutazioni Immobiliari - Tecnoborsa (V/VI edizione): coefficienti di ragguaglio per la superficie commerciale.
@@ -2836,8 +2950,9 @@ function ambMenuAction(action) {
   const amb = state.ambienti[s.idx]; if (!amb) return;
   if (action==='demo') { setDemo([], [], [s.idx], amb.fase!=='demo'); return; }
   if (action==='move') { moveRoomStart(s.idx); return; }
-  if (action==='or90') {                                   // 2.57: interruttore; il campo e' solo `no90` (acceso di norma se gli angoli sono retti)
-    saveHistory(); const on = !!amb.no90; if (on) delete amb.no90; else amb.no90 = true;
+  if (action==='refit') { hideAllMenus(); wpRefit(s.idx); return; }
+  if (action==='or90') {                                   // interruttore per ambiente: campo `or90` (acceso di norma solo sui nuovi)
+    saveHistory(); const on = !or90(amb); delete amb.no90; if (on) amb.or90 = true; else delete amb.or90;
     commit(on ? amb.name+': angoli retti mantenuti quando cambi la misura di un muro.' : amb.name+': angoli liberi, non si mantengono a 90 quando cambi le misure.');
     return;
   }
@@ -3244,6 +3359,7 @@ const TIPS = {
   label:    'Clicca per l\'etichetta. In Seleziona la trascini e col doppio click la modifichi.',
   pencil:   'Trascina per disegnare a mano libera.',
   roompts:  'Tocca i vertici dell\'ambiente in ordine, poi di nuovo il primo per chiuderlo. Nel Progetto serve per le stanze unite o divise.',
+  roompoly: "Tocca i vertici della stanza uno per uno (si agganciano ai punti e agli angoli della base), poi di nuovo il primo per chiudere. Nasce l'ambiente con punti suoi, si aggancia alle stanze vicine e propone i muri esterni.",
   paste:    'Tocca dove posare la copia: l\'angolo in basso a sinistra va nel punto toccato (o sul punto più vicino). Esc per annullare.',
   pasteOp:  'Tocca i muri dove incollare il serramento copiato, uno dopo l\'altro: stesse misure e dati energetici, numero nuovo. Esc per finire.',
   inherit:  'Tocca il muro, il serramento o l’ambiente da cui prendere le proprietà; poi tocca gli elementi dello stesso tipo che le ricevono. Nel vuoto: cambi sorgente, di nuovo nel vuoto finisci.',
@@ -3251,9 +3367,9 @@ const TIPS = {
 };
 
 // strumento attivo: il pulsante del suo gruppo ne prende icona e nome, la voce nella lista si evidenzia
-const TOOL_ICON  = {volta:'⌒', tratto:'┈', arco:'⌒', paste:'⎗', pasteOp:'⎗', inherit:'⇉', boundary:'⬚', roompts:'⬠',wall:'▭', room:'⬚', point:'+', connect:'/', trilatere:'◎', measure:'📏', split:'✂', opening:'🚪', pilastro:'▪', stair:'🪜', stairq:'🪜', spiral:'🌀', cline:'╱', ccircle:'○', csquare:'□', label:'🏷', pencil:'✏'};
-const TOOL_NAME  = {volta:'Volta', tratto:'Tratteggio', arco:'Arco', paste:'Incolla', pasteOp:'Incolla serramento', inherit:'Eredita proprietà', boundary:'Ambiente da area', roompts:'Ambiente da punti',wall:'Muro', room:'Stanza', point:'Punto', connect:'Collega', trilatere:'Trilatera', measure:'Misura', split:'Spezza', opening:'Serramento', pilastro:'Pilastro', stair:'Scala', stairq:'Scala da 4 punti', spiral:'Chiocciola', cline:'Linea di costruzione', ccircle:'Cerchio di costruzione', csquare:'Quadrato di costruzione', label:'Etichetta', pencil:'Matita'};
-const TOOL_GROUP = {pasteOp:'edit', paste:'edit', inherit:'edit', split:'edit', boundary:'draw', roompts:'draw',wall:'draw', room:'draw', point:'draw', connect:'draw', trilatere:'draw', measure:'draw', tratto:'draw', arco:'draw', pencil:'draw', opening:'ins', volta:'ins', pilastro:'ins', stair:'ins', stairq:'ins', spiral:'ins', cline:'draw', ccircle:'draw', csquare:'draw', label:'ins'};
+const TOOL_ICON  = {volta:'⌒', tratto:'┈', arco:'⌒', paste:'⎗', pasteOp:'⎗', inherit:'⇉', boundary:'⬚', roompts:'⬠', roompoly:'⬠',wall:'▭', room:'⬚', point:'+', connect:'/', trilatere:'◎', measure:'📏', split:'✂', opening:'🚪', pilastro:'▪', stair:'🪜', stairq:'🪜', spiral:'🌀', cline:'╱', ccircle:'○', csquare:'□', label:'🏷', pencil:'✏'};
+const TOOL_NAME  = {volta:'Volta', tratto:'Tratteggio', arco:'Arco', paste:'Incolla', pasteOp:'Incolla serramento', inherit:'Eredita proprietà', boundary:'Ambiente da area', roompts:'Ambiente da punti', roompoly:'Stanza poligonale',wall:'Muro', room:'Stanza', point:'Punto', connect:'Collega', trilatere:'Trilatera', measure:'Misura', split:'Spezza', opening:'Serramento', pilastro:'Pilastro', stair:'Scala', stairq:'Scala da 4 punti', spiral:'Chiocciola', cline:'Linea di costruzione', ccircle:'Cerchio di costruzione', csquare:'Quadrato di costruzione', label:'Etichetta', pencil:'Matita'};
+const TOOL_GROUP = {pasteOp:'edit', paste:'edit', inherit:'edit', split:'edit', boundary:'draw', roompts:'draw', roompoly:'draw',wall:'draw', room:'draw', point:'draw', connect:'draw', trilatere:'draw', measure:'draw', tratto:'draw', arco:'draw', pencil:'draw', opening:'ins', volta:'ins', pilastro:'ins', stair:'ins', stairq:'ins', spiral:'ins', cline:'draw', ccircle:'draw', csquare:'draw', label:'ins'};
 const GROUP_DEF  = {draw:{icon:'📐', name:'Disegna'}, ins:{icon:'🧱', name:'Inserisci'}, edit:{icon:'🛠', name:'Modifica'}};
 function markTool(t) {
   document.querySelectorAll('.tool-btn, .tool-item').forEach(b => b.classList.remove('active'));
@@ -3280,7 +3396,7 @@ function setTool(t) {
   state.wallOrigin=null; state.wallPreview=null; state.wallSnapAngle=null; state.wallSnapPoint=null;
   state.openingDrag=null; state.drag=null; state.rectDraw=null; state.roomDraw=null; state.selBox=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null;
   state.stairPts=null; state.spiralC=null; state.spiralPrev=null; state.cPick=null; state.cPrev=null;
-  state.multi=false; state.moveSel=false; state.roomPts=null; state.inherit=null; state.merge=null; state.moveRoom=null;
+  state.multi=false; state.moveSel=false; state.roomPts=null; state.polyPts=null; state.inherit=null; state.merge=null; state.moveRoom=null;
   state.moveBase=false; state.handMode=false;       // cambiare strumento chiude lo spostamento della base e la mano: altrimenti ogni tocco li ripete
   if (state.pencilCurrent) {
     if (state.pencilCurrent.pts.length>1) { saveHistory(); state.pencilLines.push(state.pencilCurrent); }
@@ -3453,8 +3569,9 @@ function dragPointTo(i, w, sx, sy) {
   }
   const js = jointSlide(i, x, y); if (js) { x = js.x; y = js.y; text = 'scorre lungo il muro esistente'; }
   // trascinamento libero: si muove il punto (con i punti nello stesso posto), nessun vincolo e nessun vicino che segue
-  const mx = x-P.x, my = y-P.y; P.x = x; P.y = y;
-  co.forEach(k => { const p = state.points[k]; if (p) { p.x += mx; p.y += my; } });
+  const mx = x-P.x, my = y-P.y;
+  if ((mx || my) && orthoOn().has(i)) keepMove([[i, mx, my]].concat(co.map(k => [k, mx, my])));     // ambiente con ortogonalita' mantenuta: i vicini scorrono ad angolo retto
+  else { P.x = x; P.y = y; co.forEach(k => { const p = state.points[k]; if (p) { p.x += mx; p.y += my; } }); }
   if (text) { si.textContent=text; si.style.display='block'; } else si.style.display='none';
   const t=w2s(x,y); setAssist(sx,sy,{corner,guides,marks,tx:t.x,ty:t.y});
 }
@@ -3532,11 +3649,7 @@ function finishWall(noSplit) {
   let target = state.wallSnapPoint;
   if (target===null && Math.hypot(P.x-O.x, P.y-O.y) < 0.02) return;
   const Pt = target!==null && state.points[target] ? state.points[target] : P;
-  if (!noSplit) {                                    // la linea attraversa un ambiente parametrico da lato a lato: prima si propone "Spezza e crea ambiente"
-    const sc = splitCand(O, Pt, true);
-    if (sc) { splitAsk(sc, {P:{x:P.x, y:P.y}, target}); return; }
-  }
-  const npc = splitCand(O, Pt, false);               // ambiente non parametrico: se dopo il muro non e' diviso, si propone dopo
+  const npc = noSplit ? null : splitCand(O, Pt);       // se dopo il muro la linea attraversa un ambiente senza dividerlo, si propone dopo "Spezza e crea ambiente"
   saveHistory(); state.history[state.history.length-1].wo = state.wallOrigin;   // Annulla riparte da questo vertice
   const swapped = twinRemoveFor(state.wallOrigin, P, target);                    // seconda faccia disegnata a mano: la automatica sparisce prima
   if (swapped) { state.wallOrigin = swapped.o; target = swapped.t; }             // i punti tolti spostano gli indici
@@ -3563,21 +3676,19 @@ function finishWall(noSplit) {
   if (npc && !asked && !$id('dialog-overlay').classList.contains('show') && splitStillInside(npc)) splitAskNP(npc);
 }
 // ═══ SPEZZA E CREA AMBIENTE (2.47): un muro disegnato che attraversa un ambiente da un lato all'altro (o che parte da un lato e finisce su un altro)
-// lo divide. Ambiente parametrico: due ambienti parametrici separati da una tramezza standard, legati (la linea e' l'asse della tramezza);
-// non parametrico: le linee si spezzano nei punti d'incrocio e nascono i due ambienti, come un muro che arriva sui lati.
+// lo divide: le linee si spezzano nei punti d'incrocio e nascono i due ambienti, come un muro che arriva sui lati.
 // Si propone solo se la parte della linea dentro l'ambiente va da contorno a contorno e lascia due parti vere (almeno 0,5 m² l'una).
 function splitPieces(poly, h0, h1) {                 // le due parti del poligono tagliato dalla corda h0 -> h1 (h = {X, k: lato})
   const n = poly.length, walk = (ha, hb) => { const out = [ha.X]; for (let k = (ha.k+1)%n, g = 0; g <= n; k = (k+1)%n, g++) { out.push(poly[k]); if (k===hb.k) break; } out.push(hb.X); return out; };
   const clean = pts => pts.filter((p, i) => { const q = pts[(i+pts.length-1)%pts.length]; return Math.hypot(p.x-q.x, p.y-q.y) > 0.001; });
   return [clean(walk(h0, h1)), clean(walk(h1, h0))];
 }
-function splitCand(O, P, wantParam) {
+function splitCand(O, P) {
   const dx = P.x-O.x, dy = P.y-O.y, L = Math.hypot(dx, dy); if (L < 0.3) return null;
   const ux = dx/L, uy = dy/L, ext = WELD_UNDERSHOOT;
-  const par = new Set(); try { wpRooms(false).forEach(R => { if (!locked(R.a)) par.add(R.a); }); } catch (err) {}
   let best = null;
   state.ambienti.forEach((a, ai) => {
-    if (!live(a) || hid(a) || locked(a) || a.indices.length < 3 || par.has(a)!==wantParam) return;
+    if (!live(a) || hid(a) || locked(a) || a.indices.length < 3) return;
     const poly = a.indices.map(i => state.points[i]); if (poly.some(p => !p)) return;
     const hits = [];
     for (let k = 0; k < poly.length; k++) {
@@ -3616,18 +3727,7 @@ function drawSplitMark() {
   ctx.restore();
 }
 function dlgButtons(ok, no) { $id('dialog-confirm').textContent = ok; $id('dialog-cancel').textContent = no; }
-// ambiente parametrico: si chiede il nome del nuovo ambiente, "Solo la linea" disegna il muro come prima
-function splitAsk(sc, cont) {
-  state.splitMark = [sc.X1, sc.X2]; draw();
-  const nm0 = freeAmbName(), t = Math.round(wpStd().int*100);
-  askDialog('Spezza e crea ambiente', roomNameFields(nm0),
-    'La linea attraversa '+sc.a.name+' da un lato all\'altro. Diventano due ambienti parametrici separati da una tramezza di '+t+' cm, con la linea come asse. '+sc.a.name+' tiene nome, altezza e categoria nella parte più grande; qui scegli il nome della nuova. "Solo la linea" disegna il muro come prima.', v => {
-      state.splitMark = null;
-      try { splitParamDo(sc, roomNameRead(v, null, nm0)); } catch (err) { console.error('spezza ambiente', err); setTip('Non riesco a dividere l\'ambiente: '+err.message, 'warn'); draw(); }
-    }, () => { state.splitMark = null; state.wallPreview = cont.P; state.wallSnapPoint = cont.target; finishWall(true); });
-  roomNameUI(); dlgButtons('Spezza e crea ambiente', 'Solo la linea');
-}
-// ambiente non parametrico attraversato da una linea che non lo divide: si spezzano le linee negli incroci e si dividono gli ambienti
+// ambiente attraversato da una linea che non lo divide: si spezzano le linee negli incroci e si dividono gli ambienti
 function splitAskNP(sc) {
   state.splitMark = [sc.X1, sc.X2]; draw();
   askDialog('Spezza e crea ambiente', [], 'La linea attraversa '+sc.a.name+' ma non lo divide. Spezzo le linee nei punti d\'incrocio e creo i due ambienti?', () => {
@@ -3665,84 +3765,6 @@ function splitNPDo(sc) {
   if (!asked) checkClosedPolygon(n2, gk);
   state.wallOrigin = null;
   commit('Linee spezzate negli incroci: ambiente diviso. '+wn.join(' '));
-}
-// ambiente parametrico diviso in due: la corda X1-X2 e' l'asse della tramezza standard. Le due facce si ottengono spostando la corda di mezza
-// tramezza per parte, con gli estremi che scorrono sui lati dell'ambiente; il tratto di contorno tra le due facce sparisce
-function splitParamDo(sc, nm) {
-  const a = sc.a, t = wpStd().int, R0 = wpRing(a); if (!R0) throw new Error('forma non valida');
-  const wt0 = (a.wt || []).slice(), poly = sc.poly, n = poly.length, ux = sc.ux, uy = sc.uy, nL = {x:-uy, y:ux};
-  const hitAt = (X, off) => {                         // la retta della corda spostata di off: incrocio col contorno piu' vicino a X
-    const B0 = {x:X.x+nL.x*off, y:X.y+nL.y*off}; let best = null;
-    for (let k = 0; k < n; k++) {
-      const A = poly[k], B = poly[(k+1)%n], ex = B.x-A.x, ey = B.y-A.y, den = ux*ey - uy*ex; if (Math.abs(den) < 1e-9) continue;
-      const s = ((A.x-B0.x)*ey - (A.y-B0.y)*ex)/den, tt = ((A.x-B0.x)*uy - (A.y-B0.y)*ux)/den;
-      if (tt < -1e-9 || tt > 1+1e-9) continue;
-      const Y = {x:B0.x+ux*s, y:B0.y+uy*s}, d = Math.hypot(Y.x-X.x, Y.y-X.y);
-      if (!best || d < best.d) best = {x:Y.x, y:Y.y, d};
-    }
-    if (!best || best.d > Math.max(0.5, 4*t)) throw new Error('lato troppo inclinato vicino all\'incrocio');
-    return best;
-  };
-  const Y = {L1:hitAt(sc.X1, t/2), L2:hitAt(sc.X2, t/2), R1:hitAt(sc.X1, -t/2), R2:hitAt(sc.X2, -t/2)};
-  if (Math.hypot(Y.L1.x-Y.L2.x, Y.L1.y-Y.L2.y) < 0.2 || Math.hypot(Y.R1.x-Y.R2.x, Y.R1.y-Y.R2.y) < 0.2) throw new Error('parte troppo piccola');
-  saveHistory();
-  try { splitParamCore(sc, nm, a, t, R0, wt0, Y); }
-  catch (err) { restore(state.history.pop()); throw err; }            // niente a meta': si torna a prima
-}
-function splitParamCore(sc, nm, a, t, R0, wt0, Y) {
-  const fase = a.fase, oIdx = state.wallOrigin, idx = {};
-  // i quattro punti nuovi entrano nel contorno: spezzano il lato (e la sua linea) dove cadono
-  const insert = P => {
-    const r = a.indices, m = r.length;
-    for (let k = 0; k < m; k++) { const V = state.points[r[k]]; if (Math.hypot(V.x-P.x, V.y-P.y) < 0.001) return r[k]; }
-    for (let k = 0; k < m; k++) {
-      const i = r[k], j = r[(k+1)%m], A = state.points[i], B = state.points[j], L2 = (B.x-A.x)**2 + (B.y-A.y)**2; if (L2 < 1e-10) continue;
-      const tt = ((P.x-A.x)*(B.x-A.x) + (P.y-A.y)*(B.y-A.y))/L2; if (tt <= 0 || tt >= 1) continue;
-      if (Math.abs((P.x-A.x)*(B.y-A.y) - (P.y-A.y)*(B.x-A.x))/Math.sqrt(L2) > 0.002) continue;
-      const si = state.segments.findIndex(g => (g.a===i && g.b===j) || (g.a===j && g.b===i));
-      if (si >= 0) { const g = state.segments[si]; return splitSegCore(si, g.a===i ? tt : 1-tt).n; }
-      const np = newPoint(P.x, P.y); state.points[np].fase = fase; r.splice(k+1, 0, np); return np;
-    }
-    throw new Error('punto fuori dal contorno');
-  };
-  ['L1','R1','L2','R2'].forEach(key => { idx[key] = insert(Y[key]); });
-  const ring = a.indices.slice(), m = ring.length, pos = v => ring.indexOf(v);
-  const fwd = (u, v) => { const out = []; for (let k = pos(u), g = 0; g <= m; k = (k+1)%m, g++) { out.push(ring[k]); if (ring[k]===v) break; } return out; };
-  const pick = (u, v, bad) => { const p1 = fwd(u, v), p2 = fwd(v, u); return !p1.some(x => bad.includes(x)) ? p1 : !p2.some(x => bad.includes(x)) ? p2 : null; };
-  const pL = pick(idx.L1, idx.L2, [idx.R1, idx.R2]), pR = pick(idx.R1, idx.R2, [idx.L1, idx.L2]);
-  if (!pL || !pR || pL.length < 3 || pR.length < 3) throw new Error('divisione non riuscita');
-  const inP = new Set(pL.concat(pR)), edgeIn = (p, u, v) => p.some((x, k) => k < p.length-1 && ((x===u && p[k+1]===v) || (x===v && p[k+1]===u)));
-  const segDel = new Set(), ptsDel = new Set();
-  for (let k = 0; k < m; k++) {                       // tratti del contorno tra le due facce: spariscono, con i loro vertici
-    const u = ring[k], v = ring[(k+1)%m]; if (edgeIn(pL, u, v) || edgeIn(pR, u, v)) continue;
-    const si = state.segments.findIndex(g => (g.a===u && g.b===v) || (g.a===v && g.b===u)); if (si >= 0) segDel.add(si);
-  }
-  ring.forEach(v => { if (!inP.has(v)) ptsDel.add(v); });
-  const lostOps = state.openings.filter(o => segDel.has(o.segIdx)).length;
-  state.segments.push({a:pL[0], b:pL[pL.length-1], fase}, {a:pR[0], b:pR[pR.length-1], fase});      // le due facce della tramezza
-  const ptsOf = p => p.map(i => state.points[i]), aL = Math.abs(shoelace(ptsOf(pL))), aR = Math.abs(shoelace(ptsOf(pR)));
-  const big = aL >= aR ? pL : pR, small = aL >= aR ? pR : pL;
-  let rid = 1; state.ambienti.forEach(x => { if (x.rid >= rid) rid = x.rid + 1; });
-  const wtFor = ids => {                              // spessori dei lati: quelli del lato originale su cui stanno; la faccia nuova come una stanza nuova
-    const Rn = wpRing({indices:ids}); if (!Rn) return null;
-    return Rn.S.map(s => {
-      const mx = (s.p.x+s.q.x)/2, my = (s.p.y+s.q.y)/2;
-      const j = R0.S.findIndex(o => Math.abs(o.ux*s.uy - o.uy*s.ux) < 1e-3 && Math.abs((mx-o.p.x)*o.uy - (my-o.p.y)*o.ux) < 0.002);
-      return j >= 0 && wt0[j]!=null ? +wt0[j] : wpStd().ext;
-    });
-  };
-  const nb = {indices:small, name:nm, h:a.h, color:AMB_COLORS[state.ambienti.length % AMB_COLORS.length], category:a.category, fase, rid};
-  a.indices = big; delete a.lo; delete a.lk; delete a.ext;           // 2.50: lati cambiati, lucchetti e tipi dei lati non valgono piu' (le quote convalidate restano)
-  a.wt = wtFor(big) || a.wt; nb.wt = wtFor(small) || small.map(() => wpStd().ext);
-  state.ambienti.push(nb);
-  if (oIdx!==null && state.points[oIdx] && !state.segments.some(g => g.a===oIdx || g.b===oIdx) && !state.ambienti.some(x => x.indices.includes(oIdx)) && !state.points[oIdx].note && !state.points[oIdx].photo) ptsDel.add(oIdx);   // il punto da cui partiva la linea, rimasto da solo
-  state.wallOrigin = null; state.wallPreview = null; state.wallSnapPoint = null; clearAssist();
-  const aRid = a.rid;
-  if (segDel.size || ptsDel.size) removeItems(ptsDel, segDel, new Set());
-  const A2 = state.ambienti.find(x => x.rid===aRid), B2 = state.ambienti.find(x => x.rid===rid);
-  if (A2) wpStamp(A2); if (B2) wpStamp(B2); wpIds(); wpAnchor();       // serramenti sulle facce esterne: riferiti ai lati nuovi
-  const fixed = wpRooms(false).map(R => R.rid);
-  wpApply(fixed, (A2 ? A2.name : 'L\'ambiente')+' diviso: nasce '+(B2 ? B2.name : nm)+' ('+(B2 ? ambNet(B2).toFixed(2) : '?')+' m²), tramezza di '+Math.round(t*100)+' cm sull\'asse della linea. Sono legati: lo spessore si cambia toccando il muro.'+(lostOps ? ' Attenzione: '+lostOps+(lostOps===1 ? ' serramento stava' : ' serramenti stavano')+' proprio dove nasce la tramezza ed è stato tolto.' : ''), rid);
 }
 // ── Muri disegnati a mano che si innestano nel disegno (tramezze) ──────────────────────────────────────────────
 // Una linea nuova non resta sovrapposta alle altre: (1) un estremo che cade sulla linea di un muro la spezza in quel punto e si
@@ -4247,6 +4269,13 @@ function drawRoomPreview() {
     ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.setLineDash([6,4]); ctx.beginPath();
     sp.forEach((q,j) => j ? ctx.lineTo(q.x,q.y) : ctx.moveTo(q.x,q.y)); ctx.stroke(); ctx.restore();
   }
+  if (state.polyPts && state.polyPts.length) {          // Stanza poligonale: i vertici gia' toccati
+    const sp = state.polyPts.map(q => w2s(q.x, q.y));
+    ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.fillStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.setLineDash([6,4]); ctx.beginPath();
+    sp.forEach((q,j) => j ? ctx.lineTo(q.x,q.y) : ctx.moveTo(q.x,q.y)); ctx.stroke(); ctx.setLineDash([]);
+    sp.forEach((q,j) => { ctx.beginPath(); ctx.arc(q.x, q.y, j===0 ? 11 : 5, 0, Math.PI*2); if (j===0) ctx.stroke(); else ctx.fill(); });
+    ctx.restore();
+  }
   const r = state.roomDraw; if (!r) return;
   const a = w2s(r.x0, r.y0), b = w2s(r.x1, r.y1);
   ctx.save();
@@ -4260,30 +4289,23 @@ function drawRoomPreview() {
   ctx.restore();
 }
 // ═══════════════════════════════════════════════════════════
-//  MURI PARAMETRICI (2.46). L'ambiente e' la figura primaria: le sue misure nette non si toccano mai. Il muro e' derivato:
-//  - lato che guarda fuori: spessore `a.wt[k]` (k = lato vero, vedi wpRing) e faccia esterna generata (linee `mo`, rebuildWalls);
-//  - lato affacciato al lato di un altro ambiente: tramezza = legame in `state.wlinks` {a, b, ka, kb, t, lk}, t = spessore voluto,
-//    lk = misurato (non cede). Le stanze sono corpi rigidi che traslano: wpSolve le sposta finche' gli spessori tornano; se non
-//    possono tornare tutti, il residuo va sulle tramezze non misurate e si vede sul disegno ("10+2").
-//  Nessun oggetto muro salvato e nessun vincolo sul filo esterno. Un ambiente modificato a mano perde la parametricita' (`a.wpx`):
-//  resta nel disegno dei muri ma non ha piu' maniglie ne' legami, e porta un segno. Campi tutti facoltativi nel .json.
+//  AMBIENTI (2.58). I muri NON sono piu' derivati dall'ambiente: sono linee normali, disegnate e modificabili come tutte le altre.
+//  Nessuno spessore per lato, nessuna maniglia, nessun muro generato o rigenerato. Restano:
+//  - la PROPOSTA una tantum: creando una Stanza i lati che guardano fuori ricevono il muro esterno standard (linea parallela a spessore standard,
+//    tipo Esterno), e "Spessore e tipo" propone lo spessore standard del tipo se il muro non ne ha; poi sono linee come le altre;
+//  - l'aggancio della stanza nuova a un'altra vicina (tramezza standard, lati a filo), annullabile con un tocco;
+//  - Sposta ambiente (libero), Rilievo in loco (scheda con le misure nette: si sposta un lato solo, il perimetro resta fermo).
+//  - "Rifai muri esterni" (menu ambiente, comando esplicito, un passo di Annulla): toglie le facce proposte prima (campo `fo` = numero della stanza, sulle
+//    linee e sui punti creati dalla proposta; mai quelle con serramenti) e le rifa' sul perimetro di adesso. Non e' una rigenerazione automatica.
+//  Campi dell'ambiente: `st` = creato con Stanza (rettangolare o poligonale, o Stanza dei progetti vecchi): solo per queste la scheda In loco;
+//  `or90` = mantiene gli angoli retti in Imposta misura (acceso alla creazione se gli angoli sono retti, spento nei progetti caricati).
+//  Gli spessori standard (`state.wstd` {ext, int, sc}, facoltativo nel .json) sono solo i valori proposti.
 // ═══════════════════════════════════════════════════════════
-if (!state.wlinks) state.wlinks = [];
 const WP_COL = 0.003;                                     // vertice allineato entro 3 mm: non e' uno spigolo
-const wpR2 = v => Math.round(v*100)/100, wpR4 = v => Math.round(v*1e4)/1e4;
-var WPL = [];                                             // legami dell'ultima lettura, con la geometria (vedi wpSync)
-var _wpGen = null, _wpAfter = null;                                        // firma di cio' da cui sono nate le linee generate
-// 2.51: standard proposti 40 cm verso l'esterno (un solo valore per tutti gli esterni, wpSetExt), 10 cm tramezze tra ambienti (bollino A compreso),
-// 25 cm verso vano scala o non riscaldati (`sc`, facoltativo); i progetti che li hanno gia' salvati li tengono
+const wpR4 = v => Math.round(v*1e4)/1e4;
+// standard proposti: 40 cm verso l'esterno, 10 cm tramezze tra ambienti, 25 cm verso vano scala o non riscaldati (`sc`)
 function wpStd() { if (!state.wstd || !(state.wstd.ext > 0) || !(state.wstd.int > 0)) state.wstd = {ext:0.40, int:0.10, sc:0.25}; if (!(state.wstd.sc > 0)) state.wstd.sc = 0.25; return state.wstd; }
-// 2.51: spessore unico dei muri esterni: cambia lo standard e tutti i muri esterni che lo avevano, in tutte le stanze (quelli scritti a mano restano)
-function wpSetExt(e) {
-  const st = wpStd(), o = st.ext; st.ext = e; if (Math.abs(e - o) < 0.0005) return 0;
-  const per = wpPerim(); let n = 0;
-  wpRooms(false).filter(R => !locked(R.a)).forEach(R => { R.a.wt = R.a.wt.map((t, k) => { const c = wpCls(R, k, per); if ((c===1 || c===0) && Math.abs(t - o) < 0.0005) { if (c===1) n++; return e; } return t; }); });
-  return n;
-}
-function wpStdOf(c) { const st = wpStd(); return c===1 ? st.ext : c===2 ? st.sc : st.int; }      // per classe del lato (wpCls): 1 esterno, 2 vano scala o non riscaldato, 0/3 verso un ambiente (tramezza)
+function wpStdOfType(t) { const st = wpStd(); return t==='perimetrale' ? st.ext : (t==='nonrisc' || t==='comunione') ? st.sc : st.int; }      // per tipo di muro (WALL_TYPES)
 function wpFase() { return prog() ? 'nuovo' : 'es'; }
 // lati veri dell'ambiente: i vertici allineati (attacchi delle tramezze, punti in piu') non contano. C = spigoli in giro, ci = loro posto nell'anello,
 // S = lati (p -> q, lunghezza L, direzione u, normale n verso FUORI)
@@ -4306,36 +4328,18 @@ function wpRing(a) {
   }
   return {C, ci, S, m, P, n};
 }
-// firma della forma (spigoli riferiti al primo): non cambia se l'ambiente trasla o se gli si aggiunge un punto su un lato
-function wpSig(R) { const o = R.C[0]; return R.C.map(c => [Math.round((c.x-o.x)*1000), Math.round((c.y-o.y)*1000)]); }
-function wpSame(a, R) {
-  const s = a.wsg; if (!Array.isArray(s) || s.length!==R.m) return false;
-  return wpSig(R).every((q, i) => s[i] && Math.abs(q[0]-s[i][0]) <= 3 && Math.abs(q[1]-s[i][1]) <= 3);
-}
-function wpStamp(a) { const R = wpRing(a); if (R) a.wsg = wpSig(R); return R; }
-// l'ambiente puo' muoversi da solo: nessun altro ambiente usa i suoi punti
-function wpOwn(a) { const set = new Set(a.indices); return !state.ambienti.some(b => b!==a && b.indices.some(i => set.has(i))); }
-// progetti fino alla 2.45: le stanze rettangolari con `sp` [y-min, x-max, y-max, x-min] passano allo spessore per lato
-function wpAdopt() {
-  state.ambienti.forEach(a => {
-    if (!Array.isArray(a.sp) || a.wt) return;
-    const R = wpRing(a); if (!R) return;
-    a.wt = R.S.map(s => +a.sp[Math.abs(s.nx) > Math.abs(s.ny) ? (s.nx > 0 ? 1 : 3) : (s.ny > 0 ? 2 : 0)] || 0);
-    delete a.sp; a.wsg = wpSig(R);
-    if (!wpOwn(a)) a.wpx = 1;
-  });
-}
-function wpIds() {                                         // numero stabile dell'ambiente; una copia incollata ne prende uno nuovo
+function wpIds() {                                         // numero stabile dell'ambiente (serve alla scheda del Rilievo in loco); una copia incollata ne prende uno nuovo
   const seen = new Set(); let mx = 0;
   state.ambienti.forEach(a => { if (a.rid > mx) mx = a.rid; });
-  state.ambienti.forEach(a => { if (!a.wt) return; if (!a.rid || seen.has(a.rid)) a.rid = ++mx; seen.add(a.rid); });
+  state.ambienti.forEach(a => { if (!a.rid || seen.has(a.rid)) a.rid = ++mx; seen.add(a.rid); });
 }
-// ambienti con lo spessore per lato. all = anche quelli non piu' parametrici (servono al disegno dei muri)
-function wpRooms(all) {
+// gli ambienti della vista corrente con la loro forma (anello di lati)
+function wpRooms() {
+  wpIds();
   const out = [];
   state.ambienti.forEach((a, k) => {
-    if (!Array.isArray(a.wt) || !live(a) || hid(a) || (a.wpx && !all)) return;
-    const R = wpRing(a); if (!R || a.wt.length!==R.m) return;
+    if (!live(a) || hid(a)) return;
+    const R = wpRing(a); if (!R) return;
     R.a = a; R.k = k; R.rid = a.rid; out.push(R);
   });
   return out;
@@ -4348,98 +4352,14 @@ function wpSpan(s, t) {
   return {lo:Math.max(0, Math.min(a0, a1)), hi:Math.min(s.L, Math.max(a0, a1))};
 }
 // il lato kb di B e' la faccia opposta del lato ka di A: stessi criteri delle facce accoppiate (fino a 20 gradi, entro 1 m, sovrapposti
-// per meta' del piu' corto). Con facce non parallele lo spessore e' uno solo, a meta' del tratto comune. w = come cambia lo spessore se B si sposta
+// per meta' del piu' corto)
 function wpFace(A, ka, B, kb, gmin) {
   const s = A.S[ka], t = B.S[kb];
   if (s.nx*t.nx + s.ny*t.ny >= 0 || Math.abs(s.ux*t.uy - s.uy*t.ux) > FACE_SIN) return null;
   const sp = wpSpan(s, t); if (sp.hi - sp.lo < 0.05 || sp.hi - sp.lo < 0.5*Math.min(s.L, t.L)) return null;
-  const mid = (sp.lo+sp.hi)/2, M = {x:s.p.x + s.ux*mid, y:s.p.y + s.uy*mid}, den = s.nx*t.uy - s.ny*t.ux;
+  const mid = (sp.lo+sp.hi)/2, M = {x:s.p.x + s.ux*mid, y:s.p.y + s.uy*mid};
   const g = wpRay(M, s.nx, s.ny, t); if (g===null || g < gmin || g > WALL_FACE_MAX) return null;
-  return {g, lo:sp.lo, hi:sp.hi, M, w:{x:t.uy/den, y:-t.ux/den}};
-}
-// LEGAMI: si rileggono dalla geometria a ogni passo; quelli gia' noti tengono il loro spessore voluto. Un legame nuovo vale lo spazio che c'e';
-// se tocca l'ambiente appena creato (newRid) ed e' entro 50 cm, vale la tramezza standard: la stanza si attacca alle vicine.
-function wpSync(newRid) {
-  wpAdopt(); wpIds();
-  const rooms = wpRooms(false), old = state.wlinks || [], keep = [], L = [];
-  const polys = state.ambienti.filter(a => live(a) && !hid(a) && a.indices.length >= 3).map(a => a.indices.map(i => state.points[i]).filter(Boolean));
-  rooms.forEach(A => rooms.forEach(B => {
-    if (!(A.rid < B.rid) || (A.a.fase || 'es')!==(B.a.fase || 'es')) return;
-    const nw = newRid!==undefined && newRid!==null && (A.rid===newRid || B.rid===newRid);
-    for (let ka = 0; ka < A.m; ka++) for (let kb = 0; kb < B.m; kb++) {
-      let l = old.find(o => o.a===A.rid && o.b===B.rid && o.ka===ka && o.kb===kb);
-      const f = wpFace(A, ka, B, kb, nw || l ? -0.6 : 0.02); if (!f) continue;
-      if (f.g > 0.04) {                                      // in mezzo non deve esserci un altro ambiente
-        const q = {x:f.M.x + A.S[ka].nx*f.g/2, y:f.M.y + A.S[ka].ny*f.g/2};
-        if (polys.some(p => p.length >= 3 && inPoly(p, q.x, q.y))) continue;
-      }
-      if (!l) l = {a:A.rid, b:B.rid, ka, kb, t: nw && f.g <= 0.5 ? wpStd().int : Math.max(0.02, Math.round(f.g*1000)/1000)};
-      l.g = wpR4(f.g);
-      keep.push(l); L.push({l, A, ka, B, kb, f});
-    }
-  }));
-  // legami di ambienti che in questa vista non si vedono (Stato di fatto / Progetto): restano come sono
-  const vis = new Set(rooms.map(R => R.rid)), all = new Set(state.ambienti.filter(a => a.wt && !a.wpx).map(a => a.rid));
-  old.forEach(o => { if ((!vis.has(o.a) || !vis.has(o.b)) && all.has(o.a) && all.has(o.b) && !keep.includes(o)) keep.push(o); });
-  state.wlinks = keep; WPL = L;
-  return {rooms, L};
-}
-// sistema lineare piccolo (eliminazione di Gauss con perno)
-function wpGauss(N, b) {
-  const n = b.length;
-  for (let c = 0; c < n; c++) {
-    let p = c; for (let r = c+1; r < n; r++) if (Math.abs(N[r][c]) > Math.abs(N[p][c])) p = r;
-    if (Math.abs(N[p][c]) < 1e-14) continue;
-    if (p!==c) { const tr = N[c]; N[c] = N[p]; N[p] = tr; const tb = b[c]; b[c] = b[p]; b[p] = tb; }
-    for (let r = c+1; r < n; r++) { const f = N[r][c]/N[c][c]; if (!f) continue; for (let k = c; k < n; k++) N[r][k] -= f*N[c][k]; b[r] -= f*b[c]; }
-  }
-  const x = new Array(n).fill(0);
-  for (let c = n-1; c >= 0; c--) { let s = b[c]; for (let k = c+1; k < n; k++) s -= N[c][k]*x[k]; x[c] = Math.abs(N[c][c]) < 1e-14 ? 0 : s/N[c][c]; }
-  return x;
-}
-// RISOLUTORE: ogni ambiente parametrico trasla (due incognite), la forma resta. fixed = rid degli ambienti che non si muovono.
-// Gerarchia dei pesi: ambiente fermo e tramezza misurata non cedono; la tramezza standard cede; "resta dove sei" e' debolissimo.
-// G0 = fili esterni (wpFili, solo Riassembla): ogni filo e' un'incognita, i lati esterni che ne fanno parte ci stanno sopra (peso come la tramezza misurata).
-// Nel Rilievo in loco, senza fili, nessuno si sposta: le tramezze mostrano lo scostamento.
-function wpSolve(fixed, newRid, G0) {
-  if (locoOn() && !G0) { wpSync(newRid); return; }
-  const FIX = 1e9, LOCK = 1e6, SOFT = 1, STAY = 1e-4, fx = new Set(fixed || []);
-  for (let pass = 0; pass < (G0 ? 3 : 2); pass++) {
-    const {rooms, L} = wpSync(newRid), G = G0 ? wpFiliNow(G0, rooms) : [];
-    if (!rooms.length || (!L.length && !G.length)) break;
-    rooms.forEach(R => { if (locked(R.a)) fx.add(R.rid); });      // nel Progetto il rilievo esistente non si sposta
-    const nR = rooms.length, ix = new Map(rooms.map((R, i) => [R.rid, i])), n = nR*2 + G.length;
-    const N = Array.from({length:n}, () => new Array(n).fill(0)), b = new Array(n).fill(0);
-    const eq = (terms, rhs, w) => { terms.forEach(([i, ci]) => { b[i] += w*ci*rhs; terms.forEach(([j, cj]) => { N[i][j] += w*ci*cj; }); }); };
-    rooms.forEach((R, i) => { const w = fx.has(R.rid) ? FIX : STAY; eq([[2*i, 1]], 0, w); eq([[2*i+1, 1]], 0, w); });
-    L.forEach(e => {
-      const i = ix.get(e.A.rid), j = ix.get(e.B.rid), w = e.f.w;
-      eq([[2*j, w.x], [2*j+1, w.y], [2*i, -w.x], [2*i+1, -w.y]], e.l.t - e.f.g, e.l.lk ? LOCK : SOFT);
-    });
-    G.forEach((g, gi) => g.mem.forEach(m => { const i = ix.get(m.R.rid); eq([[2*i, g.nx], [2*i+1, g.ny], [2*nR+gi, -1]], -m.c, LOCK); }));
-    const x = wpGauss(N, b); let mv = 0;
-    rooms.forEach((R, i) => {
-      const dx = wpR4(x[2*i]), dy = wpR4(x[2*i+1]); if (!isFinite(dx) || !isFinite(dy) || (!dx && !dy)) return;
-      mv = Math.max(mv, Math.abs(dx), Math.abs(dy));
-      new Set(R.a.indices).forEach(pi => { const p = state.points[pi]; if (p) { p.x = wpR4(p.x + dx); p.y = wpR4(p.y + dy); } });
-    });
-    if (mv < 0.0002) break;
-  }
-  wpSync();
-}
-function wpResText() {                                     // un messaggio solo per ogni residuo
-  const by = new Map(state.ambienti.filter(a => a.rid).map(a => [a.rid, a])), t = [];
-  (state.wlinks || []).forEach(l => {
-    if (!(Math.abs(l.g - l.t) > 0.0005)) return; const A = by.get(l.a), B = by.get(l.b); if (!A || !B) return;
-    t.push('tramezza tra '+A.name+' e '+B.name+' '+wpResLabel(l)+' cm');
-  });
-  return t.length ? ' Le misure non chiudono: '+t.join('; ')+' (spessore voluto + residuo).' : '';
-}
-function wpResLabel(l) { const r = (l.g - l.t)*100; return num(l.t*100, 1).replace(',0', '')+(r > 0 ? '+' : '-')+num(Math.abs(r), 1).replace(',0', ''); }
-function wpApply(fixed, msg, newRid) {
-  wpSolve(fixed, newRid);
-  rebuildWalls(wpFase());
-  commit(msg + wpResText(), true);
+  return {g, lo:sp.lo, hi:sp.hi, M};
 }
 // misura netta al centro del lato: quella del laser appoggiato al muro (fino al primo lato di fronte)
 function wpNet(R, k) {
@@ -4466,516 +4386,25 @@ function wpOffset(R, k, d) {
   R.P[i0].x = wpR4(N0.x); R.P[i0].y = wpR4(N0.y); R.P[i1].x = wpR4(N1.x); R.P[i1].y = wpR4(N1.y);
   return true;
 }
-
-// ── FACCE ESTERNE GENERATE ──
-// Per ogni lato con spessore: la faccia esterna (lato spostato in fuori, spigoli con i lati accanto) e la fascia di muro. Delle facce resta
-// solo cio' che e' contorno dell'unione di ambienti, fasce e tramezze: un tratto vale se da una parte c'e' muro (o stanza) e dall'altra niente.
-// Angoli, T e incroci si chiudono da soli. Le linee generate (`mo`) gia' uguali restano con i loro serramenti; quando una linea cambia,
-// i serramenti passano sulla linea nuova (mai cancellati). Le altre linee non si toccano.
-function rebuildWalls(fase) {
-  wpSync();
-  const rooms = wpRooms(true).filter(R => (R.a.fase || 'es')===fase), regs = [], cand = [];
-  const reg = pts => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; pts.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }); regs.push({pts, x0, y0, x1, y1}); };
-  state.ambienti.forEach(a => { if ((a.fase || 'es')!==fase || !live(a) || hid(a)) return; const p = a.indices.map(i => state.points[i]).filter(Boolean); if (p.length >= 3) reg(p); });
-  rooms.forEach(R => {
-    const m = R.m, t = R.a.wt, Q = [];
-    for (let k = 0; k < m; k++) {                         // spigolo esterno all'angolo k: incontro delle due facce spostate
-      const s0 = R.S[(k+m-1)%m], s1 = R.S[k], t0 = +t[(k+m-1)%m] || 0, t1 = +t[k] || 0, c = R.C[k];
-      const A0 = {x:c.x + s0.nx*t0, y:c.y + s0.ny*t0}, A1 = {x:c.x + s1.nx*t1, y:c.y + s1.ny*t1};
-      let X = Math.abs(s0.ux*s1.uy - s0.uy*s1.ux) > 0.05 ? lineX(A0, {x:s0.ux, y:s0.uy}, A1, {x:s1.ux, y:s1.uy}) : null;
-      if (X && Math.hypot(X.x-c.x, X.y-c.y) > 3*Math.max(t0, t1) + 0.02) X = null;     // angolo troppo acuto: si smussa
-      Q.push(X ? {a:X, b:X, cut:false} : {a:A0, b:A1, cut:true});
-    }
-    for (let k = 0; k < m; k++) {
-      const t0 = +t[(k+m-1)%m] || 0, t1 = +t[k] || 0, c = R.C[k], c2 = R.C[(k+1)%m], q = Q[k], q2 = Q[(k+1)%m], t2 = +t[(k+1)%m] || 0;
-      if (q.cut && t0 > 0 && t1 > 0) { cand.push([q.a, q.b]); reg([c, q.a, q.b]); }
-      if (!(t1 > 0)) continue;
-      cand.push([q.b, q2.a]); reg([c, c2, q2.a, q.b]);
-      if (!(t0 > 0)) cand.push([c, q.b]);                 // il muro finisce: testata
-      if (!(t2 > 0)) cand.push([c2, q2.a]);
-    }
-  });
-  WPL.forEach(e => {                                       // lo spazio tra due facce affacciate e' muro
-    if ((e.A.a.fase || 'es')!==fase || !(e.f.g > 0.005)) return;
-    const s = e.A.S[e.ka], t = e.B.S[e.kb], P0 = {x:s.p.x + s.ux*e.f.lo, y:s.p.y + s.uy*e.f.lo}, P1 = {x:s.p.x + s.ux*e.f.hi, y:s.p.y + s.uy*e.f.hi};
-    const g0 = wpRay(P0, s.nx, s.ny, t), g1 = wpRay(P1, s.nx, s.ny, t); if (g0===null || g1===null || g0 < 0 || g1 < 0) return;
-    reg([P0, P1, {x:P1.x + s.nx*g1, y:P1.y + s.ny*g1}, {x:P0.x + s.nx*g0, y:P0.y + s.ny*g0}]);
-  });
-  const E = 0.002, inside = (x, y) => regs.some(r => x >= r.x0-E && x <= r.x1+E && y >= r.y0-E && y <= r.y1+E && inPoly(r.pts, x, y));
-  const pieces = [];
-  cand.forEach(([P, Q]) => {
-    const dx = Q.x-P.x, dy = Q.y-P.y, len = Math.hypot(dx, dy); if (len < 0.002) return;
-    const x0 = Math.min(P.x, Q.x)-E, x1 = Math.max(P.x, Q.x)+E, y0 = Math.min(P.y, Q.y)-E, y1 = Math.max(P.y, Q.y)+E, cuts = [0, 1];
-    regs.forEach(r => {
-      if (r.x1 < x0 || r.x0 > x1 || r.y1 < y0 || r.y0 > y1) return;
-      for (let i = 0, n = r.pts.length; i < n; i++) {
-        const A = r.pts[i], B = r.pts[(i+1)%n], ex = B.x-A.x, ey = B.y-A.y, den = dx*ey - dy*ex; if (Math.abs(den) < 1e-12) continue;
-        const tt = ((A.x-P.x)*ey - (A.y-P.y)*ex)/den, ss = ((A.x-P.x)*dy - (A.y-P.y)*dx)/den;
-        if (ss > -1e-7 && ss < 1+1e-7 && tt > 1e-7 && tt < 1-1e-7) cuts.push(tt);
-      }
-    });
-    cuts.sort((p, q) => p-q);
-    const nx = -dy/len, ny = dx/len;
-    for (let i = 0; i < cuts.length-1; i++) {
-      const a = cuts[i], b = cuts[i+1]; if ((b-a)*len < 0.001) continue;
-      const mx = P.x + dx*(a+b)/2, my = P.y + dy*(a+b)/2;
-      if (inside(mx + nx*E, my + ny*E)!==inside(mx - nx*E, my - ny*E)) pieces.push([{x:P.x + dx*a, y:P.y + dy*a}, {x:P.x + dx*b, y:P.y + dy*b}]);
-    }
-  });
-  // tratti sulla stessa retta che si toccano o si coprono diventano una linea sola
-  const groups = new Map();
-  pieces.forEach(([P, Q]) => {
-    let ux = Q.x-P.x, uy = Q.y-P.y; const l = Math.hypot(ux, uy); ux /= l; uy /= l;
-    if (ux < -1e-9 || (Math.abs(ux) <= 1e-9 && uy < 0)) { ux = -ux; uy = -uy; }
-    let th = Math.atan2(uy, ux); if (th < -Math.PI/2 + 5e-4) { th += Math.PI; ux = -ux; uy = -uy; }
-    const c = -P.x*uy + P.y*ux, key = Math.round(th*2000)+'|'+Math.round(c*2000), s0 = P.x*ux + P.y*uy, s1 = Q.x*ux + Q.y*uy;
-    if (!groups.has(key)) groups.set(key, {ux, uy, c, iv:[]});
-    groups.get(key).iv.push([Math.min(s0, s1), Math.max(s0, s1)]);
-  });
-  const rd = wpR4, want = new Map();
-  const key = (A, B) => { const p = [rd(A.x), rd(A.y)], q = [rd(B.x), rd(B.y)], f = (p[0] < q[0] || (p[0]===q[0] && p[1] <= q[1])) ? [p, q] : [q, p]; return f[0].concat(f[1]).join('|'); };
-  groups.forEach(G => {
-    G.iv.sort((p, q) => p[0]-q[0]);
-    let cur = null;
-    const flush = () => { if (!cur || cur[1]-cur[0] < 0.005) return; const A = {x:rd(G.ux*cur[0] - G.uy*G.c), y:rd(G.uy*cur[0] + G.ux*G.c)}, B = {x:rd(G.ux*cur[1] - G.uy*G.c), y:rd(G.uy*cur[1] + G.ux*G.c)}; want.set(key(A, B), {A, B}); };
-    G.iv.forEach(v => { if (cur && v[0] <= cur[1] + 0.002) cur[1] = Math.max(cur[1], v[1]); else { flush(); cur = [v[0], v[1]]; } });
-    flush();
-  });
-  // 2.50: niente linee doppie: la faccia generata che sta tutta sopra linee gia' disegnate (non generate, anche in piu' pezzi) non si aggiunge
-  const drawn = state.segments.filter(g => !g.mo && (g.fase || 'es')===fase && state.points[g.a] && state.points[g.b]);
-  want.forEach((e, k) => {
-    const L = Math.hypot(e.B.x-e.A.x, e.B.y-e.A.y); if (L < 0.005) return;
-    const ux = (e.B.x-e.A.x)/L, uy = (e.B.y-e.A.y)/L, d = V => Math.abs((V.x-e.A.x)*uy - (V.y-e.A.y)*ux), s = V => (V.x-e.A.x)*ux + (V.y-e.A.y)*uy, iv = [];
-    drawn.forEach(g => { const P = state.points[g.a], Q = state.points[g.b]; if (d(P) < 0.002 && d(Q) < 0.002) iv.push([Math.min(s(P), s(Q)), Math.max(s(P), s(Q))]); });
-    iv.sort((p, q) => p[0]-q[0]); let reach = 0.002;
-    for (const v of iv) { if (v[0] > reach) break; reach = Math.max(reach, v[1] + 0.002); }
-    if (reach >= L) want.delete(k);
-  });
-  // linee generate di prima: le uguali restano, le altre lasciano il posto
-  const have = new Map(), segDel = new Set();
-  state.segments.forEach((g, i) => {
-    if (!g.mo || (g.fase || 'es')!==fase) return;
-    const A = state.points[g.a], B = state.points[g.b]; if (!A || !B) { segDel.add(i); return; }
-    const k = key(A, B); if (want.has(k) && !have.has(k)) have.set(k, i); else segDel.add(i);
-  });
-  // serramenti sulle linee che cambiano: dove devono stare (riferiti all'ambiente se si sa, altrimenti dove sono)
-  const moved = [];
-  state.openings.forEach((op, oi) => {
-    if (!segDel.has(op.segIdx)) return;
-    const g = state.segments[op.segIdx], A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return;
-    let W = {x:A.x + (B.x-A.x)*op.t, y:A.y + (B.y-A.y)*op.t}, exact = false;
-    const R = op.ow && rooms.find(r => r.rid===op.ow.r), s = R && R.S[op.ow.k];
-    if (s) { const th = +R.a.wt[op.ow.k] || 0; W = {x:s.p.x + s.ux*op.ow.s + s.nx*th, y:s.p.y + s.uy*op.ow.s + s.ny*th}; exact = true; }
-    moved.push({op, W, exact, dir:{x:B.x-A.x, y:B.y-A.y}});
-  });
-  let added = 0;
-  const ptAt = (x, y) => { const near = state.points.findIndex(P => Math.abs(P.x-x) < 0.001 && Math.abs(P.y-y) < 0.001); if (near >= 0) return near; const n = newPoint(x, y); state.points[n].mo = 1; state.points[n].fase = fase; return n; };
-  want.forEach((e, k) => {
-    if (have.has(k)) return;
-    const a = ptAt(e.A.x, e.A.y), b = ptAt(e.B.x, e.B.y); if (a===b || segExists(a, b)) return;
-    state.segments.push({a, b, mo:1, fase}); added++;
-  });
-  moved.forEach(mv => {                                   // la linea generata piu' vicina che passa di li'
-    let best = null;
-    state.segments.forEach((g, i) => {
-      if (!g.mo || segDel.has(i) || (g.fase || 'es')!==fase) return;
-      const A = state.points[g.a], B = state.points[g.b], L2 = (B.x-A.x)**2 + (B.y-A.y)**2; if (L2 < 1e-6) return;
-      const L = Math.sqrt(L2), dl = Math.hypot(mv.dir.x, mv.dir.y) || 1;
-      if (Math.abs((B.x-A.x)*mv.dir.y - (B.y-A.y)*mv.dir.x)/(L*dl) > FACE_SIN) return;
-      const tt = ((mv.W.x-A.x)*(B.x-A.x) + (mv.W.y-A.y)*(B.y-A.y))/L2, d = Math.abs((mv.W.x-A.x)*(B.y-A.y) - (mv.W.y-A.y)*(B.x-A.x))/L;
-      if (tt < -0.02 || tt > 1.02 || d > (mv.exact ? 0.05 : 0.6)) return;
-      if (!best || d < best.d) best = {d, i, tt};
-    });
-    if (best) { mv.op.segIdx = best.i; mv.op.t = clampOpeningT(mv.op, Math.min(1, Math.max(0, best.tt))); }
-    else { const g = state.segments[mv.op.segIdx]; segDel.delete(mv.op.segIdx); if (g) delete g.mo; }      // nessuna linea nuova li': la vecchia resta come linea libera, con il suo serramento
-  });
-  const used = new Set(); state.segments.forEach((g, i) => { if (!segDel.has(i)) { used.add(g.a); used.add(g.b); } });
-  state.ambienti.forEach(a => a.indices.forEach(i => used.add(i)));
-  const pts = new Set(); state.points.forEach((p, i) => { if (p.mo && !used.has(i)) pts.add(i); });
-  if (segDel.size || pts.size) { const ws = state.wpSel; removeItems(pts, segDel, new Set(), true); state.wpSel = ws; }
-  _wpGen = wpGenSig();
-  return added;
-}
-function wpGenSig() {
-  let h = 7;
-  state.ambienti.forEach(a => {
-    if (!Array.isArray(a.wt) || !live(a) || hid(a)) return;
-    h = (Math.imul(h, 31) + (a.wpx ? 5 : 3))|0;
-    a.wt.forEach(t => { h = (Math.imul(h, 31) + Math.round(t*1000))|0; });
-    a.indices.forEach(i => { const p = state.points[i]; if (p) h = (Math.imul(h, 31) + Math.round(p.x*1000)*7 + Math.round(p.y*1000)*13)|0; });
-  });
-  return h;
-}
-// serramenti sulle linee generate: la posizione si ricorda riferita al lato dell'ambiente (`ow`), cosi' seguono la stanza quando si sposta
-function wpAnchor() {
-  if (!state.openings.some(op => { const g = state.segments[op.segIdx]; return (g && g.mo) || op.ow; })) return;
-  const rooms = wpRooms(true);
-  state.openings.forEach((op, oi) => {
-    const g = state.segments[op.segIdx]; if (!g || !g.mo) { if (op.ow) delete op.ow; return; }
-    const W = openingCenterW(oi); if (!W) return; let best = null;
-    rooms.forEach(R => R.S.forEach((s, k) => {
-      const th = +R.a.wt[k] || 0; if (!(th > 0)) return;
-      const al = (W.x-s.p.x)*s.ux + (W.y-s.p.y)*s.uy, off = (W.x-s.p.x)*s.nx + (W.y-s.p.y)*s.ny, d = Math.abs(off - th);
-      if (d > 0.02 || al < -th-0.05 || al > s.L+th+0.05) return;
-      if (!best || d < best.d) best = {d, r:R.rid, k, s:wpR4(al)};
-    }));
-    if (best) op.ow = {r:best.r, k:best.k, s:best.s}; else if (op.ow) delete op.ow;
-  });
-}
-// a ogni salvataggio della bozza: un ambiente parametrico la cui forma e' cambiata senza passare dalle maniglie (punti o muri spostati a mano,
-// misura imposta dalla quota, punti messi in comune) non e' piu' parametrico e viene segnalato; se serve le facce esterne si rifanno
-function wpWatch() {
-  try {
-    if (state.wpDrag) return;
-    if (_wpGen===null && !state.ambienti.some(a => a.wt || a.sp)) return;        // nessun ambiente con muri derivati: niente da fare
-    wpAdopt(); wpIds();
-    const lost = [];
-    state.ambienti.forEach(a => {
-      if (!Array.isArray(a.wt) || a.wpx) return;
-      const R = wpRing(a);
-      if (R && wpSame(a, R) && wpOwn(a)) return;
-      a.wpx = 1; lost.push(a.name);
-    });
-    state.ambienti.forEach(a => {                          // ambiente non piu' parametrico con gli spigoli cambiati: spessori riallineati ai lati di adesso
-      if (!Array.isArray(a.wt) || !a.wpx) return;
-      const R = wpRing(a); if (!R) return;
-      if (a.wt.length!==R.m) { const v = a.wt.find(t => t > 0) || wpStd().ext; a.wt = R.S.map(() => v); delete a.ext; }
-      a.wsg = wpSig(R);
-    });
-    // le facce esterne si rifanno se gli ambienti sono cambiati; non mentre si sta scegliendo una serie di punti (gli indici cambierebbero sotto le mani)
-    const busy = state.wallOrigin!==null || state.connectFrom!==null || !!state.roomPts || !!state.pending || (state.trilPoints && state.trilPoints.length > 0);
-    if (_wpGen===null) _wpGen = wpGenSig();
-    else if (wpGenSig()!==_wpGen && !busy) { rebuildWalls(wpFase()); autoWallThick(); draw(); }
-    wpSync(); wpAnchor();
-    if (state.wpSel && !wpWall()) state.wpSel = null;
-    if (lost.length) setTimeout(() => setTip((lost.length===1 ? lost[0]+' non è più parametrico' : lost.join(', ')+' non sono più parametrici')+': la forma è stata cambiata a mano. I muri restano disegnati, ma l\'app non lo sposta più e non ne garantisce le misure (segno ⚠ sull\'ambiente).', 'warn'), 0);
-  } catch (err) { console.error('muri parametrici', err); }
-}
-// ── IL MURO SELEZIONATO: un lato di un ambiente parametrico; se di fronte c'e' il lato di un altro ambiente e' una tramezza ──
-function wpWall() {
-  const s = state.wpSel; if (!s) return null;
-  const {rooms, L} = wpSync(), R = rooms.find(r => r.rid===s.rid); if (!R || !(s.k < R.m) || locked(R.a)) return null;
-  const sd = R.S[s.k]; let e = null;
-  if (s.b) e = L.find(x => (x.A.rid===s.rid && x.ka===s.k && x.B.rid===s.b) || (x.B.rid===s.rid && x.kb===s.k && x.A.rid===s.b)) || null;
-  const W = {R, k:s.k, sd, e, O:null, ko:-1, lo:0, hi:sd.L, t:+R.a.wt[s.k] || 0};
-  if (e) { const mine = e.A.rid===s.rid; W.O = mine ? e.B : e.A; W.ko = mine ? e.kb : e.ka; W.t = e.f.g; const sp = mine ? e.f : wpSpan(sd, W.O.S[W.ko]); W.lo = sp.lo; W.hi = sp.hi; }
-  return W;
-}
-function wpPt(W, al, off) { return {x:W.sd.p.x + W.sd.ux*al + W.sd.nx*off, y:W.sd.p.y + W.sd.uy*al + W.sd.ny*off}; }
-function wpScreenLen(W) { return (W.hi - W.lo)*state.zoom; }
-function wpHandlesOn(W) { return !COARSE || wpScreenLen(W) >= 200; }      // su telefono, con il muro corto a video, vale il pannello in basso
-function wpHandles(W) {                                    // sfalsate lungo il muro: una tramezza e' larga pochi pixel
-  const L = W.hi - W.lo, h = [];
-  h.push({k:'in', p:wpPt(W, W.lo + L*(W.e ? 0.30 : 0.38), 0)});
-  if (W.e) h.push({k:'mid', p:wpPt(W, W.lo + L*0.5, W.t/2)});
-  h.push({k:'out', p:wpPt(W, W.lo + L*(W.e ? 0.70 : 0.62), W.t)});
-  h.push({k:'e0', p:wpPt(W, 0, 0)}, {k:'e1', p:wpPt(W, W.sd.L, 0)});
-  return h;
-}
-// la tramezza che copre il punto a `al` metri lungo il lato k di R (null = li' il lato guarda fuori). L = legami letti da wpSync
-function wpLinkAt(L, R, k, al) {
-  let out = null;
-  L.forEach(e => {
-    const mine = e.A.rid===R.rid && e.ka===k, his = e.B.rid===R.rid && e.kb===k; if (!mine && !his) return;
-    const sp = mine ? e.f : wpSpan(R.S[k], e.A.S[e.ka]); if (al < sp.lo - 0.01 || al > sp.hi + 0.01) return;
-    out = {e, b: mine ? e.B.rid : e.A.rid};
-  });
-  return out;
-}
-function wpHit(sx, sy) {                                   // il lato di un ambiente parametrico, o la fascia del suo muro, sotto il dito
-  const w = s2w(sx, sy), tol = HIT_SEG_PX/state.zoom, {rooms, L} = wpSync(); let best = null;
-  rooms.forEach(R => {
-    if (locked(R.a)) return;
-    R.S.forEach((s, k) => {
-      const al = (w.x-s.p.x)*s.ux + (w.y-s.p.y)*s.uy, off = (w.x-s.p.x)*s.nx + (w.y-s.p.y)*s.ny;
-      if (al < -tol || al > s.L + tol || off < -tol) return;
-      const lk = wpLinkAt(L, R, k, al), T = lk ? lk.e.f.g : (+R.a.wt[k] || 0);
-      if (off > T + tol) return;
-      const d = Math.abs(off); if (!best || d < best.d) best = {d, rid:R.rid, k, b: lk ? lk.b : null};
-    });
-  });
-  return best ? {rid:best.rid, k:best.k, b:best.b} : null;
-}
-// la linea si e' un pezzo del lato vero k di un ambiente parametrico: quale. whole = la linea e' tutto il lato
-function wpSideOf(si) {
-  const g = state.segments[si]; if (!g) return null;
-  const {rooms, L} = wpSync();
-  for (const R of rooms) {
-    if (locked(R.a)) continue;
-    const ix = R.a.indices, n = ix.length;
-    for (let j = 0; j < n; j++) {
-      const u = ix[j], v = ix[(j+1)%n]; if (!((u===g.a && v===g.b) || (u===g.b && v===g.a))) continue;
-      for (let k = 0; k < R.m; k++) {
-        const c0 = R.ci[k], c1 = R.ci[(k+1)%R.m];
-        if (c0 < c1 ? (j >= c0 && j < c1) : (j >= c0 || j < c1)) return {R, k, L, whole: j===c0 && (j+1)%n===c1};
-      }
-    }
-  }
-  return null;
-}
-// "Spessore e tipo" dal menu della linea: sui muri degli ambienti parametrici lo spessore passa dal muro parametrico (le stanze si spostano,
-// nessuna si deforma). Ritorna le linee rimaste da trattare alla vecchia maniera
-function wpThickFromMenu(idxs, th) {
-  const rest = [], fixed = new Set(); let done = 0;
-  try {
-    idxs.forEach(i => {
-      const g = state.segments[i]; let j = i;
-      if (g && g.mo) { const q = wallPartnerIdx(i); if (q!==null) j = q; }
-      const so = wpSideOf(j), h = state.segments[j], A = h && state.points[h.a], B = h && state.points[h.b];
-      if (!so || !A || !B) { rest.push(i); return; }
-      const s = so.R.S[so.k], al = ((A.x+B.x)/2 - s.p.x)*s.ux + ((A.y+B.y)/2 - s.p.y)*s.uy, lk = wpLinkAt(so.L, so.R, so.k, al);
-      wpSetT({R:so.R, k:so.k, e: lk ? lk.e : null}, th); fixed.add(so.R.rid); done++;
-    });
-    if (done) _wpAfter = [...fixed];                       // le stanze si spostano dopo (wpThickAfter), quando gli indici delle linee non servono piu'
-  } catch (err) { console.error('muri parametrici', err); return idxs; }
-  return rest;
-}
-function wpThickAfter() {
-  const f = _wpAfter; _wpAfter = null; if (!f) return;
-  try { wpSolve(f); rebuildWalls(wpFase()); } catch (err) { console.error('muri parametrici', err); }
-}
-function wpHitHandle(sx, sy) {
-  const W = wpWall(); if (!W || !wpHandlesOn(W)) return null;
-  let best = null, bd = HIT_HANDLE_PX;
-  wpHandles(W).forEach(h => { const q = w2s(h.p.x, h.p.y), d = Math.hypot(q.x-sx, q.y-sy); if (d < bd) { bd = d; best = h; } });
-  return best;
-}
-// un tocco sul muro di un ambiente parametrico lo seleziona (maniglie); un secondo tocco sullo stesso muro apre il menu della linea, come sempre
-function wpClick(sx, sy) {
-  try {
-    const h = wpHit(sx, sy);
-    if (!h) { if (state.wpSel) { state.wpSel = null; draw(); } return false; }
-    if (state.wpSel && state.wpSel.rid===h.rid && state.wpSel.k===h.k) { state.wpSel = null; return false; }
-    state.wpSel = h; state.sel = null;
-    const W = wpWall(); if (!W) { state.wpSel = null; return false; }
-    setTip((W.e ? 'Tramezza tra '+W.R.a.name+' e '+W.O.a.name : 'Muro esterno di '+W.R.a.name)+', '+num(W.t*100, 1).replace(',0', '')+' cm. '+(wpHandlesOn(W) ? 'Maniglie: blu misura netta, verde spessore'+(W.e ? ', bianca sposta la tramezza' : '')+', gialle allunga il lato. Trascina, oppure tocca la maniglia e scrivi il numero.' : 'Usa i pulsanti in basso per scrivere i numeri.')+' Un altro tocco sul muro apre il menu della linea.');
-    draw(); return true;
-  } catch (err) { console.error('muri parametrici', err); state.wpSel = null; return false; }
-}
-function wpDown(sx, sy) {
-  try {
-    if (!state.wpSel) return false;
-    const h = wpHitHandle(sx, sy); if (!h) return false;
-    const W = wpWall(), snap = [];
-    wpRooms(false).forEach(R => new Set(R.P).forEach(p => snap.push([p, p.x, p.y])));
-    state.wpDrag = {h:h.k, s0:{x:sx, y:sy}, snap, t0:W.t, lk0:W.e ? !!W.e.l.lk : false, lt0:W.e ? W.e.l.t : 0, wt0:W.R.a.wt.slice(), m0:wpNet(W.R, W.k), len0:W.sd.L};
-    return true;
-  } catch (err) { console.error('muri parametrici', err); state.wpDrag = null; return false; }
-}
-function wpDragBack(d) {                                   // ogni passo del trascinamento riparte dalla situazione di partenza
-  d.snap.forEach(([p, x, y]) => { p.x = x; p.y = y; });
-  wpRooms(false).forEach(R => { R.a.wsg = wpSig(R); });
-  const W = wpWall(); if (!W) return null;
-  W.R.a.wt = d.wt0.slice(); if (W.e) { W.e.l.t = d.lt0; if (d.lk0) W.e.l.lk = 1; else delete W.e.l.lk; }
-  return wpWall();
-}
-// cambia lo spessore: tramezza = legame misurato (si sposta l'altra stanza con quello che ha dietro); esterno = spessore del lato
-function wpSetT(W, t) {
-  t = Math.min(WALL_FACE_MAX, Math.max(W.e ? 0.03 : 0, wpR2(t)));
-  if (W.e) { W.e.l.t = t; W.e.l.lk = 1; } else W.R.a.wt[W.k] = t;
-  return t;
-}
-// le quattro azioni sul muro. v = valore voluto (misura netta, spessore, lunghezza del lato) oppure spostamento della tramezza. Ritorna il testo, o null se non si puo'
-function wpDo(W, h, v) {
-  _wpLocoErr = null;
-  if (h==='in') {
-    if (locoOn()) {                                        // rilievo in loco: si sposta un lato solo (perimetro fermo), le stanze vicine restano ferme
-      const r = wpLocoNet(W.R, W.k, v, W.keep); if (r.err || r.ask) { _wpLocoErr = r; return null; }
-      const R1 = wpRing(W.R.a); return W.R.a.name+': misura netta '+num(v)+' m (si sposta la parete '+wpDirName(R1.S[r.mv])+')';
-    }
-    const m0 = wpNet(W.R, W.k); if (m0===null) return null;
-    if (!wpOffset(W.R, W.k, v - m0)) return null;
-    wpStamp(W.R.a); return W.R.a.name+': misura netta '+num(v)+' m';
-  }
-  if (h==='out') { const t = wpSetT(W, v); return 'Spessore '+num(t*100, 1).replace(',0', '')+' cm'; }
-  if (h==='mid') {
-    if (!W.e) return null;
-    if (!wpOffset(W.R, W.k, v)) return null;
-    const O = wpRing(W.O.a); if (!O || !wpOffset(O, W.ko, -v)) { const R = wpRing(W.R.a); if (R) wpOffset(R, W.k, -v); return null; }
-    const R1 = wpStamp(W.R.a), O1 = wpStamp(W.O.a), a = R1 && wpNet(R1, W.k), b = O1 && wpNet(O1, W.ko);
-    return 'Tramezza spostata di '+num(Math.abs(v)*100, 0)+' cm'+(a && b ? ': '+W.R.a.name+' '+num(a)+' m, '+W.O.a.name+' '+num(b)+' m' : '');
-  }
-  const m = W.R.m, adj = h==='e1' ? (W.k+1)%m : (W.k+m-1)%m, na = W.R.S[adj], dot = W.sd.ux*na.nx + W.sd.uy*na.ny;      // gialle: si allunga il lato muovendo il lato accanto
-  if (Math.abs(dot) < 0.2) return null;
-  const mv = (h==='e1' ? 1 : -1)*(v - W.sd.L);
-  if (!wpOffset(W.R, adj, mv*dot)) return null;
-  wpStamp(W.R.a); return W.R.a.name+': lato '+num(v)+' m';
-}
-function wpDragTo(sx, sy, ev) {
-  try {
-    const d = state.wpDrag; if (!d) return;
-    const W = wpDragBack(d); if (!W) return;
-    // trascinamento di precisione: sotto una certa scala la maniglia avanza meno del dito (3 px per cm col mouse, 5 col dito), cosi' il centimetro si prende anche a vista d'insieme
-    const sc = Math.max(state.zoom, COARSE ? 500 : 300), dx = (sx - d.s0.x)/sc, dy = -(sy - d.s0.y)/sc;
-    const dn = dx*W.sd.nx + dy*W.sd.ny, du = dx*W.sd.ux + dy*W.sd.uy;
-    let txt = null;
-    if (d.h==='in') { if (d.m0!==null) txt = wpDo(W, 'in', Math.max(0.2, wpR2(d.m0 + dn))); }
-    else if (d.h==='out') txt = wpDo(W, 'out', d.t0 + dn);
-    else if (d.h==='mid') txt = wpDo(W, 'mid', wpR2(dn));
-    else txt = wpDo(W, d.h, Math.max(0.1, wpR2(d.len0 + (d.h==='e1' ? du : -du))));
-    if (txt===null) { wpDragBack(d); const er = _wpLocoErr; _wpLocoErr = null; txt = er && er.ask ? 'Due pareti esterne: tocca la maniglia e scrivi la misura, l\'app chiede quale tenere ferma' : er && er.err ? er.err : 'Fin qui non si può'; }
-    wpSolve([W.R.rid]); rebuildWalls(wpFase());
-    showTooltip(txt, ev.clientX, ev.clientY); draw();
-  } catch (err) { console.error('muri parametrici', err); }
-}
-function wpUp() {
-  const d = state.wpDrag; state.wpDrag = null; hideTooltip(); if (!d) return;
-  try {
-    if (state.moved) { dragEnd(true); commit('Muro modificato: le misure nette degli altri ambienti non sono cambiate.'+wpResText(), true); return; }
-    wpDragBack(d); dragEnd(false); wpAsk(d.h);              // tocco senza trascinare: il numero si scrive
-  } catch (err) { console.error('muri parametrici', err); dragEnd(false); draw(); }
-}
-function wpAsk(h) {
-  const W = wpWall(); if (!W) return;
-  const run = (v, okMsg, keep) => {
-    const W2 = wpWall(); if (!W2) return;
-    if (keep!==undefined) W2.keep = keep;
-    saveHistory();
-    const txt = wpDo(W2, h, v);
-    if (txt===null) {
-      state.history.pop(); const er = _wpLocoErr; _wpLocoErr = null;
-      if (er && er.ask) { wpAskKeep(W2.R, er.ask, kp => run(v, okMsg, kp)); return; }       // due pareti esterne: quale resta ferma
-      setTip(er && er.err ? er.err : 'Non si può: con questo valore un lato dell\'ambiente si annullerebbe.', 'warn'); draw(); return;
-    }
-    wpApply([W2.R.rid], txt + '.' + (okMsg || ''));
-  };
-  if (h==='out') {
-    askDialog(W.e ? 'Spessore della tramezza' : 'Spessore del muro esterno', [{label:'Spessore (cm)'+(W.e ? '' : ' - 0 = nessun muro su questo lato'), id:'t', value:String(+(W.t*100).toFixed(1)), type:'number'}],
-      W.e ? 'Le misure nette restano: si sposta '+W.O.a.name+' con quello che ha dietro. Lo spessore scritto vale come misurato e non cede più.' : 'Vale per questo lato di '+W.R.a.name+'. Le facce esterne vicine si raccordano da sole.', v => {
-        const t = parseFloat(v.t); if (!(t >= 0) || t > 100 || (W.e && !(t > 0))) { draw(); return; }
-        run(t/100);
-      }, () => draw());
-    return;
-  }
-  if (h==='mid') {
-    askDialog('Sposta la tramezza', [{label:'Di quanti cm verso '+W.O.a.name+' (negativo = verso '+W.R.a.name+')', id:'d', value:'', type:'number'}], 'Un ambiente cresce e l\'altro cala della stessa misura; lo spessore resta.', v => {
-      const d = parseFloat(v.d); if (!isFinite(d) || !d) { draw(); return; }
-      run(d/100);
-    }, () => draw());
-    return;
-  }
-  if (h==='in') {
-    const m0 = wpNet(W.R, W.k); if (m0===null) { setTip('Su questo lato non trovo un lato di fronte da cui misurare.'); return; }
-    askDialog('Misura netta di '+W.R.a.name, [{label:'Misura netta (m), dal centro di questo lato al lato di fronte', id:'m', value:m0.toFixed(2), type:'number'}], locoOn() ? 'Rilievo in loco: si sposta un lato solo (la parete esterna resta ferma) e le stanze vicine restano ferme; le tramezze mostrano lo scostamento.' : 'Si sposta questo lato; il resto dell\'ambiente resta fermo e gli ambienti oltre il muro si spostano. Gli spessori restano.', v => {
-      const m = parseFloat(v.m); if (!(m > 0)) { draw(); return; }
-      run(m);
-    }, () => draw());
-    return;
-  }
-  askDialog('Lunghezza del lato di '+W.R.a.name, [{label:'Lunghezza netta del lato (m)', id:'m', value:W.sd.L.toFixed(2), type:'number'}], 'Si sposta il lato accanto, dalla parte della maniglia; gli ambienti oltre quel muro si spostano.', v => {
-    const m = parseFloat(v.m); if (!(m > 0)) { draw(); return; }
-    run(m);
-  }, () => draw());
-}
-// pannello in basso (telefono): i numeri del muro selezionato, da toccare e scrivere
-function wpBar(W) {
-  const el = $id('wp-bar'); if (!el) return;
-  if (!W || !COARSE || PRINT) { setDisp(el, 'none'); return; }
-  const m0 = wpNet(W.R, W.k), sig = [W.R.rid, W.k, W.e ? 1 : 0, m0 ? m0.toFixed(2) : '', W.t.toFixed(3), W.sd.L.toFixed(2)].join('|');
-  if (el.dataset.sig!==sig) {
-    el.dataset.sig = sig;
-    el.innerHTML = '<span>'+(W.e ? 'Tramezza' : 'Muro esterno')+'</span>'
-      + (m0 ? '<button data-h="in" style="border-color:#4aa3ff">Netta '+num(m0)+' m</button>' : '')
-      + '<button data-h="out" style="border-color:#5ef38c">Spessore '+num(W.t*100, 1).replace(',0', '')+' cm</button>'
-      + '<button data-h="e1" style="border-color:#ffe066">Lato '+num(W.sd.L)+' m</button>'
-      + (W.e ? '<button data-h="mid">Sposta</button>' : '')
-      + '<button data-h="x">✖</button>';
-    el.querySelectorAll('button').forEach(b => { b.onclick = () => { if (b.dataset.h==='x') { state.wpSel = null; draw(); } else wpAsk(b.dataset.h); }; });
-  }
-  setDisp(el, 'flex');
-}
-function wpDraw() {
-  try {
-    if (PRINT) return;
-    locoSync();
-    if (!state.ambienti.some(a => a.wt)) { wpBar(null); return; }
-    if (state.wpSel && state.tool!=='select') state.wpSel = null;
-    const W = wpWall();                                    // rilegge anche i legami (WPL)
-    ctx.save(); ctx.font = 'bold 12px '+FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    WPL.forEach(e => {                                     // tramezze che hanno preso un residuo: sempre in vista
-      if (!(Math.abs(e.l.g - e.l.t) > 0.0005)) return;
-      const ov = Math.abs(e.l.g - e.l.t) > WP_TOL && (!locoOn() || _locoRia===wpGenSig());     // da verificare: in loco solo dopo Riassembla
-      const q = w2s(e.f.M.x + e.A.S[e.ka].nx*e.f.g/2, e.f.M.y + e.A.S[e.ka].ny*e.f.g/2), s = wpResLabel(e.l)+(ov ? ' !' : ''), tw = ctx.measureText(s).width + 8;
-      ctx.fillStyle = ov ? '#ff4d4d' : '#ff9f1c'; ctx.fillRect(q.x-tw/2, q.y-9, tw, 18); ctx.fillStyle = '#111'; ctx.fillText(s, q.x, q.y);
-    });
-    state.ambienti.forEach(a => {                          // ambiente non piu' parametrico: segno sopra il nome
-      if (!a.wt || !a.wpx || !live(a) || hid(a)) return; const q = ambLabelPos(a); if (!q) return;
-      const s = '⚠ non parametrico', tw = ctx.measureText(s).width + 10;
-      ctx.fillStyle = 'rgba(20,24,44,.9)'; ctx.fillRect(q.x-tw/2, q.y-58, tw, 18); ctx.strokeStyle = '#ff9f1c'; ctx.lineWidth = 1; ctx.strokeRect(q.x-tw/2, q.y-58, tw, 18);
-      ctx.fillStyle = '#ff9f1c'; ctx.fillText(s, q.x, q.y-49);
-    });
-    ctx.restore();
-    locoDraw();
-    wpBar(W); if (!W) return;
-    const P = (al, off) => { const p = wpPt(W, al, off); return w2s(p.x, p.y); }, a = P(W.lo, 0), b = P(W.hi, 0), c = P(W.hi, W.t), d = P(W.lo, W.t);
-    ctx.save(); ctx.fillStyle = 'rgba(255,224,102,.28)'; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); ctx.fill(); ctx.stroke();
-    if (wpHandlesOn(W)) {
-      const hs = COARSE ? 10 : 7, col = {in:'#4aa3ff', out:'#5ef38c', mid:'#ffffff', e0:'#ffe066', e1:'#ffe066'}, m0 = wpNet(W.R, W.k);
-      ctx.font = 'bold 12px '+FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      wpHandles(W).forEach(h => {
-        const q = w2s(h.p.x, h.p.y); ctx.fillStyle = col[h.k]; ctx.strokeStyle = '#10182c'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        if (h.k==='e0' || h.k==='e1') ctx.arc(q.x, q.y, hs, 0, Math.PI*2);
-        else if (h.k==='mid') { ctx.moveTo(q.x, q.y-hs-2); ctx.lineTo(q.x+hs+2, q.y); ctx.lineTo(q.x, q.y+hs+2); ctx.lineTo(q.x-hs-2, q.y); ctx.closePath(); }
-        else ctx.rect(q.x-hs, q.y-hs, hs*2, hs*2);
-        ctx.fill(); ctx.stroke();
-        const lab = h.k==='in' ? (m0 ? num(m0) : '') : h.k==='out' ? num(W.t*100, 1).replace(',0', '') : '';
-        if (lab) { ctx.fillStyle = col[h.k]; haloText(lab, q.x+hs+5, q.y); ctx.fillText(lab, q.x+hs+5, q.y); }
-      });
-    }
-    ctx.restore();
-  } catch (err) { console.error('muri parametrici', err); }
-}
-// spessori standard, una volta per tutto il rilievo
+// spessori standard proposti, una volta per tutto il rilievo (valgono per le proposte: non cambiano i muri gia' disegnati)
 function wpStdDialog() {
   hideAllMenus(); const st = wpStd();
   askDialog('Spessori standard dei muri', [
-    {label:'Muri esterni, uno per tutti (cm)', id:'e', value:String(Math.round(st.ext*100)), type:'number'},
+    {label:'Muri esterni (cm)', id:'e', value:String(Math.round(st.ext*100)), type:'number'},
     {label:'Tramezze tra ambienti (cm)', id:'i', value:String(Math.round(st.int*100)), type:'number'},
     {label:'Muri verso vano scala o non riscaldati (cm)', id:'s', value:String(Math.round(st.sc*100)), type:'number'},
-  ], 'Base: esterni 40 cm, tramezze 10 cm, vano scala o non riscaldati 25 cm. Valgono per gli ambienti nuovi e, in quelli già disegnati, per i muri che hanno ancora lo spessore standard (quelli misurati non cambiano). Lo spessore degli esterni si cambia una volta per tutti, anche dalla scheda del Rilievo in loco. Cambiando le tramezze gli ambienti si spostano; le misure nette restano.', v => {
+  ], 'Base: esterni 40 cm, tramezze 10 cm, vano scala o non riscaldati 25 cm. Sono i valori che l\'app propone: creando una Stanza (muro esterno), agganciandola a un\'altra (tramezza) e da "Spessore e tipo" quando il muro non ha ancora lo spessore. Una volta proposti, i muri sono linee normali: i muri già disegnati non cambiano.', v => {
     const e = parseFloat(v.e)/100, i = parseFloat(v.i)/100, s = parseFloat(v.s)/100; if (!(e > 0) || !(i > 0) || !(s > 0) || e > 1 || i > 1 || s > 1) { draw(); return; }
-    saveHistory(); const old = {ext:st.ext, int:st.int, sc:st.sc}; st.ext = e; st.int = i; st.sc = s;
-    const rooms = wpRooms(false).filter(R => !locked(R.a)), per = wpPerim();
-    rooms.forEach(R => { R.a.wt = R.a.wt.map((t, k) => {             // 2.50: per tipo di lato; resta il caso di prima (spessore esterno standard su qualunque lato)
-      const c = wpCls(R, k, per), o = c===1 ? old.ext : c===2 ? old.sc : old.int, nw = c===1 ? e : c===2 ? s : i;
-      return Math.abs(t - o) < 0.0005 ? nw : Math.abs(t - old.ext) < 0.0005 ? e : t;
-    }); });
-    wpSync(); (state.wlinks || []).forEach(l => { if (!l.lk && Math.abs(l.t - old.int) < 0.0005) l.t = i; });
-    wpApply(rooms.length ? [rooms[0].rid] : [], 'Spessori standard: esterni '+Math.round(e*100)+' cm, tramezze '+Math.round(i*100)+' cm.');
+    saveHistory(); st.ext = e; st.int = i; st.sc = s;
+    commit('Spessori standard: esterni '+Math.round(e*100)+' cm, tramezze '+Math.round(i*100)+' cm, vano scala '+Math.round(s*100)+' cm.', true);
   }, () => draw());
 }
-// la quota verde dello spessore: sui muri degli ambienti parametrici apre lo spessore del muro (anche della tramezza tra due ambienti)
+// la quota verde dello spessore: toccandola si apre "Spessore e tipo" di quel muro
 function thickQuoteDialog(si) {
-  const g = state.segments[si]; if (!g) return;
-  const so = wpSideOf(si), A = state.points[g.a], B = state.points[g.b];
-  if (!so || !A || !B) { setTip('Questo spessore è dato dalla distanza tra le due linee: per cambiarlo sposta una delle due, oppure usa "Spessore e tipo muro" dal menu del muro.'); return; }
-  const s = so.R.S[so.k], f = g.thF ?? 0.5, al = (A.x + (B.x-A.x)*f - s.p.x)*s.ux + (A.y + (B.y-A.y)*f - s.p.y)*s.uy, lk = wpLinkAt(so.L, so.R, so.k, al);
-  state.wpSel = {rid:so.R.rid, k:so.k, b: lk ? lk.b : null}; state.sel = null;
-  wpAsk('out');
+  if (!state.segments[si]) return;
+  wallThickMenuAction([si]);
 }
-// stanza rettangolare: nasce parametrica, con gli spessori standard, e si attacca alle stanze vicine con la tramezza standard
-function finishRoom() {
-  const r = state.roomDraw; state.roomDraw = null;
-  if (!r) return;
-  const w0 = Math.abs(r.x1-r.x0), h0 = Math.abs(r.y1-r.y0);
-  if (w0 < 0.3 || h0 < 0.3) { draw(); setTip('Stanza non creata: trascina un rettangolo di almeno 30 x 30 cm.'); return; }
-  const sx = r.x1 >= r.x0 ? 1 : -1, sy = r.y1 >= r.y0 ? 1 : -1, nm0 = freeAmbName(), st = wpStd();
-  askDialog('Stanza rettangolare', roomNameFields(nm0).concat([
-    {label:'Larghezza (m)', id:'w', value:w0.toFixed(2), type:'number'},
-    {label:'Profondità (m)', id:'d', value:h0.toFixed(2), type:'number'},
-    {label:'Altezza netta (m)', id:'h', value:lastAmbH().toFixed(2), type:'number'},
-  ]), 'Misure lette dal trascinamento: correggile con quelle rilevate (misure nette, interne). Muri: esterni '+Math.round(st.ext*100)+' cm, tramezze '+Math.round(st.int*100)+' cm (standard, da Disegna > Spessori standard); le eccezioni si correggono dopo toccando il muro. Se è entro 50 cm da un\'altra stanza si attacca da sola, con la tramezza standard.', v => {
-    const w = parseFloat(v.w), d = parseFloat(v.d), hh = parseFloat(v.h);
-    if (!(w>0) || !(d>0) || !(hh>0)) { draw(); return; }
-    saveHistory();
-    const C = [{x:r.x0, y:r.y0}, {x:r.x0+sx*w, y:r.y0}, {x:r.x0+sx*w, y:r.y0+sy*d}, {x:r.x0, y:r.y0+sy*d}];
-    wpRoomMake(C, roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(w*d).toFixed(2)+' m², muri esterni di '+Math.round(st.ext*100)+' cm. Trascina o tocca per la prossima, oppure Seleziona per finire.');
-  }, () => draw());
-  roomNameUI();
-}
-// la quota verde dello spessore: toccandola si cambia lo spessore di quel muro (vedi thickQuoteDialog)
+// la quota verde dello spessore: la zona da toccare (vedi thickQuoteDialog)
 function hitThickQuote(sx, sy) {
   if (!THKQ) return null;
   for (let i = state.segments.length-1; i >= 0; i--) {
@@ -4987,103 +4416,80 @@ function hitThickQuote(sx, sy) {
   }
   return null;
 }
-
-// ═══════════════════════════════════════════════════════════
-//  RILIEVO IN LOCO (2.48). Stato di lavoro accanto a SdF / Progetto (non si salva), solo per gli ambienti parametrici:
-//  - mentre si battono le misure le stanze vicine restano FERME (wpSolve non sposta nulla) e le tramezze mostrano lo scostamento ("10-3");
-//  - la misura netta sposta UN lato: il perimetro resta fermo; tra esterno e vano scala si muove il lato sul vano scala; con due lati
-//    esterni l'app chiede quale tenere fermo. Misura validata = lucchetto (`a.lk` [[k, j, valore]]): non si cambia piu';
-//  - perimetro proposto dall'app (lato senza un ambiente di fronte entro 1 m), correzione a un tocco: esterno / vano scala (`a.ext[k]`:
-//    1 esterno, 2 vano scala, null = come propone l'app). Lati esterni allineati = un filo; il vano scala e' perimetro ma non filo;
-//  - Riassembla: wpSolve con un'incognita per filo, misure nette mai toccate, residuo sulle tramezze, "da verificare" oltre WP_TOL.
-//  Campi facoltativi sull'ambiente (`lk`, `ext`), DATA_FMT invariato. Su un progetto senza ambienti parametrici non tocca nulla.
-// ═══════════════════════════════════════════════════════════
-const WP_TOL = 0.05, WP_FILO_TOL = 0.10;
-function locoOn() { return !!state.loco && !prog(); }
-function wpArea(C) { let s = 0; C.forEach((p, i) => { const q = C[(i+1)%C.length]; s += p.x*q.y - q.x*p.y; }); return s/2; }
-// lato di fronte: quello che il laser tocca partendo dal centro del lato k (come wpNet)
-function wpOpp(R, k) {
-  const s = R.S[k], M = {x:(s.p.x+s.q.x)/2, y:(s.p.y+s.q.y)/2}, dx = -s.nx, dy = -s.ny; let best = null, bj = -1;
-  R.S.forEach((t, j) => {
-    if (j===k) return; const den = dx*t.uy - dy*t.ux; if (Math.abs(den) < 1e-9) return;
-    const g = ((t.p.x-M.x)*t.uy - (t.p.y-M.y)*t.ux)/den, al = ((t.p.x-M.x)*dy - (t.p.y-M.y)*dx)/den;
-    if (g > 1e-4 && al > -1e-6 && al < t.L + 1e-6 && (best===null || g < best)) { best = g; bj = j; }
-  });
-  return bj;
-}
-function wpDirName(s) { return Math.abs(s.nx) > Math.abs(s.ny) ? (s.nx > 0 ? 'a destra' : 'a sinistra') : (s.ny > 0 ? 'in alto' : 'in basso'); }
-// lati di perimetro proposti: nessun lato di un altro ambiente di fronte entro 1 m per almeno meta' del lato
-function wpPerim(rooms) {
-  rooms = rooms || wpRooms(false); const out = new Map();
-  rooms.forEach(A => out.set(A.rid, A.S.map((s, k) => {
+// PROPOSTA DEI MURI di una stanza nuova (una tantum): i lati che non hanno un altro ambiente di fronte sono muri esterni: tipo Esterno e
+// seconda linea parallela a spessore standard (la disegna wallSetThick, come "Spessore e tipo"). I lati verso un'altra stanza restano come sono
+// (le due linee sono le due facce della tramezza). Dopo, tutte linee normali. Ritorna quanti lati ha proposto
+function wpPropose(rid) {
+  const rooms = wpRooms(), R = rooms.find(r => r.rid===rid); if (!R) return 0;
+  const others = rooms.filter(o => o!==R && (o.a.fase || 'es')===(R.a.fase || 'es')), idxs = [];
+  R.S.forEach((s, k) => {
     let cov = 0;
-    rooms.forEach(B => { if (B===A || (B.a.fase || 'es')!==(A.a.fase || 'es')) return; B.S.forEach((t, kb) => { const f = wpFace(A, k, B, kb, -0.6); if (f) cov += f.hi - f.lo; }); });
-    return cov < 0.5*s.L;
-  })));
-  return out;
+    others.forEach(B => B.S.forEach((t, kb) => { const f = wpFace(R, k, B, kb, -0.6); if (f) cov += f.hi - f.lo; }));
+    if (cov >= 0.5*s.L) return;
+    const c0 = R.ci[k], c1 = R.ci[(k+1)%R.m], ix = R.a.indices, n = ix.length;
+    for (let j = c0; ; j = (j+1)%n) {
+      const u = ix[j], v = ix[(j+1)%n], si = state.segments.findIndex(g => (g.a===u && g.b===v) || (g.a===v && g.b===u));
+      if (si >= 0) idxs.push(si);
+      if ((j+1)%n===c1) break;
+    }
+  });
+  if (!idxs.length) return 0;
+  // spessore: quello scritto a mano resta; altrimenti lo standard del tipo del muro (esterno di norma). Le facce create portano `fo` = numero della stanza,
+  // cosi' "Rifai muri esterni" sa quali sono (campo facoltativo: non rigenera nulla da solo)
+  const now = Date.now(), n0 = state.segments.length, p0 = state.points.length, grp = new Map();
+  idxs.forEach(i => {
+    const g = state.segments[i]; if (!g.commType) g.commType = 'perimetrale';
+    const t = g.thick && !g.thAuto ? g.thick : wpStdOfType(g.commType); delete g.cv; delete g.cvOp; g.wt = now;
+    if (!grp.has(t)) grp.set(t, []); grp.get(t).push(i);
+  });
+  grp.forEach((l, t) => wallSetThick(l, t));
+  for (let i = n0; i < state.segments.length; i++) state.segments[i].fo = rid;
+  for (let i = p0; i < state.points.length; i++) state.points[i].fo = rid;
+  return idxs.length;
 }
-// classe del lato: 0 = interno (di fronte c'e' un ambiente), 1 = esterno, 2 = vano scala, 3 = verso un altro ambiente non disegnato (2.50: bollino A,
-// si comporta come un lato interno: non e' perimetro fermo ne' filo)
-function wpCls(R, k, per) {
-  const p = per && per.get(R.rid); if (!p || !p[k]) return 0;
-  const e = R.a.ext, v = Array.isArray(e) && e.length===R.m ? e[k] : null;
-  return v===2 || v===3 ? v : 1;
-}
-// quale lato si muove quando cambia la misura netta dal lato k (keep = lato da tenere fermo, scelto da chi misura)
-function wpLocoSide(R, k, per, keep) {
-  const j = wpOpp(R, k), a = R.a;
-  if (j < 0) return {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
-  const cl = s => { const c = wpCls(R, s, per); return c===3 ? 0 : c; };                  // 2.50: verso altro ambiente = lato interno
-  const ck = cl(k), cj = cl(j); let mv;
-  if (keep===k || keep===j) mv = keep===k ? j : k;
-  else if (ck && !cj) mv = j;
-  else if (cj && !ck) mv = k;
-  else if (ck && cj) { if (ck===2 && cj===1) mv = k; else if (cj===2 && ck===1) mv = j; else return {j, ask:[k, j]}; }
-  else mv = j;
-  return {j, mv};
-}
-// misura netta in loco: si sposta un solo lato (wpLocoSide), le stanze vicine non si muovono
-function wpLocoNet(R, k, v, keep) {
-  const r = wpLocoSide(R, k, wpPerim(), keep); if (r.err || r.ask) return r;
-  for (let it = 0; it < 4; it++) {
-    const R1 = wpRing(R.a), m0 = R1 && wpNet(R1, k); if (m0===null || m0===undefined) return it ? r : {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
-    const d = v - m0; if (Math.abs(d) < 0.00005) break;
-    if (!wpOffset(R1, r.mv, d)) { if (it) break; return {err:'Non si può: con questo valore un lato dell\'ambiente si annullerebbe.'}; }
+// RIFAI MURI ESTERNI (comando esplicito, un solo passo di Annulla): le facce esterne proposte prima (campo `fo`) si tolgono, tranne quelle con un
+// serramento sopra, e si rifanno sul perimetro di adesso con la stessa proposta della creazione. Le facce disegnate a mano o senza `fo` non si cancellano:
+// se sono parallele a un lato (entro 20 gradi, 1 m) si ricollocano a spessore (wallSetThick), altrimenti restano come sono
+function wpRefit(idx) {
+  const a = state.ambienti[idx]; if (!a || a.indices.length < 3) return;
+  if (locked(a)) { lockTip(); return; }
+  wpIds(); saveHistory();
+  const withOp = new Set(state.openings.map(o => o.segIdx)), del = new Set(); let kept = 0;
+  state.segments.forEach((g, i) => {
+    if (g.fo!==a.rid || locked(g)) return;
+    const A = state.points[g.a], B = state.points[g.b];
+    if (withOp.has(i) || (A && B && segOk(g, Math.hypot(B.x-A.x, B.y-A.y)))) kept++; else del.add(i);          // con serramenti o validate: non si cancellano
+  });
+  if (del.size) {
+    const used = new Set();
+    state.segments.forEach((g, i) => { if (!del.has(i)) { used.add(g.a); used.add(g.b); } });
+    state.ambienti.forEach(am => am.indices.forEach(i => used.add(i)));
+    const pts = new Set(); state.points.forEach((q, i) => { if (q.fo===a.rid && !used.has(i) && !q.note && !q.photo) pts.add(i); });
+    removeItems(pts, del, new Set(), true);
   }
-  wpStamp(R.a); return r;
+  const ai = state.ambienti.findIndex(x => x.rid===a.rid && x.name===a.name), n = wpPropose(a.rid);
+  if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), () => wpRefit(idx))) return;     // un muro validato non cambia
+  if (!n && !del.size) { state.history.pop(); setTip(a.name+": nessun lato che guarda fuori: non c'e' niente da rifare.", 'warn'); draw(); return; }
+  commit('Muri esterni di '+a.name+' rifatti sul perimetro di adesso ('+n+(n===1 ? ' lato' : ' lati')+(kept ? '; '+kept+' con serramenti o validat'+(kept===1 ? 'a non cancellata' : 'e non cancellate') : '')+'). Annulla li riporta come prima.', true);
+  if (ai >= 0) state.sel = {kind:'ambiente', idx:ai};
 }
-var _wpLocoErr = null;
-// due lati esterni: chi misura sceglie quale tenere fermo
-function wpAskKeep(R, ks, cb) {
-  const [k, j] = ks;
-  askDialog('Due pareti esterne', [{label:'Quale parete resta ferma?', id:'f', type:'select', value:String(k), options:[
-    {value:String(k), label:'La parete '+wpDirName(R.S[k])+' (da dove misuri)'}, {value:String(j), label:'La parete '+wpDirName(R.S[j])}]}],
-    'Tutte e due le pareti di '+R.a.name+' danno sull\'esterno: si sposta l\'altra, verso l\'interno o l\'esterno, della differenza di misura.', v => cb(+v.f), () => draw());
+// Sposta selezione: i punti in comune con ambienti NON selezionati restano a quegli ambienti (che prendono una copia); due ambienti selezionati
+// insieme (tutti i loro punti nella selezione) restano uniti. Ritorna quanti punti ha separato
+function multiDetach(ids) {
+  const full = new Set(); state.ambienti.forEach((a, k) => { if (a.indices.length >= 3 && a.indices.every(i => ids.has(i))) full.add(k); });
+  let n = 0;
+  ids.forEach(i => {
+    const ks = []; state.ambienti.forEach((a, k) => { if (a.indices.includes(i)) ks.push(k); });
+    if (ks.length < 2) return;
+    const go = ks.some(k => full.has(k)) ? ks.filter(k => !full.has(k)) : ks.slice(1);
+    go.forEach(k => { n += ambDetach(k, new Set([i])); });
+  });
+  return n;
 }
-// fili esterni: lati esterni con la stessa normale e la faccia esterna entro WP_FILO_TOL; contano i gruppi con almeno due ambienti
-function wpFili(rooms) {
-  rooms = rooms || wpRooms(false); const per = wpPerim(rooms), G = [];
-  rooms.forEach(R => R.S.forEach((s, k) => {
-    if (wpCls(R, k, per)!==1) return;
-    const c = s.p.x*s.nx + s.p.y*s.ny + (+R.a.wt[k] || 0);
-    let g = G.find(g => g.nx*s.nx + g.ny*s.ny > 0.9998 && Math.abs(g.c - c) <= WP_FILO_TOL);
-    if (!g) { g = {nx:s.nx, ny:s.ny, c, mem:[]}; G.push(g); }
-    g.mem.push({rid:R.rid, k});
-  }));
-  return G.filter(g => new Set(g.mem.map(m => m.rid)).size >= 2).map(g => ({nx:g.nx, ny:g.ny, mem:g.mem}));
-}
-// gli stessi fili con le posizioni di adesso (per wpSolve)
-function wpFiliNow(G0, rooms) {
-  return G0.map(g => ({nx:g.nx, ny:g.ny, mem:g.mem.map(m => {
-    const R = rooms.find(r => r.rid===m.rid), s = R && R.S[m.k]; if (!s) return null;
-    return {R, k:m.k, c:s.p.x*g.nx + s.p.y*g.ny + (+R.a.wt[m.k] || 0)};
-  }).filter(Boolean)})).filter(g => new Set(g.mem.map(m => m.R.rid)).size >= 2);
-}
-function wpFiliErr(G0) { const rooms = wpRooms(false); return wpFiliNow(G0, rooms).map(g => { const cs = g.mem.map(m => m.c); return Math.max(...cs) - Math.min(...cs); }); }
 // AGGANCIO della stanza nuova o spostata: lato affacciato piu' vicino entro 1 m (o sovrapposto fino a 60 cm) -> tramezza standard;
 // poi a filo: i lati di testa paralleli che guardano dalla stessa parte entro 50 cm si allineano
 function wpSnapRoom(rid) {
-  const rooms = wpRooms(false), A = rooms.find(R => R.rid===rid); if (!A || locked(A.a)) return null;
+  const rooms = wpRooms(), A = rooms.find(R => R.rid===rid); if (!A || locked(A.a)) return null;
   const others = rooms.filter(R => R!==A && (R.a.fase || 'es')===(A.a.fase || 'es')), st = wpStd(); let best = null;
   A.S.forEach((s, k) => others.forEach(B => B.S.forEach((t, kb) => {
     const f = wpFace(A, k, B, kb, -0.6); if (!f || f.g > 1.0) return;
@@ -5100,7 +4506,6 @@ function wpSnapRoom(rid) {
   dx = wpR4(dx); dy = wpR4(dy);
   if (!dx && !dy) return {to:B.a.name, moved:false};
   new Set(A.a.indices).forEach(i => { const p = state.points[i]; if (p) { p.x = wpR4(p.x + dx); p.y = wpR4(p.y + dy); } });
-  wpStamp(A.a);
   return {to:B.a.name, moved:true, filo:!!al};
 }
 // l'aggancio e' un passo di annulla suo: il pulsante lo toglie con un tocco
@@ -5114,15 +4519,35 @@ function snapUndoTap() {
   const u = _snapUndo; snapUndoShow(false);
   if (u && state.history.length===u.n) { undo(); setTip('Aggancio tolto: la stanza resta dove l\'hai messa.', 'ok'); }
 }
+// stanza rettangolare trascinata: le misure nette si correggono, la stanza si aggancia a quelle vicine
+function finishRoom() {
+  const r = state.roomDraw; state.roomDraw = null;
+  if (!r) return;
+  const w0 = Math.abs(r.x1-r.x0), h0 = Math.abs(r.y1-r.y0);
+  if (w0 < 0.3 || h0 < 0.3) { draw(); setTip('Stanza non creata: trascina un rettangolo di almeno 30 x 30 cm.'); return; }
+  const sx = r.x1 >= r.x0 ? 1 : -1, sy = r.y1 >= r.y0 ? 1 : -1, nm0 = freeAmbName(), st = wpStd();
+  askDialog('Stanza rettangolare', roomNameFields(nm0).concat([
+    {label:'Larghezza (m)', id:'w', value:w0.toFixed(2), type:'number'},
+    {label:'Profondità (m)', id:'d', value:h0.toFixed(2), type:'number'},
+    {label:'Altezza netta (m)', id:'h', value:lastAmbH().toFixed(2), type:'number'},
+  ]), 'Misure lette dal trascinamento: correggile con quelle rilevate (misure nette, interne). L\'app propone il muro esterno standard ('+Math.round(st.ext*100)+' cm, da Disegna > Spessori standard) sui lati che guardano fuori; poi sono linee normali. Se è entro 1 m da un\'altra stanza si aggancia da sola, con la tramezza standard ('+Math.round(st.int*100)+' cm).', v => {
+    const w = parseFloat(v.w), d = parseFloat(v.d), hh = parseFloat(v.h);
+    if (!(w>0) || !(d>0) || !(hh>0)) { draw(); return; }
+    saveHistory();
+    const C = [{x:r.x0, y:r.y0}, {x:r.x0+sx*w, y:r.y0}, {x:r.x0+sx*w, y:r.y0+sy*d}, {x:r.x0, y:r.y0+sy*d}];
+    wpRoomMake(C, roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(w*d).toFixed(2)+' m². Trascina o tocca per la prossima, oppure Seleziona per finire.');
+  }, () => draw());
+  roomNameUI();
+}
 // stanza al tocco: le misure nette si scrivono, la stanza nasce centrata dove hai toccato e si aggancia da sola
 function finishRoomTap(w) {
-  const nm0 = freeAmbName(), st = wpStd(), lr = state.ambienti.filter(a => a.wt && live(a) && !hid(a)).slice(-1)[0], R0 = lr && wpRing(lr);
-  const dw = R0 && R0.m===4 ? Math.abs(R0.C[1].x-R0.C[0].x) || 3 : 3, dd = R0 && R0.m===4 ? Math.abs(R0.C[2].y-R0.C[1].y) || 3 : 3;
+  const nm0 = freeAmbName(), st = wpStd(), lr = wpRooms().filter(R => R.m===4).slice(-1)[0];
+  const dw = lr ? Math.abs(lr.C[1].x-lr.C[0].x) || 3 : 3, dd = lr ? Math.abs(lr.C[2].y-lr.C[1].y) || 3 : 3;
   askDialog('Stanza al tocco', roomNameFields(nm0).concat([
     {label:'Larghezza netta (m), da sinistra a destra', id:'w', value:dw.toFixed(2), type:'number'},
     {label:'Profondità netta (m), dal basso in alto', id:'d', value:dd.toFixed(2), type:'number'},
     {label:'Altezza netta (m)', id:'h', value:lastAmbH().toFixed(2), type:'number'},
-  ]), 'La stanza nasce centrata dove hai toccato. Se è entro 1 m da un\'altra si aggancia da sola: tramezza di '+Math.round(st.int*100)+' cm e lati a filo (un tocco su "Togli aggancio" la lascia dove l\'hai messa). Muri esterni '+Math.round(st.ext*100)+' cm.', v => {
+  ]), 'La stanza nasce centrata dove hai toccato. Se è entro 1 m da un\'altra si aggancia da sola: tramezza di '+Math.round(st.int*100)+' cm e lati a filo (un tocco su "Togli aggancio" la lascia dove l\'hai messa). Sui lati che guardano fuori l\'app propone il muro esterno standard ('+Math.round(st.ext*100)+' cm).', v => {
     const ww = parseFloat(v.w), d = parseFloat(v.d), hh = parseFloat(v.h);
     if (!(ww >= 0.3) || !(d >= 0.3) || !(hh > 0) || ww > 100 || d > 100) { draw(); setTip('Stanza non creata: misure non valide.', 'warn'); return; }
     saveHistory();
@@ -5131,22 +4556,47 @@ function finishRoomTap(w) {
   }, () => draw());
   roomNameUI();
 }
-// nasce l'ambiente parametrico (punti suoi), poi l'aggancio come passo a parte, poi i muri
+// Stanza poligonale: i vertici toccati (aggancio ai punti e agli angoli della base) chiusi sul primo; il poligono non deve incrociarsi
+function polySimple(P) {
+  const n = P.length, cr = (a, b, c) => (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x);
+  for (let i = 0; i < n; i++) for (let j = i+1; j < n; j++) {
+    if (j===i+1 || (i===0 && j===n-1)) continue;
+    const a = P[i], b = P[(i+1)%n], c = P[j], d = P[(j+1)%n];
+    if (cr(a,b,c)*cr(a,b,d) < 0 && cr(c,d,a)*cr(c,d,b) < 0) return false;
+  }
+  return true;
+}
+function polyFinish(P) {
+  const area = Math.abs(shoelace(P));
+  if (P.length < 3 || area < 0.1) { draw(); setTip('Stanza non creata: serve un\'area di almeno 0,1 m².', 'warn'); return; }
+  if (!polySimple(P)) { draw(); setTip('Stanza non creata: i lati si incrociano. Ritocca i vertici e riprova.', 'warn'); return; }
+  const nm0 = freeAmbName(), st = wpStd();
+  askDialog('Stanza poligonale', roomNameFields(nm0).concat([
+    {label:'Altezza netta (m)', id:'h', value:lastAmbH().toFixed(2), type:'number'},
+  ]), 'Superficie dai vertici: '+area.toFixed(2)+' m². La stanza nasce con punti suoi; entro 1 m da un\'altra si aggancia da sola (tramezza '+Math.round(st.int*100)+' cm). Sui lati che guardano fuori l\'app propone il muro esterno standard ('+Math.round(st.ext*100)+' cm): poi sono linee normali.', v => {
+    const hh = parseFloat(v.h); if (!(hh > 0)) { draw(); return; }
+    saveHistory();
+    wpRoomMake(P.map(q => ({x:q.x, y:q.y})), roomNameRead(v, null, nm0), hh, 'Stanza creata: '+area.toFixed(2)+' m².');
+  }, () => draw());
+  roomNameUI();
+}
+// nasce l'ambiente (punti suoi), poi l'aggancio come passo a parte, poi la proposta dei muri. `st` = e' una Stanza (scheda Rilievo in loco)
 function wpRoomMake(C, name, hh, msg) {
-  const fase = wpFase(), old = wpSync().rooms.map(R => R.rid), st = wpStd();
+  const fase = wpFase();
   const ids = C.map(p => newPoint(p.x, p.y));
   ids.forEach((id, k) => { state.segments.push({a:id, b:ids[(k+1)%ids.length]}); });
-  let rid = 1; state.ambienti.forEach(a => { if (a.rid >= rid) rid = a.rid + 1; });
-  const am = {indices:ids, name, h:hh, color:AMB_COLORS[state.ambienti.length%AMB_COLORS.length], category:'utile', fase, wt:C.map(() => st.ext), rid};
-  state.ambienti.push(am); wpStamp(am);
-  wpSnapAndApply(rid, old, msg);
+  wpIds(); let rid = 1; state.ambienti.forEach(a => { if (a.rid >= rid) rid = a.rid + 1; });
+  const am = {indices:ids, name, h:hh, color:AMB_COLORS[state.ambienti.length%AMB_COLORS.length], category:'utile', fase, rid, st:1};
+  or90Init(am); state.ambienti.push(am);
+  wpSnapAndApply(rid, msg);
 }
-function wpSnapAndApply(rid, fixed, msg) {
+function wpSnapAndApply(rid, msg) {
   saveHistory(); const n0 = state.history.length;
   let r = null; try { r = wpSnapRoom(rid); } catch (err) { console.error('aggancio', err); }
   if (!r || !r.moved) { if (state.history.length===n0) state.history.pop(); }
-  else state.wlinks = (state.wlinks || []).filter(l => l.lk || (l.a!==rid && l.b!==rid));      // le tramezze non misurate della stanza agganciata si rileggono (standard)
-  wpApply(fixed, msg+(r && r.moved ? ' Agganciata a '+r.to+': tramezza '+Math.round(wpStd().int*100)+' cm'+(r.filo ? ' e a filo' : '')+'.' : ''), rid);
+  let nw = 0; assignFase(); try { nw = wpPropose(rid); } catch (err) { console.error('proposta muri', err); }
+  commit(msg+(r && r.moved ? ' Agganciata a '+r.to+': tramezza '+Math.round(wpStd().int*100)+' cm'+(r.filo ? ' e a filo' : '')+'.' : '')
+    +(nw ? ' Muro esterno proposto a '+Math.round(wpStd().ext*100)+' cm sui lati che guardano fuori: sono linee normali, le correggi come le altre.' : ''), true);
   snapUndoShow(!!(r && r.moved));
 }
 // SPOSTA AMBIENTE (per ogni ambiente): tocco sull'ambiente -> Sposta -> trascina; la selezione resta (si puo' trascinare di nuovo).
@@ -5160,39 +4610,79 @@ function moveRoomStart(idx) {
 }
 function moveRoomEnd(idx) {
   const a = state.ambienti[idx]; if (!a) { draw(); return; }
-  if (a.rid) state.wlinks = (state.wlinks || []).filter(l => l.a!==a.rid && l.b!==a.rid);       // i legami del vecchio posto non riportano la stanza indietro
   commit(a.name+' spostato.', true);
   state.sel = {kind:'ambiente', idx};
 }
 function moveRoomStop() { state.moveRoom = null; setTip('Spostamento finito.'); draw(); }
-// RIASSEMBLA: le stanze traslano (le misure nette non cambiano), i fili esterni tornano dritti, il residuo va sulle tramezze
-function locoRiassembla() {
-  hideAllMenus();
-  const rooms = wpRooms(false).filter(R => !locked(R.a));
-  if (rooms.length < 2) { setTip('Riassembla serve quando ci sono almeno due ambienti parametrici.', 'warn'); return; }
-  saveHistory();
-  const G0 = wpFili(rooms); let anc = null, best = -1;
-  rooms.forEach(R => { const ar = Math.abs(wpArea(R.C)); if (ar > best) { best = ar; anc = R; } });
-  wpSolve([anc.rid], null, G0);
-  rebuildWalls(wpFase());
-  const by = new Map(state.ambienti.filter(a => a.rid).map(a => [a.rid, a])), over = [];
-  (WPL || []).forEach(e => { if (Math.abs(e.l.g - e.l.t) > WP_TOL) over.push('tramezza tra '+e.A.a.name+' e '+e.B.a.name+' '+wpResLabel(e.l)+' cm'); });
-  const nf = G0.length;
-  _locoRia = wpGenSig();
-  commit('Riassembla: '+(nf ? nf+(nf===1 ? ' filo esterno allineato' : ' fili esterni allineati') : 'nessun filo esterno comune')+', misure nette invariate, '+anc.a.name+' fermo.'
-    +(over.length ? ' Da verificare (residuo oltre '+Math.round(WP_TOL*100)+' cm): '+over.join('; ')+'.' : wpResText()), true);
-  if (over.length) setTimeout(() => setTip('Da verificare dopo Riassembla (oltre '+Math.round(WP_TOL*100)+' cm): '+over.join('; ')+'. Ribatti le misure di quelle stanze.', 'warn'), 0);
+
+// ═══════════════════════════════════════════════════════════
+//  RILIEVO IN LOCO (2.48, semplificato in 2.58). Stato di lavoro accanto a SdF / Progetto (non si salva), solo sullo stato di fatto:
+//  - scheda della stanza: un campo alla volta (misure nette, altezza), Avanti / Indietro; la misura scritta e' validata (quote dei lati accanto);
+//  - la misura netta sposta UN lato: il lato che guarda fuori (nessun ambiente di fronte entro 1 m) resta fermo e si muove l'altro; con due lati
+//    esterni l'app chiede quale tenere fermo. Gli altri ambienti non si muovono e nessuno spessore viene ricalcolato.
+// ═══════════════════════════════════════════════════════════
+function locoOn() { return !!state.loco && !prog(); }
+// lato di fronte: quello che il laser tocca partendo dal centro del lato k (come wpNet)
+function wpOpp(R, k) {
+  const s = R.S[k], M = {x:(s.p.x+s.q.x)/2, y:(s.p.y+s.q.y)/2}, dx = -s.nx, dy = -s.ny; let best = null, bj = -1;
+  R.S.forEach((t, j) => {
+    if (j===k) return; const den = dx*t.uy - dy*t.ux; if (Math.abs(den) < 1e-9) return;
+    const g = ((t.p.x-M.x)*t.uy - (t.p.y-M.y)*t.ux)/den, al = ((t.p.x-M.x)*dy - (t.p.y-M.y)*dx)/den;
+    if (g > 1e-4 && al > -1e-6 && al < t.L + 1e-6 && (best===null || g < best)) { best = g; bj = j; }
+  });
+  return bj;
+}
+function wpDirName(s) { return Math.abs(s.nx) > Math.abs(s.ny) ? (s.nx > 0 ? 'a destra' : 'a sinistra') : (s.ny > 0 ? 'in alto' : 'in basso'); }
+// lati di perimetro: nessun lato di un altro ambiente di fronte entro 1 m per almeno meta' del lato
+function wpPerim(rooms) {
+  rooms = rooms || wpRooms(); const out = new Map();
+  rooms.forEach(A => out.set(A.rid, A.S.map((s, k) => {
+    let cov = 0;
+    rooms.forEach(B => { if (B===A || (B.a.fase || 'es')!==(A.a.fase || 'es')) return; B.S.forEach((t, kb) => { const f = wpFace(A, k, B, kb, -0.6); if (f) cov += f.hi - f.lo; }); });
+    return cov < 0.5*s.L;
+  })));
+  return out;
+}
+function wpCls(R, k, per) { const p = per && per.get(R.rid); return p && p[k] ? 1 : 0; }      // 1 = lato sul perimetro, 0 = di fronte c'e' un altro ambiente
+// quale lato si muove quando cambia la misura netta dal lato k (keep = lato da tenere fermo, scelto da chi misura)
+function wpLocoSide(R, k, per, keep) {
+  const j = wpOpp(R, k);
+  if (j < 0) return {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
+  const ck = wpCls(R, k, per), cj = wpCls(R, j, per); let mv;
+  if (keep===k || keep===j) mv = keep===k ? j : k;
+  else if (ck && !cj) mv = j;
+  else if (cj && !ck) mv = k;
+  else if (ck && cj) return {j, ask:[k, j]};
+  else mv = j;
+  return {j, mv};
+}
+// misura netta in loco: si sposta un solo lato (wpLocoSide), le stanze vicine non si muovono
+function wpLocoNet(R, k, v, keep) {
+  const r = wpLocoSide(R, k, wpPerim(), keep); if (r.err || r.ask) return r;
+  for (let it = 0; it < 4; it++) {
+    const R1 = wpRing(R.a), m0 = R1 && wpNet(R1, k); if (m0===null || m0===undefined) return it ? r : {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
+    const d = v - m0; if (Math.abs(d) < 0.00005) break;
+    if (!wpOffset(R1, r.mv, d)) { if (it) break; return {err:'Non si può: con questo valore un lato dell\'ambiente si annullerebbe.'}; }
+  }
+  return r;
+}
+// due lati esterni: chi misura sceglie quale tenere fermo
+function wpAskKeep(R, ks, cb) {
+  const [k, j] = ks;
+  askDialog('Due pareti esterne', [{label:'Quale parete resta ferma?', id:'f', type:'select', value:String(k), options:[
+    {value:String(k), label:'La parete '+wpDirName(R.S[k])+' (da dove misuri)'}, {value:String(j), label:'La parete '+wpDirName(R.S[j])}]}],
+    'Tutte e due le pareti di '+R.a.name+' danno sull\'esterno: si sposta l\'altra, verso l\'interno o l\'esterno, della differenza di misura.', v => cb(+v.f), () => draw());
 }
 // INTERRUTTORE
 function toggleLoco() {
   hideAllMenus();
-  if (state.loco) { state.loco = false; state.locoF = null; state.moveRoom = null; updateLocoUI(); setTip('Rilievo in loco finito: le stanze tornano a spostarsi da sole quando cambi una misura.'); draw(); return; }
-  // 2.55: avviso prima di entrare (Continua / Annulla, "Non mostrare più" ricordato nel browser)
+  if (state.loco) { state.loco = false; state.locoF = null; state.moveRoom = null; updateLocoUI(); setTip('Rilievo in loco finito.'); draw(); return; }
+  // avviso prima di entrare (Continua / Annulla, "Non mostrare più" ricordato nel browser)
   let skip = null; try { skip = localStorage.getItem('app_rilievo_loco_avviso'); } catch (e) {}
   if (skip!=='0') {
     const save = () => { const c = $id('dlg_nm'); if (c && c.checked) try { localStorage.setItem('app_rilievo_loco_avviso', '0'); } catch (e) {} };
     askDialog('Rilievo in loco', [{label:'Non mostrare più', id:'nm', type:'check', value:''}],
-      'Rilievo in loco serve se parti da zero: rilevi ambiente per ambiente e poi li assembli con Riassembla. Se hai già il disegno preparato non serve: usa Imposta misura sui muri.',
+      'Rilievo in loco: tocchi un ambiente e scrivi le misure nette, un campo alla volta. Si sposta un lato solo (quello che non guarda fuori) e gli altri ambienti restano fermi. Per muovere un ambiente usa "Sposta ambiente"; per un muro solo, Imposta misura.',
       () => { save(); locoEnter(); }, save);
     dlgButtons('Continua', 'Annulla');
     return;
@@ -5201,72 +4691,71 @@ function toggleLoco() {
 }
 function locoEnter() {
   if (prog()) toggleView();                               // il rilievo si fa sullo stato di fatto
-  setTool('select'); state.loco = true; state.locoF = null; state.wpSel = null;
+  setTool('select'); state.loco = true; state.locoF = null;
   updateLocoUI(); draw();
-  const n = wpRooms(false).length, old = state.ambienti.filter(a => live(a) && !hid(a) && (!a.wt || a.wpx)).length;
-  if (!n && old) { listDialog('Rilievo in loco', ['Questo progetto non ha ambienti parametrici: il rilievo in loco non agisce sugli ambienti che ci sono (non li sposta e non li cambia).', 'Con il disegno già preparato non serve: tocca la quota di un muro e scegli "Imposta misura". Per ambienti nuovi usa Disegna > Stanza.']); return; }
-  setTip(n ? 'Rilievo in loco: tocca una stanza e scrivi le misure nette, un campo alla volta. Le stanze vicine restano ferme e le tramezze mostrano lo scostamento (es. 10-3); alla fine "Riassembla". Bollini sul perimetro: E esterno, S vano scala (un tocco li cambia).'
-    : 'Rilievo in loco da zero: Disegna > Stanza, poi tocca il disegno (o la foto) dove sta la stanza e scrivi le misure nette. Le stanze si agganciano da sole.', 'ok');
+  const n = wpRooms().filter(R => isStanza(R.a)).length, old = state.ambienti.filter(a => live(a) && !hid(a) && !isStanza(a)).length;
+  if (!n && old) { listDialog('Rilievo in loco', ['Questo progetto non ha Stanze: il rilievo in loco non agisce sugli ambienti che ci sono (non li sposta e non li cambia).', "Con il disegno già preparato non serve: tocca la quota di un muro e scegli «Imposta misura». Per ambienti nuovi usa Disegna > Stanza rettangolare o Stanza poligonale."]); return; }
+  setTip(n ? 'Rilievo in loco: tocca una stanza e scrivi le misure nette, un campo alla volta. Il lato che guarda fuori resta fermo, si sposta quello di fronte; gli altri ambienti non si muovono.'
+    : 'Rilievo in loco da zero: Disegna > Stanza rettangolare o poligonale, poi scrivi le misure nette. Le stanze si agganciano da sole.', 'ok');
 }
 function updateLocoUI() {
   document.body.classList.toggle('loco', locoOn());
   const b = $id('btn-loco'); if (b) b.classList.toggle('on', locoOn());
   locoRender();
 }
-// SCHEDA DELLA STANZA: un campo alla volta (misure nette, altezza, spessore esterno), Avanti / Indietro, lucchetto sulla misura validata
-function locoRoom() { const f = state.locoF; return f ? wpRooms(false).find(R => R.rid===f.rid) || null : null; }
+// apertura della scheda dall'ambiente toccato
+function isStanza(a) { return !!a && !!a.st; }      // creata con lo strumento Stanza (rettangolare o poligonale); i progetti vecchi: campo messo dalla migrazione
+function locoOpenAmb(a) { if (!isStanza(a) || locked(a)) return false; wpIds(); if (!wpRooms().some(R => R.a===a)) return false; locoOpen(a.rid); return true; }
+// SCHEDA DELLA STANZA: un campo alla volta (misure nette, altezza), Avanti / Indietro
+function locoRoom() { const f = state.locoF; return f ? wpRooms().find(R => R.rid===f.rid) || null : null; }
 function locoFields(R) {
   const F = [], seen = new Set();
   R.S.forEach((s, k) => {
     const j = wpOpp(R, k); if (j < 0) return; const key = Math.min(k, j)+'-'+Math.max(k, j); if (seen.has(key)) return;
-    const t = R.S[j]; if (Math.abs(s.ux*t.uy - s.uy*t.ux) > 0.087) return;                // 2.50: solo tra lati paralleli (entro 5 gradi), la misura del laser; i lati inclinati si misurano dalla quota
+    const t = R.S[j]; if (Math.abs(s.ux*t.uy - s.uy*t.ux) > 0.087) return;                // solo tra lati paralleli (entro 5 gradi), la misura del laser; i lati inclinati si misurano dalla quota
     seen.add(key); F.push({t:'net', k, j});
   });
-  if (R.m===4 && F.length===2 && F.every(f => Math.abs(R.S[f.k].nx) > 0.9994 || Math.abs(R.S[f.k].ny) > 0.9994)) {      // 2.50: Larghezza/Lunghezza solo se i lati sono dritti entro 2 gradi (prima circa 25)
+  if (R.m===4 && F.length===2 && F.every(f => Math.abs(R.S[f.k].nx) > 0.9994 || Math.abs(R.S[f.k].ny) > 0.9994)) {      // Larghezza/Lunghezza solo se i lati sono dritti entro 2 gradi
     F.forEach(f => { f.hz = Math.abs(R.S[f.k].nx) > Math.abs(R.S[f.k].ny); f.lab = f.hz ? 'Larghezza' : 'Lunghezza'; });
     F.sort((p, q) => (q.hz ? 1 : 0) - (p.hz ? 1 : 0));
   } else F.forEach((f, i) => { f.lab = 'Misura '+(i+1)+' di '+F.length; });
   F.push({t:'h', lab:'Altezza'});
-  const per = wpPerim();                                   // 2.50: un campo spessore per tipo di lato presente (esterno, vano scala, altro ambiente)
-  [[1, 'Spessore muri esterni (tutti)'], [2, 'Spessore muro vano scala o non riscaldato'], [3, 'Spessore tramezza verso altro ambiente']].forEach(([c, lab]) => { if (R.S.some((s, k) => wpCls(R, k, per)===c)) F.push({t:'ext', c, lab}); });
   return F;
 }
 function locoOpen(rid, i) {
-  state.locoF = {rid, i:i || 0}; state.wpSel = null; state.sel = null; hideAllMenus();
+  state.locoF = {rid, i:i || 0}; state.sel = null; hideAllMenus();
   locoRender(); draw(); locoFocus();
 }
 function locoFocus() { const el = $id('lb-in'); if (el && el.offsetParent) try { el.focus({preventScroll:true}); } catch (e) {} }
 function locoVal(R, f) {
   if (f.t==='net') { const v = wpNet(R, f.k); return v===null ? '' : num(v); }
-  if (f.t==='h') return num(+R.a.h || 0);
-  if ((f.c || 1)===1) return num(wpStd().ext*100, 0);         // 2.51: esterni = un solo valore per tutti
-  const per = wpPerim(), k = R.S.findIndex((s, k) => wpCls(R, k, per)===f.c); return k < 0 ? '' : num((+R.a.wt[k] || 0)*100, 0);
+  return num(+R.a.h || 0);
 }
-const LOCO_C = '<div class="lb-r"><span class="lb-g" id="lb-hint">Rilievo in loco: tocca una stanza per le misure</span><button id="lb-ria">Riassembla</button><button id="lb-out" title="Esci dal rilievo in loco">Esci</button></div>';
-const LOCO_R = '<div class="lb-r"><b class="lb-g" id="lb-name"></b><span id="lb-pos"></span><button id="lb-menu" title="Menu dell\'ambiente">⋯</button><button id="lb-ria">Riassembla</button><button id="lb-x" title="Chiudi la scheda">✖</button></div>'
+const LOCO_C = '<div class="lb-r"><span class="lb-g" id="lb-hint">Rilievo in loco: tocca una stanza per le misure</span><button id="lb-out" title="Esci dal rilievo in loco">Esci</button></div>';
+const LOCO_R = '<div class="lb-r"><b class="lb-g" id="lb-name"></b><span id="lb-pos"></span><button id="lb-menu" title="Menu dell\'ambiente">⋯</button><button id="lb-x" title="Chiudi la scheda">✖</button></div>'
   + '<div class="lb-r"><span class="lb-g" id="lb-lab"></span><input id="lb-in" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
   + '<div class="lb-r"><button class="lb-g" id="lb-prev">‹ Indietro</button><button class="lb-g ok" id="lb-next">Avanti ›</button></div>';
 function locoBind(el) {
   const on = (id, fn) => { const b = el.querySelector('#'+id); if (!b) return; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.preventDefault(); fn(); }); };
-  on('lb-ria', locoRiassembla); on('lb-out', toggleLoco);          // 2.55: "Parametrici" tolto dalla barra (resta in Disegna > Avanzate)
+  on('lb-out', toggleLoco);
   on('lb-x', () => { state.locoF = null; locoRender(); draw(); });
   on('lb-menu', () => { const R = locoRoom(); if (!R) return; state.sel = {kind:'ambiente', idx:R.k}; const r = el.getBoundingClientRect(); showMenu('amb-context', r.right - 10, r.top - 6, true); draw(); });
-  on('lb-prev', () => locoStep(-1)); on('lb-next', () => locoStep(1));;
+  on('lb-prev', () => locoStep(-1)); on('lb-next', () => locoStep(1));
   const inp = el.querySelector('#lb-in');
   if (inp) inp.addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); locoStep(1); } else if (e.key==='Escape') { e.preventDefault(); inp.blur(); } });
 }
 function locoRender() {
   const el = $id('loco-bar'); if (!el) return;
   const root = document.documentElement.style;
-  if (!locoOn() || PRINT || state.wpSel || state.moveRoom || state.exp) { if (el.style.display!=='none') { el.style.display = 'none'; root.setProperty('--loco-h', '0px'); } return; }
+  if (!locoOn() || PRINT || state.moveRoom || state.exp) { if (el.style.display!=='none') { el.style.display = 'none'; root.setProperty('--loco-h', '0px'); } return; }
   const R = locoRoom(), mode = R ? 'r' : 'c';
   if (!R && state.locoF) state.locoF = null;
   if (el.dataset.mode!==mode) { el.dataset.mode = mode; el.innerHTML = mode==='r' ? LOCO_R : LOCO_C; locoBind(el); }
   if (R) {
     const F = locoFields(R), f = state.locoF; if (f.i >= F.length) f.i = F.length - 1;
-    const fd = F[f.i], inp = $id('lb-in'), unit = fd.t==='ext' ? 'cm' : 'm';
+    const fd = F[f.i], inp = $id('lb-in');
     setTxt($id('lb-name'), R.a.name); setTxt($id('lb-pos'), (f.i+1)+' di '+F.length);
-    setTxt($id('lb-lab'), fd.lab+' ('+unit+')'+'');
+    setTxt($id('lb-lab'), fd.lab+' (m)');
     const ph = locoVal(R, fd); if (inp.placeholder!==ph) inp.placeholder = ph;
     $id('lb-prev').disabled = f.i===0; setTxt($id('lb-next'), f.i===F.length-1 ? 'Fine ✔' : 'Avanti ›');
   }
@@ -5287,7 +4776,7 @@ function locoStep(dir) {
   const go = () => {
     if (inp) inp.value = '';
     f.i += dir; if (f.i < 0) f.i = 0;
-    if (f.i >= F.length) { state.locoF = null; locoRender(); draw(); setTip(R.a.name+': misure finite. Tocca un\'altra stanza; quando hai finito, Riassembla.', 'ok'); return; }
+    if (f.i >= F.length) { state.locoF = null; locoRender(); draw(); setTip(R.a.name+': misure finite. Tocca un\'altra stanza.', 'ok'); return; }
     locoRender(); draw(); locoFocus();
   };
   if (dir > 0 && txt) { locoSet(R.rid, F[f.i], txt, go); return; }
@@ -5295,38 +4784,26 @@ function locoStep(dir) {
 }
 // applica il valore scritto nel campo; done() passa al campo dopo
 function locoSet(rid, fd, txt, done) {
-  const v = parseFloat(String(txt).replace(',', '.')), R = wpRooms(false).find(r => r.rid===rid); if (!R) return;
+  const v = parseFloat(String(txt).replace(',', '.')), R = wpRooms().find(r => r.rid===rid); if (!R) return;
   const a = R.a;
   if (fd.t==='net') {
     if (!(v >= 0.2 && v <= 100)) { setTip('Misura non valida: scrivi i metri, ad esempio 4,25.', 'warn'); return; }
     const apply = keep => {
-      const R1 = wpRooms(false).find(r => r.rid===rid); if (!R1) return;
+      const R1 = wpRooms().find(r => r.rid===rid); if (!R1) return;
       saveHistory();
       const r = wpLocoNet(R1, fd.k, v, keep);
       if (r.ask) { state.history.pop(); wpAskKeep(R1, r.ask, kp => apply(kp)); return; }
       if (r.err) { state.history.pop(); setTip(r.err, 'warn'); draw(); return; }
+      if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), () => apply(keep))) return;     // un muro validato non cambia
       locoValQuotes(a, fd.k, r.j, v);
-      rebuildWalls(wpFase());
       const R2 = wpRing(a);
-      commit(a.name+': '+fd.lab.toLowerCase()+' '+num(v)+' m validata; si è spostata la parete '+wpDirName(R2.S[r.mv])+', le stanze vicine restano ferme.'+wpResText(), true);
+      commit(a.name+': '+fd.lab.toLowerCase()+' '+num(v)+' m validata; si è spostata la parete '+wpDirName(R2.S[r.mv])+', le stanze vicine restano ferme.', true);
       done();
     };
     apply(); return;
   }
-  if (fd.t==='h') {
-    if (!(v > 0 && v <= 20)) { setTip('Altezza non valida.', 'warn'); return; }
-    saveHistory(); a.h = v; commit(a.name+': altezza '+num(v)+' m.', true); done(); return;
-  }
-  if (!(v >= 0 && v <= 100)) { setTip('Spessore non valido: scrivi i centimetri, ad esempio 35.', 'warn'); return; }
-  const c = fd.c || 1;
-  if (c===1 && !(v > 0)) { setTip('Spessore non valido: scrivi i centimetri, ad esempio 40.', 'warn'); return; }
-  saveHistory(); const per = wpPerim();
-  if (c===1) {                                             // 2.51: un solo spessore per tutti i muri esterni, di tutte le stanze; quelli scritti a mano restano
-    const n = wpSetExt(wpR4(v/100));
-    rebuildWalls(wpFase()); commit('Muri esterni: '+num(v, 0)+' cm per tutti ('+n+(n===1 ? ' parete aggiornata' : ' pareti aggiornate')+'; quelli scritti a mano restano).', true); done(); return;
-  }
-  R.S.forEach((s, k) => { if (wpCls(R, k, per)===c) a.wt[k] = wpR4(v/100); });
-  rebuildWalls(wpFase()); commit(a.name+': '+fd.lab.toLowerCase()+' '+num(v, 0)+' cm su tutte le sue pareti di questo tipo.', true); done();
+  if (!(v > 0 && v <= 20)) { setTip('Altezza non valida.', 'warn'); return; }
+  saveHistory(); a.h = v; commit(a.name+': altezza '+num(v)+' m.', true); done();
 }
 // la misura validata valida anche le quote delle linee che la misurano (lati accanto lunghi quanto la misura)
 function locoValQuotes(a, k, j, v) {
@@ -5335,66 +4812,31 @@ function locoValQuotes(a, k, j, v) {
     const s = R.S[q]; if (!s || Math.abs(s.L - v) > 0.005) return;
     const i0 = a.indices[R.ci[q]], i1 = a.indices[R.ci[(q+1)%m]];
     const si = state.segments.findIndex(g => (g.a===i0 && g.b===i1) || (g.a===i1 && g.b===i0)); if (si < 0) return;
-    state.segments[si].ok = true; state.segments[si].okLen = s.L;
+    lkMark(state.segments[si], s.L, 'loco');
   });
-}
-// bollini del perimetro: E esterno, S vano scala; un tocco cambia
-function locoTags(rooms, per) {
-  const out = [];
-  rooms.forEach(R => R.S.forEach((s, k) => {
-    const c = wpCls(R, k, per); if (!c) return;
-    const M = {x:(s.p.x+s.q.x)/2, y:(s.p.y+s.q.y)/2}, q = w2s(M.x, M.y), off = Math.max(((+R.a.wt[k] || 0)/2)*state.zoom, 18);
-    out.push({rid:R.rid, k, c, x:q.x + s.nx*off, y:q.y - s.ny*off});
-  }));
-  return out;
-}
-function locoTagHit(sx, sy) {
-  if (!locoOn()) return null;
-  const rooms = wpRooms(false); let best = null, bd = COARSE ? 24 : 16;
-  locoTags(rooms, wpPerim(rooms)).forEach(t => { const d = Math.hypot(t.x-sx, t.y-sy); if (d < bd) { bd = d; best = t; } });
-  return best;
-}
-function locoTagTap(t) {
-  const R = wpRooms(false).find(r => r.rid===t.rid); if (!R) return;
-  saveHistory();
-  const a = R.a; if (!Array.isArray(a.ext) || a.ext.length!==R.m) a.ext = R.S.map(() => null);
-  const nc = t.c===1 ? 2 : t.c===2 ? 3 : 1; a.ext[t.k] = nc;                 // 2.50: E -> S -> A (altro ambiente) -> E; 2.51: E 40 (unico), S 25, A tramezza 10
-  const std = Math.abs((+a.wt[t.k] || 0) - wpStdOf(t.c)) < 0.0005; if (std) a.wt[t.k] = wpStdOf(nc);      // lo spessore segue il tipo; quello scritto a mano resta
-  rebuildWalls(wpFase());
-  commit(a.name+', parete '+wpDirName(R.S[t.k])+': '+['', 'esterno (perimetro fermo, filo di facciata)', 'vano scala o non riscaldato (perimetro fermo, non è filo di facciata)', 'verso altro ambiente (tramezza: la parete si può spostare)'][nc]
-    +', spessore '+num((+a.wt[t.k] || 0)*100, 0)+' cm'+(std ? '' : ' (scritto a mano, non cambia)')+'.', true);
 }
 function locoDraw() {
   if (!locoOn()) return;
-  const rooms = wpRooms(false), per = wpPerim(rooms);
+  const rooms = wpRooms(), per = wpPerim(rooms);
   ctx.save(); ctx.lineCap = 'round';
-  rooms.forEach(R => R.S.forEach((s, k) => {                // perimetro: azzurro esterno, viola tratteggiato vano scala
-    const c = wpCls(R, k, per); if (!c) return;
+  rooms.forEach(R => R.S.forEach((s, k) => {                // perimetro (lati che guardano fuori) delle Stanze: azzurro
+    if (!isStanza(R.a) || !wpCls(R, k, per)) return;
     const a = w2s(s.p.x, s.p.y), b = w2s(s.q.x, s.q.y);
-    ctx.strokeStyle = c===1 ? 'rgba(74,163,255,.85)' : c===2 ? 'rgba(196,140,255,.9)' : 'rgba(170,180,195,.85)'; ctx.lineWidth = 4; ctx.setLineDash(c===1 ? [] : c===2 ? [8, 6] : [3, 6]);
+    ctx.strokeStyle = 'rgba(74,163,255,.85)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }));
-  ctx.setLineDash([]);
   const R = locoRoom(), fd = R ? locoFields(R)[state.locoF.i] : null;
   if (R && fd) {                                           // il campo della scheda: lato giallo e lato di fronte
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 6;
     const line = (s, dash) => { const a = w2s(s.p.x, s.p.y), b = w2s(s.q.x, s.q.y); ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
     if (fd.t==='net') { line(R.S[fd.k]); line(R.S[fd.j], [10, 6]); }
-    else if (fd.t==='ext') R.S.forEach((s, k) => { if (wpCls(R, k, per)===(fd.c || 1)) line(s); });
     else R.S.forEach(s => line(s));
     ctx.setLineDash([]);
   }
-  ctx.font = 'bold 12px '+FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  locoTags(rooms, per).forEach(t => {                       // bollini da toccare
-    const r = COARSE ? 13 : 11;
-    ctx.fillStyle = t.c===1 ? '#4aa3ff' : t.c===2 ? '#c48cff' : '#aab4c3'; ctx.strokeStyle = '#10182c'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#10182c'; ctx.font = 'bold 13px '+FONT; ctx.fillText(t.c===1 ? 'E' : t.c===2 ? 'S' : 'A', t.x, t.y+1);
-  });
   ctx.restore();
 }
-// pulsanti verdi in basso: fine dello spostamento dell'ambiente, togli aggancio
-var _locoRia = null;
+// il disegno degli ambienti sopra la pianta: il Rilievo in loco e il pulsante verde dello spostamento
+function wpDraw() { try { if (PRINT) return; locoSync(); locoDraw(); } catch (err) { console.error('loco', err); } }
 function locoSync() {
   const mb = $id('moveroom-btn'); if (mb) setDisp(mb, state.moveRoom && !PRINT ? 'block' : 'none');
   if (state.moveRoom && !state.ambienti[state.moveRoom.idx]) state.moveRoom = null;
@@ -5417,7 +4859,8 @@ function selCands(sx, sy, pi) {
   add('pencil', hitPencil(sx, sy), 'entity-context');
   add('tratto', hitTratto(sx, sy), 'entity-context');
   add('misura', hitMisura(sx, sy), 'entity-context');
-  add('segment', hitSegment(sx, sy), 'seg-context');
+  const hs = hitSegment(sx, sy), gs = hs!==null ? state.segments[hs] : null;
+  if (!(pi!==null && gs && (gs.a===pi || gs.b===pi))) add('segment', hs, 'seg-context');       // 2.58: un punto e il muro che ci arriva non sono due cose: tocco sul punto = menu del punto
   add('costr', hitCostr(sx, sy), 'entity-context');
   add('ambiente', hitAmbiente(sx, sy), 'amb-context');
   return out;
@@ -5447,9 +4890,7 @@ function selxShow(list, sx, sy, cx, cy) {
 }
 function selxPick(c, sx, sy, cx, cy) {
   if (c[0]==='thick') { thickQuoteDialog(c[1]); return; }
-  if (c[0]==='segment' && wpClick(sx, sy)) return;
-  if (c[0]==='ambiente' && locoOn()) { const a = state.ambienti[c[1]]; if (a && a.wt && !a.wpx && !locked(a)) { locoOpen(a.rid); return; } }
-  state.wpSel = null;
+  if (c[0]==='ambiente' && locoOn() && locoOpenAmb(state.ambienti[c[1]])) return;
   state.sel = {kind:c[0], idx:c[1]};
   if (c[0]==='segment') state.sel.t = segmentT(c[1], sx, sy);
   if (c[0]==='ambiente') setTip(ambHighlightTip(c[1]));
@@ -6066,7 +5507,7 @@ function askRoom(cycle) {
       h, color: AMB_COLORS[state.ambienti.length%AMB_COLORS.length], category:'utile'    // nasce interno: si cambia solo balcone, cantina, box...
     });
     const am = state.ambienti[state.ambienti.length-1], msg = 'Ambiente registrato: '+area.toFixed(2)+' m², '+(area*h).toFixed(2)+' m³.';
-    assignFase();
+    assignFase(); or90Init(am);
     commit(msg);
   });
   roomNameUI();
@@ -6080,10 +5521,11 @@ function quotaMenuAction(action) {
   const sl = state.sel; if (!sl || sl.kind!=='quota') return;
   const g = state.segments[sl.idx]; if (!g) return;
   const A = state.points[g.a], B = state.points[g.b], len = Math.hypot(B.x-A.x, B.y-A.y);
-  if (action==='validate')   { saveHistory(); g.ok = true; g.okLen = len; commit('Misura validata.'); return; }
-  if (action==='unvalidate') { saveHistory(); g.ok = false; commit('Convalida tolta.'); return; }
+  if (action==='validate')   { lkWarnThen(() => { saveHistory(); lkMark(g, len, 'valida'); commit('Misura validata e bloccata.'); }); return; }
+  if (action==='unvalidate') { saveHistory(); lkUnlock(g); commit('Misura sbloccata: torna da verificare.'); return; }
   if (action==='reset')      { saveHistory(); delete g.qo; commit('Quota riportata al suo posto.'); return; }
   if (action==='set') {
+    if (segOk(g, len)) { lkUnlockAsk(sl.idx, () => quotaMenuAction('set')); return; }          // muro validato: prima si sblocca (scelta esplicita)
     // 2.57: si sceglie da che parte si allunga o si accorcia il muro: si sposta SOLO l'estremo scelto (quello bloccato nel Progetto non si offre)
     const opts = [];
     if (!locked(A)) opts.push({value:'a', label:'Estremo '+A.label+' (inizio)'});
@@ -6115,6 +5557,7 @@ function setWallLength(si, m, side) {
   // di norma meta' per parte; nel Progetto un estremo del rilievo resta fermo e si muove solo quello nuovo
   const ux = (B.x-A.x)/len, uy = (B.y-A.y)/len, dA = (m-len)*(side==='b' ? 0 : side==='a' ? 1 : locked(B) ? 1 : locked(A) ? 0 : 0.5), dB = (m-len) - dA;
   keepMove([[g.a, -ux*dA, -uy*dA], [g.b, ux*dB, uy*dB]]);              // muove gli estremi e fa seguire i punti ad angolo retto
+  if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), () => setWallLength(si, m, side))) return;     // un muro validato non cambia
   let lost = 0;
   state.segments.forEach((h, k) => {
     const l1 = segLength(k); if (l1 < 1e-6 || Math.abs(l1 - l0[k]) < 1e-9) return;
@@ -6125,8 +5568,8 @@ function setWallLength(si, m, side) {
     });
     if (k!==si && ok0[k] && !segOk(h, l1)) lost++;
   });
-  g.ok = true; g.okLen = m;
-  commit('Muro '+A.label+' - '+B.label+' = '+m.toFixed(2)+' m, validato.'+
+  lkMark(g, m, 'imposta');
+  commit('Muro '+A.label+' - '+B.label+' = '+m.toFixed(2)+' m, validato e bloccato.'+
          (lost ? ' Attenzione: '+lost+(lost===1?' muro già validato è cambiato':' muri già validati sono cambiati')+' di oltre 1 cm e tornano da validare (fucsia).' : ''));
 }
 
@@ -6153,13 +5596,19 @@ function showMenu(id, x, y, above, avoid) {
     en.innerHTML = door ? '📋 Trasmittanza e note<small class="md">Trasmittanza della porta; gli altri dati nel campo note</small>'
                         : ("📋 Dati energetici<small class=\"md\">Vetro, telaio, cassonetto e specchiature, per l'APE</small>");
   }
+  if (id==='context-menu') {
+    const pi = state.sel && state.sel.kind==='point' ? state.sel.idx : -1, rs = state.ambienti.filter(a => live(a) && a.indices.includes(pi) && (roomOrtho(a) || a.or90)), it = document.getElementById('pt-or90');
+    it.style.display = rs.length && !lk ? '' : 'none';
+    if (rs.length) { const on = rs.some(a => or90(a)); it.firstChild.textContent = (on ? '✔ ' : '')+'∠ Mantieni ortogonalità'; it.lastChild.textContent = on ? "Acceso per l'ambiente: spostando il punto i vicini scorrono ad angolo retto. Tocca per lasciarli liberi" : "Spento: il punto si muove libero. Tocca per mantenere gli angoli a 90 nell'ambiente"; }
+  }
   if (id==='amb-context') {
     const a = state.sel && state.sel.kind==='ambiente' && state.ambienti[state.sel.idx], has = !!(a && a.volta);
     document.getElementById('am-novolta').style.display = has && !lk ? '' : 'none';
     document.getElementById('am-move').style.display = a && !lk ? '' : 'none';
-    const n9 = document.getElementById('am-or90'), o9 = or90(a), r9 = !!a && !a.wt && roomOrtho(a);          // 2.57: "Mantieni angoli a 90" solo per gli ambienti a linee con angoli retti
+    document.getElementById('am-refit').style.display = a && !lk && a.indices.length >= 3 ? '' : 'none';
+    const n9 = document.getElementById('am-or90'), o9 = or90(a), r9 = !!a && roomOrtho(a);          // "Mantieni angoli a 90" solo per gli ambienti con angoli retti
     n9.style.display = r9 && !lk ? '' : 'none';
-    n9.firstChild.textContent = (o9 ? '✔ ' : '')+'∠ Mantieni angoli a 90';
+    n9.firstChild.textContent = (o9 ? '✔ ' : '')+'∠ Mantieni ortogonalità';
     n9.lastChild.textContent = o9 ? 'Acceso: cambiando la misura di un muro gli angoli retti restano a 90. Tocca per lasciarli liberi' : 'Spento: angoli liberi. Tocca per mantenerli a 90 quando cambi una misura';
     document.getElementById('am-volta').firstChild.textContent = has ? '⌒ Modifica volta (finestra)' : '⌒ Volta (finestra)';
     document.getElementById('am-vgraf').firstChild.textContent = has ? '⌒ Rifai i punti sul disegno' : '⌒ Volta sul disegno';
@@ -6219,6 +5668,11 @@ function showMenu(id, x, y, above, avoid) {
 // il clic sintetico che il browser genera dopo un tocco non deve cadere su un menu appena aperto
 document.addEventListener('click', e => {
   if (Date.now() - _menuOpenedAt < 350 && e.target instanceof Element && MENU_IDS.some(id => document.getElementById(id).contains(e.target))) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+// stesso per le finestre di dialogo: il clic sintetico dopo il tocco che le apre (es. chiudere una Stanza poligonale sul primo punto) non deve premere OK o Annulla
+var _dlgOpenedAt = 0;
+document.addEventListener('click', e => {
+  if (Date.now() - _dlgOpenedAt < 400 && e.target instanceof Element && document.getElementById('dialog-overlay').contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
 }, true);
 function hideAllMenus(){ MENU_IDS.forEach(id => document.getElementById(id).style.display='none'); }
 // ── Azioni proposte nei menu contestuali ────────────────────────────────────────────────────────────────────────
@@ -6540,6 +5994,12 @@ function menuAction(action) {
 
   if (action==='delete')     { deletePoints([i]); return; }
   if (action==='multi')      { multiStart(); return; }
+  if (action==='or90') {                       // interruttore dell'ambiente (o degli ambienti) a cui il punto appartiene: lo stesso campo del menu ambiente
+    const rs = state.ambienti.filter(a => live(a) && a.indices.includes(i) && (roomOrtho(a) || a.or90)); if (!rs.length) return;
+    const on = !rs.some(a => or90(a)); saveHistory();
+    rs.forEach(a => { delete a.no90; if (on) a.or90 = true; else delete a.or90; });
+    commit(on ? rs.map(a => a.name).join(', ')+': ortogonalità mantenuta, i vicini seguono ad angolo retto.' : rs.map(a => a.name).join(', ')+': ortogonalità libera.'); return;
+  }
   if (action==='absorb') {                     // P tra A e B sparisce: resta una sola linea A-B
     const inc = state.segments.map((s,k) => ({s,k})).filter(e => e.s.a===i || e.s.b===i);
     if (inc.length!==2) { setTip('Si riassorbe solo un punto che unisce esattamente due linee.'); return; }
@@ -6655,8 +6115,8 @@ function splitSegCore(si, t, usePt) {          // usePt: un punto gia' esistente
   const n = usePt!=null ? usePt : newPoint(A.x+(B.x-A.x)*t, A.y+(B.y-A.y)*t), oldB = g.b;
   if (usePt!=null) { state.points[n].x = A.x+(B.x-A.x)*t; state.points[n].y = A.y+(B.y-A.y)*t; state.points[n].wj = 1; }
   if (g.fase && g.fase!=='nuovo' && usePt==null) state.points[n].fase = 'es';      // l'attacco di un muro disegnato (usePt) resta suo: nel Progetto e' nuovo e si sposta
-  g.b = n; g.ok = false; delete g.qo;
-  state.segments.push({...g, a:n, b:oldB});
+  g.b = n; lkUnlock(g); delete g.qo;                       // spezzare un muro validato lo sblocca (sono due muri nuovi); il valore resta nella tabella sul primo pezzo
+  state.segments.push({...g, a:n, b:oldB, vr:undefined});
   const ns = state.segments.length-1;
   state.openings.forEach(o => {
     if (o.segIdx!==si) return;
@@ -6836,16 +6296,13 @@ function handleClick(sx, sy, clientX, clientY, shift) {
     state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null; state.moveSel=false;
     const vq = hitVoltaQuota(sx, sy);                          // con l'ambiente selezionato, toccando una quota della volta si cambia solo quella
     if (vq) { voltaQuotaDialog(vq); return; }
-    const tg = locoTagHit(sx, sy);                             // rilievo in loco: bollino del perimetro, un tocco = esterno <-> vano scala
-    if (tg) { locoTagTap(tg); return; }
-    // 2.48 selezione multilivello: con piu' oggetti sotto il dito si sceglie da un elenco (l'ambiente da solo non conta: sta sotto a tutto)
+    // 2.48 selezione multilivello: con piu' oggetti sotto il dito si sceglie da un elenco (l'ambiente da solo non conta: sta sotto a tutto;
+    // 2.58: un punto con i soli muri che ci arrivano non fa elenco, vedi selCands)
     const cands = selCands(sx, sy, pi), objs = cands.filter(c => c[0]!=='ambiente');
-    if (objs.length >= 2) { state.wpSel = null; state.sel = null; draw(); selxShow(cands, sx, sy, clientX, clientY); return; }
+    if (objs.length >= 2) { state.sel = null; draw(); selxShow(cands, sx, sy, clientX, clientY); return; }
     if (objs.length===1 && objs[0][0]==='thick') { thickQuoteDialog(objs[0][1]); return; }     // la quota verde dello spessore: toccandola si scrive lo spessore
     const pick = cands.find(c => c[0]!=='thick') || null;
-    // muro di un ambiente parametrico: il primo tocco lo seleziona con le maniglie, il secondo apre il menu della linea
-    if (!pick || pick[0]==='segment' || pick[0]==='ambiente') { if (wpClick(sx, sy)) return; } else if (state.wpSel) state.wpSel = null;
-    if (pick && pick[0]==='ambiente' && locoOn()) { const a = state.ambienti[pick[1]]; if (a && a.wt && !a.wpx) { locoOpen(a.rid); return; } }     // in loco: la scheda della stanza
+    if (pick && pick[0]==='ambiente' && locoOn() && locoOpenAmb(state.ambienti[pick[1]])) return;     // in loco: la scheda della stanza (solo le Stanze)
     if (pick) {
       state.sel = {kind:pick[0], idx:pick[1]};
       if (pick[0]==='segment') state.sel.t = segmentT(pick[1], sx, sy);
@@ -6905,6 +6362,12 @@ function handleClick(sx, sy, clientX, clientY, shift) {
     if (rp.length>=3 && pi===rp[0]) { state.roomPts = null; draw(); askRoom(rp); return; }
     if (rp.includes(pi)) return;
     rp.push(pi); setTip('Vertice '+rp.length+(rp.length<3 ? ': tocca il prossimo.' : ': tocca il prossimo, o il primo per chiudere.')); draw(); return;
+  }
+  case 'roompoly': {                   // Stanza poligonale: i vertici in ordine, si chiude toccando il primo
+    const c = roomCorner(sx, sy), pp = state.polyPts || (state.polyPts = []);
+    if (pp.length >= 3) { const f = w2s(pp[0].x, pp[0].y); if (Math.hypot(sx-f.x, sy-f.y) <= HIT_PT_PX+8) { state.polyPts = null; draw(); polyFinish(pp); return; } }
+    if (pp.some(q => Math.hypot(q.x-c.x, q.y-c.y) < 0.02)) return;
+    pp.push({x:c.x, y:c.y}); setTip('Vertice '+pp.length+(pp.length<3 ? ': tocca il prossimo.' : ': tocca il prossimo, o il primo per chiudere.')); draw(); return;
   }
   case 'cline': case 'ccircle': case 'csquare': costrTap(sx, sy); return;
   case 'stairq': {                     // scala da 4 punti: gli angoli in giro, i primi due sono il lato da cui si parte a salire
@@ -7053,7 +6516,7 @@ canvas.addEventListener('pointerdown', e => {
   if (state.pointers.size===2) {            // due dita: pinch, annullo ogni altra azione
     if (state.selBox && state.selBox.keep) Object.assign(state, state.selBox.keep);   // il primo dito non era un riquadro: la selezione resta
     state.pinchUsed=true; clearAssist();
-    state.isPanning=false; state.drag=null; state.rectDraw=null; state.roomDraw=null; state.stairResize=null; state.wpDrag=null;
+    state.isPanning=false; state.drag=null; state.rectDraw=null; state.roomDraw=null; state.stairResize=null;
     state.pencilCurrent=null; state.selBox=null;
     const p=[...state.pointers.values()];
     state.pinchDist = Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y);
@@ -7109,7 +6572,6 @@ canvas.addEventListener('pointerdown', e => {
       const base = e.shiftKey || state.multi ? selCopy() : null;
       if (e.shiftKey) { state.selBox={x0:sx,y0:sy,x1:sx,y1:sy,keep,base,shift:true}; return; }
       // nel Progetto il rilievo esistente non si trascina: il tocco apre solo il menu
-      if (wpDown(sx,sy)) return;                               // maniglie del muro parametrico selezionato
       if (doorArrowTap(sx,sy)) { state.doorTap = true; return; }
       const hh = hitOpeningHandle(sx,sy); if (hh && !locked(state.openings[hh.idx])) { state.openingResize=hh; return; }
       const sh = hitStairHandle(sx,sy);   if (sh && !locked(state.scale[sh.idx])) { state.stairResize=sh; return; }
@@ -7177,8 +6639,7 @@ canvas.addEventListener('pointermove', e => {
   if (state.isPanning) { doPan(e.clientX, e.clientY); return; }
   if (state.exp && state.exp.drag) { expMove(sx, sy); return; }
   // il dito trema: finche' non supera la soglia di clic nulla si sposta (un tocco su un punto non lo deve muovere)
-  if (!state.moved && (state.drag || state.openingDrag || state.openingResize || state.stairResize || state.wpDrag)) return;
-  if (state.wpDrag) { dragSnap(); wpDragTo(sx, sy, e); return; }
+  if (!state.moved && (state.drag || state.openingDrag || state.openingResize || state.stairResize)) return;
 
   if (state.pencilCurrent) { state.pencilCurrent.pts.push(s2w(sx,sy)); draw(); return; }
   if (state.rectDraw)      { const w=s2w(sx,sy); state.rectDraw.x1=w.x; state.rectDraw.y1=w.y; draw(); return; }
@@ -7221,6 +6682,7 @@ canvas.addEventListener('pointermove', e => {
     if (d.kind==='point')    dragPointTo(d.idx, w, sx, sy);
     if (d.kind==='multi')    { const m = alignMulti(d, w.x-d.x0, w.y-d.y0, sx, sy), dx=m.dx, dy=m.dy;
       d.pts.forEach(p => { state.points[p.i].x=p.x; state.points[p.i].y=p.y; });                      // gli attacchi scorrono sul loro muro: lo si legge dalla posizione di partenza
+      if (!d.det) { d.det = true; const ids = new Set(d.pts.map(p => p.i)); multiDetach(ids); d.warn = state.ambienti.filter(a => or90(a) && a.indices.some(i => ids.has(i)) && !a.indices.every(i => ids.has(i))).map(a => a.name); }        // 2.58: i punti in comune con ambienti non selezionati restano a quelli
       if (!d.mv) { const ps = new Set(d.pts.map(p => p.i)), sg = new Set(); state.segments.forEach((g, k) => { if (ps.has(g.a) && ps.has(g.b)) sg.add(k); }); d.mv = {segs:sg, pts:ps}; }
       const to = d.pts.map(p => jointSlide(p.i, p.x+dx, p.y+dy, d.mv) || {x:p.x+dx, y:p.y+dy});
       d.pts.forEach((p, k) => { state.points[p.i].x=to[k].x; state.points[p.i].y=to[k].y; });
@@ -7261,7 +6723,7 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', e => {
   state.pointers.delete(e.pointerId); state.panGesture = false; endPan(); hideTooltip(); clearAssist();
   state.pinchDist=null; state.pinchMid=null; state.selBox=null; if (!state.pointers.size) state.pinchUsed=false;
-  state.drag=null; state.openingDrag=null; state.openingResize=null; state.stairResize=null; state.rectDraw=null; state.roomDraw=null; state.pencilCurrent=null; state.wpDrag=null;
+  state.drag=null; state.openingDrag=null; state.openingResize=null; state.stairResize=null; state.rectDraw=null; state.roomDraw=null; state.pencilCurrent=null;
   if (state.dragSnap) { dragEnd(true); persist(); }
   draw();
 });
@@ -7282,7 +6744,6 @@ function endPointer(e) {
   const {x:sx, y:sy} = evtPos(e);
   endPan();
   if (state.doorTap) { state.doorTap = false; draw(); return; }                // il tocco era su una freccia della porta: non e' un clic sul disegno
-  if (state.wpDrag) { wpUp(); return; }
 
   if (state.pencilCurrent) {
     if (state.pencilCurrent.pts.length>1) { saveHistory(); state.pencilLines.push(state.pencilCurrent); persist(); state.pencilCurrent=null; setTool('select'); }
@@ -7316,8 +6777,12 @@ function endPointer(e) {
     if (!state.moved) handleClick(sx, sy, e.clientX, e.clientY);
     draw(); return;
   }
-  if (state.drag && state.drag.kind==='room') { const d = state.drag, mv = state.moved; state.drag = null; hideTooltip(); dragEnd(mv); if (mv) moveRoomEnd(d.idx); else draw(); return; }
-  if (state.drag && (state.drag.kind==='multi' || state.drag.kind==='base')) { hideTooltip(); state.drag=null; dragEnd(true); persist(); draw(); return; }
+  if (state.drag && state.drag.kind==='room') { const d = state.drag, mv = state.moved; state.drag = null; hideTooltip(); dragEnd(mv, true); if (mv) moveRoomEnd(d.idx); else draw(); return; }
+  if (state.drag && (state.drag.kind==='multi' || state.drag.kind==='base')) {
+    const dw = state.drag.warn; hideTooltip(); state.drag=null; dragEnd(true); persist(); draw();
+    if (dw && dw.length) setTip('Hai spostato solo alcuni punti di '+dw.join(', ')+': gli angoli retti possono non restare a 90. Per spostare tutto l\'ambiente usa Sposta ambiente.', 'warn');
+    return;
+  }
   if (state.drag) {
     const wasMoved = state.moved, dk = state.drag.kind, di = state.drag.idx;
     state.drag=null; dragEnd(wasMoved);
@@ -7333,9 +6798,20 @@ function endPointer(e) {
 // annulla dei trascinamenti: la foto dello stato si prende al primo movimento, PRIMA di spostare,
 // e va nella storia solo se il trascinamento e' stato vero (non un clic)
 function dragSnap() { if (!state.dragSnap) state.dragSnap = snapshot(); }
-function dragEnd(keep) {
-  if (keep && state.dragSnap) { state.redo = []; state.history.push(state.dragSnap); if (state.history.length>60) state.history.shift(); }
-  state.dragSnap = null;
+function dragEnd(keep, noLk) {                          // noLk: Sposta ambiente (traslazione rigida) non cambia lunghezze e non si controlla
+  const snap = state.dragSnap; state.dragSnap = null;
+  if (keep && snap) {
+    const before = noLk ? null : lkMap(snap);
+    if (before && before.size && lkBroken(before).length) {          // un muro validato cambierebbe: lo spostamento non si fa (o si rifa dopo lo sblocco)
+      const fin = state.points.map(p => ({x:p.x, y:p.y})), n0 = snap.points.length;
+      lkEnforce(before, () => restore(snap), () => {
+        if (state.points.length===n0) { fin.forEach((q, i) => { state.points[i].x = q.x; state.points[i].y = q.y; }); commit('Spostamento eseguito: muro sbloccato.', true); }
+        else setTip('Muro sbloccato: ripeti il movimento.', 'ok');
+      });
+      return;
+    }
+    state.redo = []; state.history.push(snap); if (state.history.length>60) state.history.shift();
+  }
 }
 
 canvas.addEventListener('dblclick', e => { const p=evtPos(e); handleDoubleClick(p.x,p.y); });
@@ -7478,7 +6954,7 @@ function clearAll() {
 // ═══════════════════════════════════════════════════════════
 //  UNDO + SALVATAGGIO AUTOMATICO
 // ═══════════════════════════════════════════════════════════
-const SNAP_KEYS = ['points','segments','ambienti','openings','pilastri','scale','labels','pencilLines','tratti','misure','costr','wlinks'];   // 'tratti' e 'misure' sono facoltativi: i progetti vecchi si aprono senza
+const SNAP_KEYS = ['points','segments','ambienti','openings','pilastri','scale','labels','pencilLines','tratti','misure','costr'];   // 'tratti' e 'misure' sono facoltativi: i progetti vecchi si aprono senza
 const COUNTERS  = ['pilastroCounter','scalaCounter','pointCounter'];   // numeri che non si riusano (PIL, SCALA, P)
 
 // le foto dei punti pesano: nelle copie di Annulla ce n'e' una per passo (fino a 60), quindi i dati stanno in un deposito unico (pid)
@@ -7488,7 +6964,7 @@ const photoStore = new Map(); let photoSeq = 0;
 // COMPATIBILITA' DEI PROGETTI: un rilievo di qualsiasi versione si apre sempre. Ogni modifica del formato dei dati
 // alza DATA_FMT e aggiunge qui il suo passo, che aggiorna il progetto e dice cosa e' cambiato e cosa controllare a mano.
 // I passi si applicano in ordine dal formato del progetto in poi. Formato 1 = progetti fino alla 2.02 (senza "fmt").
-const DATA_FMT = 8;
+const DATA_FMT = 9;
 const MIGRATIONS = [
   { fmt:2, ver:'2.03', run:o => {
     (o.ambienti||[]).forEach(a => { if (a.outdoor && !a.category) a.category = 'balconi'; delete a.outdoor; });   // flag "senza volume" delle 1.16-1.19
@@ -7546,6 +7022,27 @@ const MIGRATIONS = [
     });
     return [];
   }},
+  { fmt:9, ver:'2.58', run:o => {       // via i muri derivati dall'ambiente (2.46-2.57): restano le linee, cadono i campi del vecchio motore. Nessun dato di misura si perde
+    let nr = 0, nl = 0, no = 0;
+    (o.ambienti||[]).forEach(a => {
+      if (!a) return;
+      if (Array.isArray(a.wt)) { a.st = 1; nr++; }                // erano le Stanze (anche rese parametriche): restano Stanze, per la scheda In loco
+      ['wt', 'wsg', 'wpx', 'ext', 'lk', 'sp'].forEach(k => { if (k in a) delete a[k]; });
+      if (a.no90) delete a.or90;                                   // "non ortogonale" dei progetti 2.49-2.54: angoli liberi
+      else if (a.or90!==true && roomOrtho(a, o.points)) { a.or90 = true; no++; }     // ambienti con tutti gli angoli retti: ortogonalita' mantenuta (si spegne dal menu)
+      delete a.no90;
+    });
+    const nv = (o.segments||[]).filter(g => g && g.ok).length;
+    (o.segments||[]).forEach(g => { if (g && g.mo) { delete g.mo; nl++; } });
+    (o.points||[]).forEach(p => { if (p && p.mo) delete p.mo; });
+    (o.openings||[]).forEach(op => { if (op && op.ow) delete op.ow; });
+    delete o.wlinks;
+    const out = [];
+    if (nr || nl) out.push("Muri: non sono più generati dall'ambiente. Le linee dei muri esterni e delle tramezze restano com'erano, ora sono linee normali che si modificano come tutte le altre; nessuna misura è cambiata. Gli ambienti creati con Stanza restano Stanze (scheda Rilievo in loco).");
+    if (no) out.push("«Mantieni ortogonalità» si è acceso da solo su "+no+(no===1 ? " ambiente" : " ambienti")+" con tutti gli angoli retti: i vicini scorrono ad angolo retto. Si spegne dal menu dell'ambiente o del punto.");
+    if (nv) out.push(nv+(nv===1 ? " quota già convalidata è ora bloccata" : " quote già convalidate sono ora bloccate")+": la lunghezza non cambia con nessuna operazione; per cambiarla scegli «Sblocca e modifica». L'elenco è in File > Misure validate.");
+    return out;
+  }},
 ];
 // aggiorna il progetto letto (file o browser) al formato corrente; restituisce le note per chi lo apre ([] se era gia' aggiornato)
 function migrate(o) {
@@ -7586,7 +7083,7 @@ function restore(o) {
   SNAP_KEYS.forEach(k => { state[k] = o[k] || []; });               // una parte mancante nel file significa vuota, non "resta quella di prima"
   COUNTERS.forEach(k => state[k] = o[k] || 0);
   state.meta = o.meta || {};                                         // dati del rilievo: assenti nei progetti vecchi = vuoti
-  state.wstd = o.wstd || null; state.wpSel = null; state.wpDrag = null; _wpGen = null; rnSync();      // muri parametrici: spessori standard del progetto; le linee generate salvate restano come sono
+  state.wstd = o.wstd || null; rnSync();                             // spessori standard proposti del progetto (facoltativi)
   photosIn(state.points);
   state.sel=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null; state.pending=null; state.cand=null; state.circles=[];
   state.multi=false; state.moveSel=false;
@@ -7616,7 +7113,6 @@ function commit(msg, keepTool){
 
 let _persistTimer=null;
 function persist() {
-  wpWatch();                                 // muri parametrici: ambienti cambiati a mano, facce esterne da rifare
   clearTimeout(_persistTimer);
   _persistTimer = setTimeout(() => {
     try {
@@ -7733,14 +7229,16 @@ document.getElementById('file-json').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const rd = new FileReader();
   rd.onload = () => {
-    try {
+    let notes;
+    try {                                    // solo lettura e caricamento del file: un errore del commit non deve diventare "File non valido"
       const o = JSON.parse(rd.result);
       if (!o || !Array.isArray(o.points)) throw new Error('formato non valido');
-      const notes = migrate(o);
+      notes = migrate(o);
       saveHistory(); restore(o); state.underlay = null; state.wallsPrev = null; state.moveBase = false; refreshBasePanel();
-      if (o.underlay) underlayFromJSON(o.underlay); centerView(); commit('Progetto caricato.'); DIRTY = false; FILE_AT = null; fileFlag();
-      if (notes.length) listDialog('Progetto aggiornato', notes);
-    } catch (err) { alert(/\.txt$/i.test(f.name) ? 'Questo file .txt non contiene un progetto dell\'app ('+err.message+'). Si aprono solo i progetti .json, anche se arrivati come .txt.' : 'File non valido: '+err.message); }
+      if (o.underlay) underlayFromJSON(o.underlay); centerView();
+    } catch (err) { alert(/\.txt$/i.test(f.name) ? 'Questo file .txt non contiene un progetto dell\'app ('+err.message+'). Si aprono solo i progetti .json, anche se arrivati come .txt.' : 'File non valido: '+err.message); return; }
+    commit('Progetto caricato.'); DIRTY = false; FILE_AT = null; fileFlag();
+    if (notes.length) listDialog('Progetto aggiornato', notes);
   };
   rd.readAsText(f);
 });
@@ -9274,7 +8772,7 @@ function askDialog(title, fields, hint, onOk, onCancel) {
     box.appendChild(div);
   });
 
-  _dlgFields = fields; _dlgOk = onOk; _dlgCancel = onCancel;
+  _dlgFields = fields; _dlgOk = onOk; _dlgCancel = onCancel; _dlgOpenedAt = Date.now();
   document.getElementById('dialog-overlay').classList.add('show');
   const first = box.querySelector('input,textarea');
   if (first) { first.focus(); if (first.select) try { first.select(); } catch(e){} }
@@ -11810,7 +11308,7 @@ function wallsApply() {
     const idx = r.ring.map(np);
     const n = state.ambienti.length;
     const na = { indices:idx, name:freeAmbName(), h, color:AMB_COLORS[n%AMB_COLORS.length], category:'utile' };
-    state.ambienti.push(na);   // il ricalco scarta gia' i balconi
+    or90Init(na); state.ambienti.push(na);   // il ricalco scarta gia' i balconi
   });
   // muri esterni: spessore letto dal disegno muro per muro, tipo proposto (WALL_TYPES) da validare
   classifyExtWalls(state.segments.map((_,k) => k).filter(k => k >= s0), P.wallT);
@@ -12311,6 +11809,7 @@ var TIPS_SHORT = {
   pasteOp:'Tocca i muri dove incollare il serramento, uno dopo l\'altro.',
   boundary:'Tocca dentro un\'area chiusa da muri.',
   roompts:'Tocca i vertici in ordine, poi di nuovo il primo per chiudere.',
+  roompoly:'Tocca i vertici della stanza uno per uno, poi di nuovo il primo per chiudere.',
 };
 function setTip(msg, kind) {
   const el = document.getElementById('info-tip'); clearTimeout(_tipTimer); _tipFull = msg || '';
@@ -12496,7 +11995,7 @@ function verifyItems() {
     if (g.layer!=='MURI_EST' && !segOk(g, Math.hypot(B.x-A.x, B.y-A.y))) nv.push(i);
   });
   if (dub.length) out.push({t:dub.length+' muri non assegnati', d:'Tipo proposto dall\'app, da confermare', segs:dub});
-  if (nv.length) out.push({t:nv.length+' quote non verificate in loco', d:'Misure lette dal disegno e non convalidate', segs:nv, all:{label:'✔ Valida tutte', fn:() => validateAll(nv)}});
+  if (nv.length) out.push({t:nv.length+' quote non verificate in loco', d:'Misure lette dal disegno e non convalidate. Convalidarle le blocca: vale se le hai davvero rilevate', segs:nv, all:{label:'✔ Valida tutte', fn:() => validateAll(nv)}});
   const A = state.ambienti.map((a,k) => ({a, k})).filter(x => live(x.a)), names = l => l.map(x => x.a.name).join(', '), ks = l => l.map(x => x.k);
   const noName = A.filter(x => !roomBase(x.a.name) && !ambNoVol(x.a));
   if (noName.length) out.push({t:noName.length+' ambienti senza nome', d:names(noName), ambs:ks(noName)});
@@ -12539,12 +12038,13 @@ function verifyOpen() {
   });
 }
 // convalida in un colpo le quote indicate (Verifica rilievo): la misura del disegno vale come verificata
-function validateAll(list) {
+function validateAll(list) { lkWarnThen(() => validateAllGo(list)); }
+function validateAllGo(list) {
   const ok = list.filter(i => { const g = state.segments[i]; return g && state.points[g.a] && state.points[g.b]; });
   if (!ok.length) return;
   saveHistory();
-  ok.forEach(i => { const g = state.segments[i], A = state.points[g.a], B = state.points[g.b]; g.ok = true; g.okLen = Math.hypot(B.x-A.x, B.y-A.y); });
-  commit(ok.length+(ok.length===1 ? ' quota validata' : ' quote validate')+' così come sono. Annulla le riporta da verificare.');
+  ok.forEach(i => { const g = state.segments[i], A = state.points[g.a], B = state.points[g.b]; lkMark(g, Math.hypot(B.x-A.x, B.y-A.y), 'tutte'); });
+  commit(ok.length+(ok.length===1 ? ' quota validata e bloccata' : ' quote validate e bloccate')+' così come sono. Annulla le riporta da verificare.');
 }
 
 function toggleLegend() {
@@ -12702,8 +12202,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.57';
-const APP_NOTE = ["Mantieni angoli a 90 torna per ogni ambiente a linee: se tutti gli angoli sono retti restano tali quando imposti la misura di un muro (i punti vicini seguono); si toglie dal menu dell'ambiente", "Imposta misura chiede quale estremo del muro si sposta (inizio o fine): l'altro resta fermo e i muri collegati seguono", "Ogni ambiente ha i suoi punti: spostando un ambiente o un punto non si trascina l'angolo di un altro ambiente (i punti in comune dei progetti vecchi si separano quando li muovi)"];
+const APP_VERSION = '2.58';
+const APP_NOTE = ["Misure validate = bloccate: un muro con la quota convalidata non cambia piu' lunghezza con trascinamenti, Imposta misura, Sposta selezione, Rilievo in loco o Rifai muri esterni; se serve, \"Sblocca e modifica\" dopo la tua conferma (Annulla toglie la modifica)", "Nuova tabella \"Misure validate\" (menu File o barra di stato): muro, misura inserita, origine, data, stato e misura precedente; tocchi una riga e il muro si evidenzia; esporti in CSV; il registro si salva nel progetto", "Stanza poligonale: tocchi i vertici e chiudi sul primo, con muri esterni proposti una volta; nuovo comando \"Rifai muri esterni\" nel menu dell'ambiente (annullabile)", "Mantieni ortogonalita' anche dal menu del punto: trascinando un angolo gli altri restano a 90 gradi; i progetti vecchi con ambienti tutti ad angoli retti si aprono con il blocco acceso", "Avviso quando convalidi misure lette dal disegno e non rilevate (fuori dal Rilievo in loco)", "Il tocco su un angolo apre subito il menu del punto, senza elenco; Sposta selezione non trascina i punti in comune degli ambienti non selezionati", "Risistemato il codice dopo la 2.57: tolto tutto il motore parametrico dei muri, i progetti vecchi si aggiornano da soli all'apertura"];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
