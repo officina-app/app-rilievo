@@ -287,6 +287,10 @@
     #btn-loco .ic { font-size:12px; font-weight:bold; }
     #btn-loco.on { background:#1a6a3a; border-color:#5ef38c; }
     body.loco #canvas { box-shadow:inset 0 0 0 3px #5ef38c; }
+    body.ril #canvas { box-shadow:inset 0 0 0 3px #5ef38c; }
+    body.ril #info-tip { bottom:calc(36px + var(--loco-h,0px) + var(--tb-h,0px)); }
+    body.ril #sb-view { color:#5ef38c; font-weight:bold; }
+    @media (min-width:760px) { body.ril #info-tip { bottom:calc(36px + var(--tb-h,0px)); } }
     #loco-bar { position:fixed; left:var(--tb-w,0px); right:0; bottom:calc(28px + var(--tb-h,0px)); z-index:158; display:none; flex-direction:column; gap:6px; background:rgba(22,33,62,.97); border-top:2px solid #5ef38c; padding:6px 8px; font-size:15px; color:#ddd; }
     #loco-bar .lb-r { display:flex; gap:6px; align-items:center; min-width:0; }
     #loco-bar .lb-g { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -333,7 +337,7 @@
   <button class="tool-btn green" title="Annulla" onclick="undo()"><span class="ic">↩</span><span class="cap">Annulla</span></button>
   <button class="tool-btn green" id="btn-file" title="File" onclick="toggleMenu('file-submenu',this)"><span class="ic">💾</span><span class="cap">File</span></button>
   <button class="tool-btn" id="btn-view" title="Stato di fatto / Progetto: tocca per cambiare" onclick="toggleView()"><span class="ic">SdF</span><span class="cap">Di fatto</span></button>
-  <button class="tool-btn" id="btn-loco" title="Rilievo in loco da zero: misure stanza per stanza, poi Riassembla (con il disegno già preparato usa Imposta misura sui muri)" onclick="toggleLoco()"><span class="ic">LOCO</span><span class="cap">In loco</span></button>
+  <button class="tool-btn" id="btn-loco" title="Rilevato: in cantiere inserisci solo le quote rilevate, il disegno preparatorio resta intatto" onclick="rilToggle()"><span class="ic">RIL</span><span class="cap">Rilevato</span></button>
 </div>
 <button id="menu-tab" title="Mostra il menu" onclick="toggleMenuBar(true)">☰</button>
 <div id="path-bar"></div>
@@ -419,6 +423,7 @@
   <div class="menu-item" id="fm-meta" onclick="metaDialog()">🏷 Dati del rilievo<small class="md">Indirizzo, catasto, committente e tecnico: vanno nel cartiglio e nel nome dei file</small></div>
   <div class="menu-item" id="fm-verify" onclick="verifyOpen()">✅ Verifica rilievo<small class="md">Cosa manca prima di esportare</small></div>
   <div class="menu-item" id="fm-vtable" onclick="lkTableOpen()">🔒 Misure validate<small class="md">Tabella delle misure inserite e bloccate, con data e origine; si esporta in CSV</small></div>
+  <div class="menu-item" id="fm-pamb" onclick="pvPanel()">🏠 Ambienti del progetto<small class="md">Perimetri chiusi senza ambiente, provenienza dallo stato di fatto, superficie e destinazione d'uso</small></div>
   <div class="menu-item" id="fm-save" onclick="saveProject()">💾 Salva progetto (.json)<small class="md">Archivia il rilievo o passalo a un collega</small></div>
   <div class="menu-item" id="fm-open" onclick="loadProject()">📂 Apri progetto (.json)<small class="md">Riprendi un rilievo salvato</small></div>
   <div class="menu-item" id="menu-install" style="display:none" onclick="installApp()">📲 Installa app<small class="md">Icona sul telefono, funziona anche senza rete</small></div>
@@ -1148,7 +1153,7 @@ function segOk(g, len) { return !!g.ok && Math.abs(len - g.okLen) < 0.01; }
 // con "Sblocca e modifica" (scelta esplicita, annullabile). Sposta ambiente (traslazione rigida) non e' controllato. Il valore inserito resta nel segmento
 // (g.vr = {v valore, t data, o origine, p valore precedente, u data dello sblocco}) e si salva col progetto: e' la tabella "Misure validate".
 const LK_TOL = 0.002;
-const LK_ORIG = {imposta:'Imposta misura', loco:'In loco', valida:"Valida così com'è", tutte:'Valida tutte', precedente:'Convalidata in precedenza'};
+const LK_ORIG = {imposta:'Imposta misura', loco:'In loco', valida:"Valida così com'è", tutte:'Valida tutte', precedente:'Convalidata in precedenza', ril:'Quota di rilievo'};
 function lkMark(g, len, origin) {
   const old = g.vr, prev = old && old.v!==undefined && Math.abs(old.v - len) > 0.0005 ? old.v : (old ? old.p : undefined);
   g.ok = true; g.okLen = len; g.vr = {v:Math.round(len*1000)/1000, t:Date.now(), o:origin};
@@ -1990,8 +1995,10 @@ function drawNow() {
   drawUnderlay();
   drawWallsPrev();
   drawScale();
+  if (ril()) rilDraw();                 // 2.59: il rilevato calcolato sopra il preparatorio tratteggiato
   drawWallFill();
   drawAmbienti();
+  if (pvOn()) pvDraw();                 // 2.59: ambienti dello stato di fatto come riferimento e perimetri da far diventare ambienti
   drawVolte();
   drawTratti();
   drawCostr();
@@ -2228,7 +2235,7 @@ function wallPartnerIdx(si) {
 // lo spessore automatico si ricalcola anche mentre si trascina (il trascinamento non fa commit): basta che cambi la geometria
 let _awtSig = null;
 function autoWallThickIfChanged() {
-  let h = prog() ? 7 : 3;
+  let h = prog() ? 7 : ril() ? 5 : 3;
   state.points.forEach(p => { h = (Math.imul(h, 31) + Math.round(p.x*1000)*7 + Math.round(p.y*1000)*13)|0; });
   state.segments.forEach(g => { h = (Math.imul(h, 31) + g.a*3 + g.b*5 + (g.thick && !g.thAuto ? 11 : 0) + (g.fase==='nuovo' ? 17 : 0))|0; });
   state.ambienti.forEach(a => { h = (Math.imul(h, 31) + a.indices.length*19 + (a.fase==='demo' ? 23 : 0))|0; a.indices.forEach(i => { h = (Math.imul(h, 31) + i)|0; }); });
@@ -2751,29 +2758,38 @@ const SEL_ARR = {point:'points', segment:'segments', quota:'segments', opening:'
 const FASE_COL = {demo:['#ffd400','#d4a800'], nuovo:['#ff3b3b','#e00000']};      // [video, stampa]
 const FASE_LAYER = {demo:'DEMOLIZIONI', nuovo:'COSTRUZIONI'};
 function prog() { return state.view==='prog'; }
-function hid(el) { return !!el && el.fase==='nuovo' && !prog(); }                          // nascosto nella vista corrente
-function live(el) { return !!el && (prog() ? el.fase!=='demo' : el.fase!=='nuovo'); }      // fa parte dello stato che si guarda
-function locked(el) { return prog() && !!el && !el.tmp && el.fase!=='nuovo'; }          // le quote temporanee (tmp) si toccano sempre                        // rilievo esistente visto dal Progetto
+// 2.59: terza vista 'ril' (Rilevato): si vede (e conta) solo il disegno rilevato applicato (fase 'ril'); il preparatorio lo disegna rilDraw con i punti
+// calcolati. La fase 'ril' e' nascosta nello Stato di fatto e nel Progetto. Progetto per perimetri (state.pv): gli ambienti dello Stato di fatto sono solo
+// riferimento (nascosti al disegno normale, fuori da tabelle ed elaborati: li mostra pvDraw)
+function pvAmbRef(el) { return prog() && !!state.pv && !!el.indices && el.fase!=='nuovo'; }
+function hid(el) { return !!el && (ril() ? el.fase!=='ril' : (el.fase==='ril' || (el.fase==='nuovo' && !prog()) || pvAmbRef(el))); }      // nascosto nella vista corrente
+function live(el) { return !!el && (ril() ? el.fase==='ril' : prog() ? el.fase!=='demo' && el.fase!=='ril' && !pvAmbRef(el) : el.fase!=='nuovo' && el.fase!=='ril'); }      // fa parte dello stato che si guarda
+function locked(el) { return ril() ? !!el && !el.tmp : prog() && !!el && !el.tmp && el.fase!=='nuovo'; }          // le quote temporanee (tmp) si toccano sempre                        // rilievo esistente visto dal Progetto; nel Rilevato la grafica non si tocca
 function faseCol(el) { const c = prog() && el && FASE_COL[el.fase]; return c ? c[PRINT ? 1 : 0] : null; }
 function selEl() { const s = state.sel; return s && SEL_ARR[s.kind] ? state[SEL_ARR[s.kind]][s.idx] : null; }
 function hasProject() { return FASE_KEYS.some(k => state[k].some(el => el.fase==='demo' || el.fase==='nuovo')); }
-function viewName() { return prog() ? 'Progetto' : 'Stato di fatto'; }
+function viewName() { return prog() ? 'Progetto' : ril() ? 'Rilevato' : 'Stato di fatto'; }
 function withView(v, fn) { const o = state.view; state.view = v; try { return fn(); } finally { state.view = o; } }
 function lockTip() { setTip('Nel Progetto il rilievo esistente non si sposta e non si cancella: si demolisce (menu del muro o del serramento). Per correggere il rilievo torna allo Stato di fatto.'); }
 function assignFase() { const f = prog() ? 'nuovo' : 'es'; FASE_KEYS.forEach(k => state[k].forEach(el => { if (!el.fase) el.fase = f; })); }
+var _pvExitOk = false;
 function toggleView() {
   hideAllMenus(); assignFase();                 // chi e' nato in questa vista prende la sua fase prima del cambio
-  state.view = prog() ? 'sdf' : 'prog';
+  if (prog() && state.pv && !_pvExitOk) { pvExitCheck(() => { _pvExitOk = true; try { toggleView(); } finally { _pvExitOk = false; } }); return; }      // 2.59: prima di uscire dal Progetto, perimetri e ambienti dimenticati
+  if (ril()) { state.rilA = null; state.rilF = null; }
+  state.view = prog() || ril() ? 'sdf' : 'prog';
+  if (prog() && !state.pv && !hasProject()) state.pv = 1;                      // 2.59: un Progetto nuovo e' per perimetri (i progetti gia' avviati restano com'erano)
   if (prog() && state.loco) { state.loco = false; state.locoF = null; }        // il rilievo in loco si fa sullo stato di fatto
   setTool('select'); state.sel = null;
   updateViewUI(); updateLocoUI();
-  commit(prog() ? 'Progetto: tocca un muro o un serramento esistente per la demolizione (giallo), disegna le costruzioni (rosso).' : 'Stato di fatto: il rilievo com\'è oggi.', true);
+  commit(prog() ? (state.pv ? 'Progetto: i muri comandano. Demolisci (giallo) e disegna i muri nuovi (rosso); gli ambienti dello stato di fatto restano tratteggiati come riferimento e le aree arancioni sono i perimetri chiusi da far diventare ambienti (tocca per crearli).' : 'Progetto: tocca un muro o un serramento esistente per la demolizione (giallo), disegna le costruzioni (rosso).') : 'Stato di fatto: il rilievo com\'è oggi.', true);
 }
 function updateViewUI() {
-  document.body.classList.toggle('prog', prog());
+  document.body.classList.toggle('prog', prog()); document.body.classList.toggle('ril', ril());
   const b = $id('btn-view'); b.classList.toggle('prog', prog());
   b.querySelector('.ic').textContent = prog() ? 'PRG' : 'SdF'; b.querySelector('.cap').textContent = prog() ? 'Progetto' : 'Di fatto';
-  setTxt($id('sb-view'), prog() ? 'PROGETTO' : 'Stato di fatto');
+  const r = $id('btn-loco'); if (r) r.classList.toggle('on', ril());
+  setTxt($id('sb-view'), prog() ? 'PROGETTO' : ril() ? 'RILEVATO' : 'Stato di fatto');
 }
 // Demolisci / Ripristina, solo nel Progetto e sul rilievo esistente. Si demolisce qualsiasi muro, anche esterno o verso altre unita'
 // (intero, o un tratto: demoTractAsk); restano fuori le linee grafiche e i muri a cui manca la classe.
@@ -2894,15 +2910,23 @@ var _rnPrev = [], _rnObj = new Map(), _rnForce = new Set();
 function rnBase(n) { return String(n||'').replace(/ [0-9]+$/, '').trim(); }
 function rnKey(n) { return rnBase(n).toLowerCase(); }
 function rnSync() { _rnPrev = state.ambienti.map(a => String(a.name||'')); _rnObj = new Map(state.ambienti.map(a => [a, String(a.name||'')])); _rnForce = new Set(); }
+// 2.59: con il disegno rilevato applicato (fase 'ril') o il Progetto per perimetri (ambienti 'nuovo') la numerazione e' per gruppo: Stato di fatto,
+// ambienti del progetto, disegno rilevato. Cosi' una copia o un ambiente del progetto con lo stesso nome non rinumera quelli dello Stato di fatto
+function rnGroup(a) { return a.fase==='ril' ? 2 : state.pv && a.fase==='nuovo' ? 1 : 0; }
 function roomRenum() {
-  const names = state.ambienti.map(a => String(a.name||'')), cnt = arr => { const m = new Map(); arr.forEach(n => { const k = rnKey(n); if (k) m.set(k, (m.get(k)||0)+1); }); return m; };
-  const cp = cnt(_rnPrev), cn = cnt(names), dirty = new Set(_rnForce);
+  if (!state.pv && !state.ambienti.some(a => a.fase==='ril') && ![..._rnObj.keys()].some(a => a.fase==='ril')) roomRenumG(state.ambienti, _rnPrev);
+  else [0, 1, 2].forEach(G => roomRenumG(state.ambienti.filter(a => rnGroup(a)===G), [..._rnObj].filter(([a]) => rnGroup(a)===G).map(([, n]) => n)));
+  rnSync();
+}
+function roomRenumG(list, prev) {
+  const names = list.map(a => String(a.name||'')), cnt = arr => { const m = new Map(); arr.forEach(n => { const k = rnKey(n); if (k) m.set(k, (m.get(k)||0)+1); }); return m; };
+  const cp = cnt(prev), cn = cnt(names), dirty = new Set(_rnForce);
   new Set([...cp.keys(), ...cn.keys()]).forEach(k => { if ((cp.get(k)||0)!==(cn.get(k)||0)) dirty.add(k); });
-  const ep = new Map(), ex = new Map(); _rnPrev.forEach(n => ep.set(n, (ep.get(n)||0)+1)); names.forEach(n => ex.set(n, (ex.get(n)||0)+1));
+  const ep = new Map(), ex = new Map(); prev.forEach(n => ep.set(n, (ep.get(n)||0)+1)); names.forEach(n => ex.set(n, (ex.get(n)||0)+1));
   ex.forEach((c, n) => { if (c > 1 && c > (ep.get(n)||0) && rnKey(n)) dirty.add(rnKey(n)); });          // due nomi uguali nati adesso
   if (dirty.size) {
     const seen = new Map();
-    const info = state.ambienti.map((a, i) => {
+    const info = list.map((a, i) => {
       const n = names[i], c = (seen.get(n)||0)+1, m = / ([0-9]+)$/.exec(n); seen.set(n, c);
       const nw = _rnObj.has(a) ? _rnObj.get(a)!==n : c > (ep.get(n)||0);                    // nuovo o rinominato adesso: va in fondo
       return {a, i, k:rnKey(n), nw:nw ? 1 : 0, num:m ? +m[1] : 0};
@@ -2915,7 +2939,6 @@ function roomRenum() {
       g.forEach((x, j) => { x.a.name = base+' '+(j+1); });
     });
   }
-  rnSync();
 }
 // campi del nome nella finestra dell'ambiente: elenco + nome libero (visibile solo con "Altro")
 function roomNameFields(cur) {
@@ -2977,8 +3000,9 @@ function ambMenuAction(action) {
       {label:'Altezza netta (m)', id:'h',    value:amb.h.toFixed(2),  type:'number'},
       {label:'Categoria (le voci all\'aperto non hanno volume)', id:'cat', type:'select', value:amb.category||'',
         options:[{value:'',label:'Non classificato'}].concat(Object.keys(COMM_CAT).map(k => ({value:k, label:COMM_CAT[k].label, group:COMM_UI[k][0], short:COMM_UI[k][1]})))},
-    ]), 'Superficie '+ambNet(amb).toFixed(2)+' m²'+(pw ? ', pareti '+pw.lorde.toFixed(2)+' m² lorde, '+pw.nette.toFixed(2)+' m² nette' : ''), v => {
+    ].concat(pvDuField(amb))), 'Superficie '+ambNet(amb).toFixed(2)+' m²'+(pw ? ', pareti '+pw.lorde.toFixed(2)+' m² lorde, '+pw.nette.toFixed(2)+' m² nette' : '')+pvFromHint(amb), v => {
       const hh = parseFloat(v.h); saveHistory();
+      if ('du' in v) { if (v.du) amb.du = v.du; else delete amb.du; }          // 2.59: destinazione d'uso (Progetto per perimetri)
       const out = COMM_APERTO.has(v.cat);                                  // balcone, terrazzo...: prende il nome della categoria, senza numerazione, e puo' avere altezza 0
       _rnForce.add(rnKey(amb.name));                                     // l'ambiente toccato segue la regola dei nomi (anche se il nome resta)
       amb.name = out && v.rn!=='altro' ? (rnKey(amb.name)===rnKey(OUT_NAME[v.cat]) ? amb.name : OUT_NAME[v.cat]) : roomNameRead(v, amb, amb.name);
@@ -3388,7 +3412,9 @@ function markTool(t) {
 }
 function pickTool(t) { hideAllMenus(); if (t==='paste') { startPaste(); return; } setTool(t); if (t==='inherit') state.inherit = {kind:null}; }      // Eredita proprieta': prima il comando, poi la sorgente, poi i riceventi
 
+const RIL_TOOLS = new Set(['select', 'room', 'roompoly', 'measure']);
 function setTool(t) {
+  if (ril() && !RIL_TOOLS.has(t)) { hideAllMenus(); setTip('Nel Rilevato la grafica non si modifica: tocca due punti per inserire una quota rilevata. Da zero, crea gli ambienti con Stanza rettangolare o poligonale.', 'warn'); return; }
   if (state.exp) expCancel();
   state.tool = t;
   state.connectFrom=null; state.arcoFrom=null; state.voltaPick=null; state.measA=null; state.measPrev=null;
@@ -4053,6 +4079,7 @@ function twinFlip(si) {
     if (has(fa) && has(fb) && !has(wa) && !has(wb)) sw({[fa]:wa, [fb]:wb});
     else if (has(wa) && has(wb) && !has(fa) && !has(fb)) sw({[wa]:fa, [wb]:fb});
   });
+  if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), () => twinFlip(si))) return;     // 2.59: un muro validato non cambia
   commit('Spessore della tramezza spostato dall\'altro lato.');
 }
 // cancellando una tramezza: gli ambienti che perdono vertici si ricalcolano dai muri rimasti (come "Ambiente da area"), quelli diventati
@@ -4535,7 +4562,7 @@ function finishRoom() {
     if (!(w>0) || !(d>0) || !(hh>0)) { draw(); return; }
     saveHistory();
     const C = [{x:r.x0, y:r.y0}, {x:r.x0+sx*w, y:r.y0}, {x:r.x0+sx*w, y:r.y0+sy*d}, {x:r.x0, y:r.y0+sy*d}];
-    wpRoomMake(C, roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(w*d).toFixed(2)+' m². Trascina o tocca per la prossima, oppure Seleziona per finire.');
+    wpRoomMake(C, roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(w*d).toFixed(2)+' m². Trascina o tocca per la prossima, oppure Seleziona per finire.', true);
   }, () => draw());
   roomNameUI();
 }
@@ -4552,7 +4579,7 @@ function finishRoomTap(w) {
     if (!(ww >= 0.3) || !(d >= 0.3) || !(hh > 0) || ww > 100 || d > 100) { draw(); setTip('Stanza non creata: misure non valide.', 'warn'); return; }
     saveHistory();
     const x0 = wpR4(w.x - ww/2), y0 = wpR4(w.y - d/2);
-    wpRoomMake([{x:x0, y:y0}, {x:x0+ww, y:y0}, {x:x0+ww, y:y0+d}, {x:x0, y:y0+d}], roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(ww*d).toFixed(2)+' m².');
+    wpRoomMake([{x:x0, y:y0}, {x:x0+ww, y:y0}, {x:x0+ww, y:y0+d}, {x:x0, y:y0+d}], roomNameRead(v, null, nm0), hh, 'Stanza creata: '+(ww*d).toFixed(2)+' m².', true);
   }, () => draw());
   roomNameUI();
 }
@@ -4581,13 +4608,18 @@ function polyFinish(P) {
   roomNameUI();
 }
 // nasce l'ambiente (punti suoi), poi l'aggancio come passo a parte, poi la proposta dei muri. `st` = e' una Stanza (scheda Rilievo in loco)
-function wpRoomMake(C, name, hh, msg) {
+function wpRoomMake(C, name, hh, msg, dims) {
   const fase = wpFase();
   const ids = C.map(p => newPoint(p.x, p.y));
   ids.forEach((id, k) => { state.segments.push({a:id, b:ids[(k+1)%ids.length]}); });
   wpIds(); let rid = 1; state.ambienti.forEach(a => { if (a.rid >= rid) rid = a.rid + 1; });
   const am = {indices:ids, name, h:hh, color:AMB_COLORS[state.ambienti.length%AMB_COLORS.length], category:'utile', fase, rid, st:1};
   or90Init(am); state.ambienti.push(am);
+  if (ril()) {                                    // 2.59 Rilevato da zero: la stanza va nel disegno preparatorio e le misure scritte diventano le sue due quote rilevate
+    if (dims && ids.length===4) { const P = state.points, R = rilInit(), t = Date.now(); [[0, 1], [1, 2]].forEach(([i, j]) => { const A = P[ids[i]], B = P[ids[j]]; R.q.push({a:A.label, b:B.label, v:Math.round(Math.hypot(B.x-A.x, B.y-A.y)*1000)/1000, t}); }); }
+    withView('sdf', () => wpSnapAndApply(rid, msg+(dims ? ' Larghezza e profondità sono le sue quote rilevate.' : '')));
+    return;
+  }
   wpSnapAndApply(rid, msg);
 }
 function wpSnapAndApply(rid, msg) {
@@ -4700,7 +4732,7 @@ function locoEnter() {
 }
 function updateLocoUI() {
   document.body.classList.toggle('loco', locoOn());
-  const b = $id('btn-loco'); if (b) b.classList.toggle('on', locoOn());
+  const b = $id('btn-loco'); if (b) b.classList.toggle('on', locoOn() || ril());
   locoRender();
 }
 // apertura della scheda dall'ambiente toccato
@@ -4745,6 +4777,7 @@ function locoBind(el) {
   if (inp) inp.addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); locoStep(1); } else if (e.key==='Escape') { e.preventDefault(); inp.blur(); } });
 }
 function locoRender() {
+  if (ril()) { rilRender(); return; }                    // 2.59: la barra in basso e' quella del Rilevato
   const el = $id('loco-bar'); if (!el) return;
   const root = document.documentElement.style;
   if (!locoOn() || PRINT || state.moveRoom || state.exp) { if (el.style.display!=='none') { el.style.display = 'none'; root.setProperty('--loco-h', '0px'); } return; }
@@ -4836,11 +4869,660 @@ function locoDraw() {
   ctx.restore();
 }
 // il disegno degli ambienti sopra la pianta: il Rilievo in loco e il pulsante verde dello spostamento
-function wpDraw() { try { if (PRINT) return; locoSync(); locoDraw(); } catch (err) { console.error('loco', err); } }
+function wpDraw() { try { if (PRINT) return; locoSync(); locoDraw(); rilDrawTop(); } catch (err) { console.error('loco', err); } }
 function locoSync() {
   const mb = $id('moveroom-btn'); if (mb) setDisp(mb, state.moveRoom && !PRINT ? 'block' : 'none');
   if (state.moveRoom && !state.ambienti[state.moveRoom.idx]) state.moveRoom = null;
   locoRender();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RILEVATO (2.59): terzo stato accanto a Stato di fatto e Progetto (pulsante RIL, al posto del Rilievo in loco). In cantiere la grafica non si tocca:
+//  si inseriscono solo le QUOTE DI RILIEVO, state.ril.q = [{a, b, v, t}] (etichette dei due punti, misura rilevata in m, data), campo facoltativo
+//  (DATA_FMT invariato). La geometria rilevata NON si salva: si ricalcola sempre dal disegno preparatorio (lo Stato di fatto) + quote (rilSolve,
+//  minimi quadrati: le quote pesano molto, direzione e lunghezza dei muri disegnati poco, gli spessori tra facce affacciate tengono uniti gli
+//  ambienti, lo spigolo in basso a sinistra resta fermo), quindi l'ordine delle quote non conta e nessuna misura "salta". Il preparatorio resta
+//  intatto e si vede tratteggiato sotto il rilevato. Ogni ambiente propone due quote (rilProps: i due lati piu' lunghi non paralleli = le sue
+//  dimensioni). Altezze rilevate: state.ril.h = {rid: m}. "Applica al disegno" copia il rilevato ACCANTO al preparatorio (fase 'ril', visibile solo
+//  qui, bloccato): state.ril.d = {t data, dx spostamento, ok data della conferma come Stato rilevato}. Lo Stato di fatto non cambia mai.
+// ═══════════════════════════════════════════════════════════
+const RIL_TOL = 0.05, RIL_MAXPT = 700;
+function ril() { return state.view==='ril'; }
+function rilQ() { return (state.ril && Array.isArray(state.ril.q)) ? state.ril.q : []; }
+function rilInit() { if (!state.ril) state.ril = {q:[]}; if (!Array.isArray(state.ril.q)) state.ril.q = []; return state.ril; }
+function rilTidy() { const R = state.ril; if (!R) return; if (R.h && !Object.keys(R.h).length) delete R.h; if (!rilQ().length && !R.h && !R.d) state.ril = null; }
+function rilPrep(el) { return !!el && el.fase!=='nuovo' && el.fase!=='ril'; }        // il disegno preparatorio = lo Stato di fatto
+function rilKey(a, b) { return a < b ? a+'|'+b : b+'|'+a; }
+function rilDate(t) { return new Date(t).toLocaleDateString('it-IT'); }
+// due quote proposte per l'ambiente: i due lati piu' lunghi non paralleli (in un rettangolo, larghezza e lunghezza)
+function rilProps(a) {
+  const R = wpRing(a); if (!R) return [];
+  const S = R.S.map((s, k) => ({s, k})).sort((p, q) => q.s.L - p.s.L), s1 = S[0], s2 = S.find(o => Math.abs(o.s.ux*s1.s.uy - o.s.uy*s1.s.ux) > 0.5);
+  return [s1, s2].filter(Boolean).map(o => {
+    const A = state.points[a.indices[R.ci[o.k]]], B = state.points[a.indices[R.ci[(o.k+1)%R.m]]];
+    return {a:A.label, b:B.label, lab:Math.abs(o.s.ux) >= Math.abs(o.s.uy) ? 'Larghezza' : 'Lunghezza'};
+  });
+}
+function rilSig() {
+  let h = 5;
+  state.points.forEach(p => { h = (Math.imul(h, 31) + Math.round(p.x*1e4)*7 + Math.round(p.y*1e4)*13 + (p.fase==='ril' ? 3 : 0))|0; });
+  state.segments.forEach(g => { h = (Math.imul(h, 31) + g.a*3 + g.b*5 + (g.fase==='nuovo' ? 17 : g.fase==='ril' ? 29 : 0))|0; });
+  state.ambienti.forEach(a => { h = (Math.imul(h, 31) + a.indices.length*19 + (a.or90 ? 7 : 0) + (a.fase==='ril' ? 3 : a.fase==='nuovo' ? 11 : 0) + (a.rid || 0))|0; a.indices.forEach(i => { h = (Math.imul(h, 31) + i)|0; }); });
+  return h+'|'+JSON.stringify(rilQ());
+}
+// Cholesky su matrice piena simmetrica (n x n, per righe): soluzione di A x = b, null se non definita positiva
+function rilChol(A, b, n) {
+  for (let j = 0; j < n; j++) {
+    let s = A[j*n+j]; for (let k = 0; k < j; k++) s -= A[j*n+k]*A[j*n+k];
+    if (!(s > 1e-18)) return null;
+    const d = Math.sqrt(s); A[j*n+j] = d;
+    for (let i = j+1; i < n; i++) { let t = A[i*n+j]; for (let k = 0; k < j; k++) t -= A[i*n+k]*A[j*n+k]; A[i*n+j] = t/d; }
+  }
+  const y = new Float64Array(n), x = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i*n+k]*y[k]; y[i] = s/A[i*n+i]; }
+  for (let i = n-1; i >= 0; i--) { let s = y[i]; for (let k = i+1; k < n; k++) s -= A[k*n+i]*x[k]; x[i] = s/A[i*n+i]; }
+  return x;
+}
+var _rilC = null;
+// il rilevato calcolato: {pos (x,y per punto incluso, null = coincide col preparatorio), inc (indice punto -> posto), lab (etichetta -> indice),
+// res (indice quota -> scarto in m), all (quote misurate e proposte), err}
+function rilSolve() {
+  wpIds(); const sig = rilSig(); if (_rilC && _rilC.sig===sig) return _rilC;
+  const P = state.points, inc = new Map(), ids = [], lab = new Map();
+  const use = i => { if (P[i] && !inc.has(i)) { inc.set(i, ids.length); ids.push(i); } };
+  P.forEach((p, i) => { if (p && rilPrep(p)) lab.set(p.label, i); });
+  const segs = state.segments.filter(g => rilPrep(g) && P[g.a] && P[g.b] && g.a!==g.b);
+  const rooms = state.ambienti.filter(a => rilPrep(a) && a.indices.length >= 3 && a.indices.every(i => P[i]));
+  segs.forEach(g => { use(g.a); use(g.b); }); rooms.forEach(a => a.indices.forEach(use));
+  const out = {sig, pos:null, inc, lab, res:new Map(), all:rilAllOf(lab), err:null};
+  const Q = []; rilQ().forEach((q, qi) => { const a = lab.get(q.a), b = lab.get(q.b); if (a!==undefined && b!==undefined && a!==b && inc.has(a) && inc.has(b) && q.v > 0) Q.push({qi, a, b, v:q.v}); });
+  _rilC = out;
+  if (!Q.length) return out;                                    // nessuna quota: il rilevato coincide col preparatorio
+  if (ids.length > RIL_MAXPT) { out.err = 'Disegno troppo grande per il calcolo del rilevato (oltre '+RIL_MAXPT+' punti).'; return out; }
+  const n = 2*ids.length, NL = new Float64Array(n*n), BL = new Float64Array(n);
+  const row = (c, r, w) => { const w2 = w*w; c.forEach(([i, a]) => { BL[i] += w2*a*r; c.forEach(([j, b]) => { NL[i*n+j] += w2*a*b; }); }); };
+  const ix = i => 2*inc.get(i), ek = (a, b) => a < b ? a+'_'+b : b+'_'+a, E = new Map();
+  rooms.forEach(a => { const m = a.indices.length, o = or90(a); for (let k = 0; k < m; k++) { const u = a.indices[k], v = a.indices[(k+1)%m]; if (u===v) continue; const key = ek(u, v), e = E.get(key) || {a:u, b:v, rooms:[], o:false}; e.rooms.push(a); e.o = e.o || o; E.set(key, e); } });
+  segs.forEach(g => { const key = ek(g.a, g.b); if (!E.has(key)) E.set(key, {a:g.a, b:g.b, rooms:[], o:true}); });
+  const L = [];
+  E.forEach(e => {
+    const A = P[e.a], B = P[e.b], len = Math.hypot(B.x-A.x, B.y-A.y); if (len < 1e-4) return;
+    const ux = (B.x-A.x)/len, uy = (B.y-A.y)/len, ia = ix(e.a), ib = ix(e.b);
+    row([[ib, uy], [ib+1, -ux], [ia, -uy], [ia+1, ux]], 0, e.o ? 30 : 4);            // direzione del muro disegnato (angoli retti tenuti negli ambienti ortogonali)
+    row([[ib, ux], [ib+1, uy], [ia, -ux], [ia+1, -uy]], len, 1);                       // lunghezza disegnata, debole: la cambiano le quote
+    if (len >= 0.05) L.push({e, A, B, len, ux, uy, ia, ib});
+  });
+  // facce affacciate (muro tra due ambienti, muro esterno): lo spessore disegnato tiene uniti gli ambienti
+  for (let i = 0; i < L.length; i++) for (let j = i+1; j < L.length; j++) {
+    const s = L[i], t = L[j];
+    if (s.e.a===t.e.a || s.e.a===t.e.b || s.e.b===t.e.a || s.e.b===t.e.b) continue;
+    if (Math.abs(s.ux*t.uy - s.uy*t.ux) > 0.087 || s.e.rooms.some(r => t.e.rooms.includes(r))) continue;
+    const nx = -s.uy, ny = s.ux, d1 = (t.A.x-s.A.x)*nx + (t.A.y-s.A.y)*ny, d2 = (t.B.x-s.A.x)*nx + (t.B.y-s.A.y)*ny;
+    if (d1*d2 <= 0 || Math.min(Math.abs(d1), Math.abs(d2)) < 0.02 || Math.max(Math.abs(d1), Math.abs(d2)) > WALL_FACE_MAX) continue;
+    const a0 = (t.A.x-s.A.x)*s.ux + (t.A.y-s.A.y)*s.uy, a1 = (t.B.x-s.A.x)*s.ux + (t.B.y-s.A.y)*s.uy;
+    if (Math.min(s.len, Math.max(a0, a1)) - Math.max(0, Math.min(a0, a1)) < 0.3*Math.min(s.len, t.len)) continue;
+    const w = Math.abs(d1+d2)/2 >= 0.2 ? 2 : 0.7;
+    row([[t.ia, nx], [t.ia+1, ny], [s.ia, -nx], [s.ia+1, -ny]], d1, w);
+    row([[t.ib, nx], [t.ib+1, ny], [s.ia, -nx], [s.ia+1, -ny]], d2, w);
+  }
+  let ref = 0; ids.forEach((i, k) => { if (P[i].x + P[i].y < P[ids[ref]].x + P[ids[ref]].y) ref = k; });
+  ids.forEach((i, k) => { const w = k===ref ? 10 : 0.001; row([[2*k, 1]], P[i].x, w); row([[2*k+1, 1]], P[i].y, w); });
+  let X = new Float64Array(n); ids.forEach((i, k) => { X[2*k] = P[i].x; X[2*k+1] = P[i].y; });
+  const WQ = 100*100;
+  for (let it = 0; it < 12; it++) {
+    const N = NL.slice(), B = BL.slice();
+    Q.forEach(q => {
+      const a = ix(q.a), b = ix(q.b), dx = X[a]-X[b], dy = X[a+1]-X[b+1], d = Math.hypot(dx, dy) || 1e-9, gx = dx/d, gy = dy/d;
+      const c = [[a, gx], [a+1, gy], [b, -gx], [b+1, -gy]], r = c.reduce((s, [i, v]) => s + v*X[i], 0) - (d - q.v);
+      c.forEach(([i, u]) => { B[i] += WQ*u*r; c.forEach(([j, v]) => { N[i*n+j] += WQ*u*v; }); });
+    });
+    const Xn = rilChol(N, B, n); if (!Xn) { out.err = 'Il calcolo del rilevato non converge: controlla le quote.'; return out; }
+    let mx = 0; for (let k = 0; k < n; k++) mx = Math.max(mx, Math.abs(Xn[k]-X[k]));
+    X = Xn; if (mx < 1e-7) break;
+  }
+  out.pos = X;
+  Q.forEach(q => { const a = ix(q.a), b = ix(q.b); out.res.set(q.qi, Math.hypot(X[a]-X[b], X[a+1]-X[b+1]) - q.v); });
+  return out;
+}
+// tutte le quote da mostrare: le rilevate e, per ogni ambiente, le due proposte non ancora rilevate
+function rilAllOf(lab) {
+  wpIds();
+  const out = [], have = new Map();
+  rilQ().forEach((q, i) => { const o = {a:q.a, b:q.b, v:q.v, i}; have.set(rilKey(q.a, q.b), o); out.push(o); });
+  state.ambienti.forEach(am => {
+    if (!rilPrep(am) || am.indices.length < 3) return;
+    rilProps(am).forEach(p => {
+      const k = rilKey(p.a, p.b), o = have.get(k);
+      if (o) { if (!o.lab) { o.lab = p.lab; o.rid = am.rid; } return; }
+      const n = {a:p.a, b:p.b, v:null, lab:p.lab, rid:am.rid}; have.set(k, n); out.push(n);
+    });
+  });
+  return out.filter(o => lab.has(o.a) && lab.has(o.b));
+}
+function rilPt(C, i) { const k = C.pos ? C.inc.get(i) : undefined; return k===undefined ? state.points[i] : {x:C.pos[2*k], y:C.pos[2*k+1]}; }
+function rilResMax(C) { let m = 0; C.res.forEach(r => { m = Math.max(m, Math.abs(r)); }); return m; }
+function rilResTxt() { const C = rilSolve(); if (C.err) return ': '+C.err.replace(/\.$/, ''); const m = rilResMax(C); return m >= 0.01 ? ': quote non del tutto coerenti tra loro, scarto massimo '+num(m*100, 1)+' cm (minimi quadrati)' : ''; }
+// il preparatorio tratteggiato e, sopra, il rilevato calcolato, disegnato come lo Stato di fatto (punti spostati solo durante il disegno)
+function rilDraw() {
+  const C = rilSolve(), P = state.points;
+  if (!PRINT) {
+    ctx.save(); ctx.strokeStyle = 'rgba(170,180,200,.6)'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
+    state.segments.forEach(g => { if (!rilPrep(g)) return; const A = P[g.a], B = P[g.b]; if (!A || !B) return; const a = w2s(A.x, A.y), b = w2s(B.x, B.y); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+    ctx.restore();
+  }
+  const save = [], hs = [];
+  if (C.pos) C.inc.forEach((k, i) => { const p = P[i]; save.push([p, p.x, p.y]); p.x = C.pos[2*k]; p.y = C.pos[2*k+1]; });
+  const RH = state.ril && state.ril.h;
+  if (RH) state.ambienti.forEach(a => { const v = rilPrep(a) && a.rid ? RH[a.rid] : 0; if (v > 0) { hs.push([a, a.h]); a.h = v; } });
+  try { _wfKey = null; withView('sdf', () => { refreshGW(); CUTS = wallCuts(); drawWallFill(); drawAmbienti(); drawSegments(); drawOpenings(); }); }
+  finally { save.forEach(([p, x, y]) => { p.x = x; p.y = y; }); hs.forEach(([a, h]) => { a.h = h; }); _wfKey = null; refreshGW(); CUTS = wallCuts(); }
+}
+var _rilHits = [];
+// sopra a tutto: quote (disegno -> rilevato, rosso oltre 5 cm, scarto dei minimi quadrati), punto di partenza della quota, titolo del disegno applicato
+function rilDrawTop() {
+  _rilHits = [];
+  if (!ril() || PRINT) return;
+  const C = rilSolve(), P = state.points, F = rilFields(), cur = F && F.F[state.rilF.i];
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const D = state.ril && state.ril.d;
+  if (D) {
+    let x0 = Infinity, y1 = -Infinity; P.forEach(p => { if (p.fase==='ril') { x0 = Math.min(x0, p.x); y1 = Math.max(y1, p.y); } });
+    if (x0 < Infinity) { const s = w2s(x0, y1); ctx.textAlign = 'left'; ctx.font = 'bold 14px Calibri, Carlito, Arial, sans-serif'; ctx.fillStyle = D.ok ? '#5ef38c' : '#ffe066';
+      haloText(D.ok ? 'Stato rilevato al '+rilDate(D.ok) : 'Disegno rilevato del '+rilDate(D.t)+' - da confermare', s.x, s.y - 34); ctx.textAlign = 'center'; }
+  }
+  if (C.err) { ctx.restore(); return; }
+  const cen = new Map(); state.ambienti.forEach(a => { if (!rilPrep(a) || !a.rid) return; let x = 0, y = 0; a.indices.forEach(i => { const q = rilPt(C, i); x += q.x; y += q.y; }); cen.set(a.rid, {x:x/a.indices.length, y:y/a.indices.length}); });
+  C.all.forEach(q => {
+    const ia = C.lab.get(q.a), ib = C.lab.get(q.b), A = rilPt(C, ia), B = rilPt(C, ib); let a = w2s(A.x, A.y), b = w2s(B.x, B.y);
+    const L = Math.hypot(b.x-a.x, b.y-a.y); if (L < 4) return;
+    const c0 = q.rid && cen.get(q.rid);
+    if (c0) { const c = w2s(c0.x, c0.y), nx = -(b.y-a.y)/L, ny = (b.x-a.x)/L, sg = ((c.x-a.x)*nx + (c.y-a.y)*ny) >= 0 ? 1 : -1, o = Math.min(22, L/5); a = {x:a.x+nx*sg*o, y:a.y+ny*sg*o}; b = {x:b.x+nx*sg*o, y:b.y+ny*sg*o}; }
+    const d0 = Math.hypot(P[ib].x-P[ia].x, P[ib].y-P[ia].y), meas = q.v!=null, dv = meas ? q.v - d0 : 0, big = meas && Math.abs(dv) > RIL_TOL, rs = meas ? C.res.get(q.i) : null;
+    const on = cur && cur.t==='q' && rilKey(cur.a, cur.b)===rilKey(q.a, q.b);
+    const col = on ? '#ffe066' : !meas ? '#9aa3ad' : big ? '#ff5a5a' : '#5ef38c';
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = on ? 3 : 1.6; ctx.setLineDash(meas ? [] : [5, 4]);
+    const ux = (b.x-a.x)/L, uy = (b.y-a.y)/L;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); [a, b].forEach(p => { ctx.moveTo(p.x-uy*5, p.y+ux*5); ctx.lineTo(p.x+uy*5, p.y-ux*5); }); ctx.stroke(); ctx.setLineDash([]);
+    let t = meas ? num(d0)+' → '+num(q.v)+(big ? ' ('+(dv > 0 ? '+' : '')+Math.round(dv*100)+' cm)' : '') : num(d0)+' ?';
+    if (rs!=null && Math.abs(rs) >= 0.005) t += ' scarto '+num(Math.abs(rs)*100, 1)+' cm';
+    ctx.font = 'bold 12px Calibri, Carlito, Arial, sans-serif';
+    const mx = (a.x+b.x)/2, my = (a.y+b.y)/2, w = ctx.measureText(t).width + 8;
+    haloText(t, mx, my - 9); _rilHits.push({q, x:mx, y:my - 9, w, h:16});
+  });
+  if (state.rilA!=null && P[state.rilA]) { const q = rilPt(C, state.rilA), s = w2s(q.x, q.y); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, Math.PI*2); ctx.stroke(); }
+  if (F) { const sp = F.room.indices.map(i => { const q = rilPt(C, i); return w2s(q.x, q.y); }); ctx.strokeStyle = 'rgba(255,224,102,.75)'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]); ctx.beginPath(); sp.forEach((q, j) => j ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function rilHitPoint(C, sx, sy) {
+  let best = null, bd = HIT_PT_PX;
+  const look = r => { bd = r; C.lab.forEach(i => { if (!C.inc.has(i)) return; const q = rilPt(C, i), s = w2s(q.x, q.y), d = Math.hypot(sx-s.x, sy-s.y); if (d <= bd) { bd = d; best = i; } }); };
+  look(HIT_PT_PX); if (best===null && state.touchMode) look(HIT_PT_GRAB);
+  return best;
+}
+function rilHitRoom(C, sx, sy) {
+  const w = s2w(sx, sy);
+  for (let k = state.ambienti.length-1; k >= 0; k--) { const a = state.ambienti[k]; if (!rilPrep(a) || a.indices.length < 3) continue; if (inPoly(a.indices.map(i => rilPt(C, i)), w.x, w.y)) return k; }
+  return null;
+}
+// tocco nel Rilevato: quota toccata = cambiala; due punti = quota nuova; dentro un ambiente = la sua scheda
+function rilClick(sx, sy) {
+  if (state.tool!=='select') return false;                       // Stanza e Misura lavorano come sempre
+  const C = rilSolve(), P = state.points;
+  const h = state.rilA==null ? _rilHits.slice().reverse().find(b => Math.abs(sx-b.x) <= b.w/2 + 4 && Math.abs(sy-b.y) <= b.h/2 + 6) : null;
+  if (h) { rilQuoteAsk(h.q.a, h.q.b); return true; }
+  const pi = rilHitPoint(C, sx, sy);
+  if (pi!==null) {
+    if (state.rilA==null) { state.rilA = pi; setTip('Quota da '+P[pi].label+': tocca il secondo punto, anche lontano (un altro tocco su '+P[pi].label+' annulla).'); draw(); return true; }
+    const a = state.rilA; state.rilA = null;
+    if (a===pi) { setTip('Quota annullata.'); draw(); return true; }
+    draw(); rilQuoteAsk(P[a].label, P[pi].label); return true;
+  }
+  if (state.rilA!=null) { state.rilA = null; setTip('Quota annullata: tocca due punti.'); draw(); return true; }
+  const k = rilHitRoom(C, sx, sy);
+  if (k!==null) { wpIds(); state.rilF = {rid:state.ambienti[k].rid, i:0}; locoRender(); draw(); locoFocus(); return true; }
+  if (state.rilF) { state.rilF = null; locoRender(); }
+  draw(); return true;
+}
+function rilQuoteAsk(la, lb) {
+  const C = rilSolve(), ia = C.lab.get(la), ib = C.lab.get(lb); if (ia===undefined || ib===undefined) return;
+  const A = state.points[ia], B = state.points[ib], d0 = Math.hypot(B.x-A.x, B.y-A.y), Pa = rilPt(C, ia), Pb = rilPt(C, ib), d1 = Math.hypot(Pb.x-Pa.x, Pb.y-Pa.y);
+  const k = rilQ().findIndex(x => rilKey(x.a, x.b)===rilKey(la, lb)), cur = k >= 0 ? rilQ()[k] : null;
+  const fields = [{label:'Misura rilevata (m)', id:'v', type:'number', value:(cur ? cur.v : d0).toFixed(2)}];
+  if (cur) fields.push({label:'Elimina questa quota', id:'del', type:'check', value:''});
+  askDialog('Quota '+la+' - '+lb, fields, 'Disegno: '+num(d0)+' m'+(Math.abs(d1-d0) > 0.0005 ? ', rilevato adesso: '+num(d1)+' m' : '')+'. Scrivi la misura presa col metro (vuoto = come il disegno): il disegno preparatorio non cambia, il rilevato si ricalcola con tutte le quote.', v => {
+    if (v.del && cur) { saveHistory(); state.ril.q.splice(state.ril.q.indexOf(cur), 1); rilTidy(); commit('Quota '+la+' - '+lb+' eliminata.', true); return; }
+    const m = parseFloat(v.v); if (!(m > 0.01 && m < 500)) { setTip('Misura non valida: scrivi i metri, ad esempio 4,25.', 'warn'); draw(); return; }
+    rilSetQ(la, lb, m);
+  }, () => draw());
+}
+function rilSetQ(la, lb, m) {
+  saveHistory();
+  const R = rilInit(), k = R.q.findIndex(x => rilKey(x.a, x.b)===rilKey(la, lb)), q = {a:la, b:lb, v:Math.round(m*1000)/1000, t:Date.now()};
+  if (k >= 0) R.q[k] = q; else R.q.push(q);
+  commit('Quota '+la+' - '+lb+' = '+num(m)+' m rilevata'+rilResTxt()+'.', true);
+}
+// SCHEDA DELL'AMBIENTE nel Rilevato (stessa barra del Rilievo in loco): le sue quote una alla volta, poi l'altezza
+function rilFields() {
+  const f = state.rilF; if (!f || !ril()) return null;
+  const room = state.ambienti.find(a => a.rid===f.rid && rilPrep(a)); if (!room) { state.rilF = null; return null; }
+  const C = rilSolve(), own = new Set(room.indices.map(i => state.points[i] && state.points[i].label));
+  const F = C.all.filter(q => own.has(q.a) && own.has(q.b)).sort((p, q) => (p.rid===room.rid ? 0 : 1) - (q.rid===room.rid ? 0 : 1)).map(q => ({t:'q', a:q.a, b:q.b, lab:(q.rid===room.rid && q.lab ? q.lab+' ' : 'Quota ')+q.a+' - '+q.b}));
+  F.push({t:'h', lab:'Altezza'});
+  if (f.i >= F.length) f.i = F.length - 1;
+  return {room, F, C};
+}
+function rilFieldVal(S, fd) {
+  if (fd.t==='h') { const v = state.ril && state.ril.h && state.ril.h[S.room.rid]; return num(v > 0 ? v : (+S.room.h || 0)); }
+  const q = rilQ().find(x => rilKey(x.a, x.b)===rilKey(fd.a, fd.b)); if (q) return num(q.v);
+  const ia = S.C.lab.get(fd.a), ib = S.C.lab.get(fd.b), A = state.points[ia], B = state.points[ib]; return A && B ? num(Math.hypot(B.x-A.x, B.y-A.y)) : '';
+}
+const RIL_C = '<div class="lb-r"><span class="lb-g" id="lb-hint"></span></div><div class="lb-r"><button class="lb-g ok" id="lb-apply">Applica al disegno</button><button id="lb-reset">Azzera</button><button id="lb-more" title="Altre azioni">⋯</button><button id="lb-out" title="Torna allo Stato di fatto">Esci</button></div>';
+const RIL_R = '<div class="lb-r"><b class="lb-g" id="lb-name"></b><span id="lb-pos"></span><button id="lb-x" title="Chiudi la scheda">✖</button></div>'
+  + '<div class="lb-r"><span class="lb-g" id="lb-lab"></span><input id="lb-in" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
+  + '<div class="lb-r"><button class="lb-g" id="lb-prev">‹ Indietro</button><button class="lb-g ok" id="lb-next">Avanti ›</button></div>';
+function rilBind(el) {
+  const on = (id, fn) => { const b = el.querySelector('#'+id); if (!b) return; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.preventDefault(); fn(); }); };
+  on('lb-out', rilToggle); on('lb-apply', rilApply); on('lb-reset', rilReset); on('lb-more', rilMore);
+  on('lb-x', () => { state.rilF = null; locoRender(); draw(); });
+  on('lb-prev', () => rilStep(-1)); on('lb-next', () => rilStep(1));
+  const inp = el.querySelector('#lb-in');
+  if (inp) inp.addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); rilStep(1); } else if (e.key==='Escape') { e.preventDefault(); inp.blur(); } });
+}
+function rilRender() {
+  const el = $id('loco-bar'); if (!el) return;
+  const root = document.documentElement.style;
+  if (!ril() || PRINT || state.exp) { if (el.style.display!=='none') { el.style.display = 'none'; root.setProperty('--loco-h', '0px'); } return; }
+  const S = rilFields(), mode = S ? 'R' : 'C';
+  if (el.dataset.mode!==mode) { el.dataset.mode = mode; el.innerHTML = mode==='R' ? RIL_R : RIL_C; rilBind(el); }
+  if (S) {
+    const f = state.rilF, fd = S.F[f.i], inp = $id('lb-in');
+    setTxt($id('lb-name'), S.room.name); setTxt($id('lb-pos'), (f.i+1)+' di '+S.F.length); setTxt($id('lb-lab'), fd.lab+' (m)');
+    const ph = rilFieldVal(S, fd); if (inp.placeholder!==ph) inp.placeholder = ph;
+    $id('lb-prev').disabled = f.i===0; setTxt($id('lb-next'), f.i===S.F.length-1 ? 'Fine ✔' : 'Avanti ›');
+  } else {
+    const all = rilSolve().all, nm = all.filter(q => q.v!=null).length, D = state.ril && state.ril.d;
+    setTxt($id('lb-hint'), 'Rilevato: '+nm+(nm===1 ? ' quota rilevata' : ' quote rilevate')+', '+(all.length-nm)+' da rilevare (grigie). Tocca due punti per una quota, un ambiente per le sue misure.'+(D ? (D.ok ? ' Stato rilevato al '+rilDate(D.ok)+'.' : ' Disegno applicato il '+rilDate(D.t)+', da confermare.') : ''));
+  }
+  if (el.style.display!=='flex') el.style.display = 'flex';
+  root.setProperty('--loco-h', el.offsetHeight+'px');
+  locoKbd();
+}
+function rilStep(dir) {
+  const S = rilFields(); if (!S) return;
+  const f = state.rilF, fd = S.F[f.i], inp = $id('lb-in'), txt = inp ? inp.value.trim() : '';
+  const go = () => {
+    const S2 = rilFields(); if (!S2) return;
+    if (inp) inp.value = '';
+    state.rilF.i += dir; if (state.rilF.i < 0) state.rilF.i = 0;
+    if (state.rilF.i >= S2.F.length) { const nm = S2.room.name; state.rilF = null; locoRender(); draw(); setTip(nm+': misure finite. Tocca un altro ambiente o due punti.', 'ok'); return; }
+    locoRender(); draw(); locoFocus();
+  };
+  if (dir > 0 && txt) {
+    const v = parseFloat(txt.replace(',', '.'));
+    if (fd.t==='h') { if (!(v > 0 && v <= 20)) { setTip('Altezza non valida.', 'warn'); return; } saveHistory(); const R = rilInit(); R.h = R.h || {}; R.h[S.room.rid] = v; commit(S.room.name+': altezza rilevata '+num(v)+' m.', true); go(); return; }
+    if (!(v > 0.01 && v < 500)) { setTip('Misura non valida: scrivi i metri, ad esempio 4,25.', 'warn'); return; }
+    rilSetQ(fd.a, fd.b, v); go(); return;
+  }
+  go();
+}
+// INTERRUTTORE: SdF / Rilevato / Progetto
+function rilToggle() {
+  hideAllMenus();
+  if (ril()) { toggleView(); return; }                             // dal Rilevato si torna allo Stato di fatto
+  const go = () => {
+    assignFase(); state.view = 'ril'; state.loco = false; state.locoF = null; state.rilA = null; state.rilF = null; state.sel = null;
+    setTool('select'); updateViewUI(); updateLocoUI();
+    commit('Rilevato: tocca due punti per una quota rilevata (anche lontani), oppure un ambiente per le sue misure. La grafica non cambia: il preparatorio resta tratteggiato, il rilevato si ricalcola dalle quote.', true);
+  };
+  if (prog() && state.pv) { pvExitCheck(go); return; }
+  go();
+}
+// APPLICA AL DISEGNO: copia del rilevato ACCANTO al preparatorio (a destra), fase 'ril'; lo Stato di fatto non cambia
+function rilApply() {
+  const C = rilSolve(); if (C.err) { setTip(C.err, 'warn'); return; }
+  if (!state.segments.some(rilPrep) && !state.ambienti.some(rilPrep)) { setTip('Niente da applicare: prepara il disegno nello Stato di fatto oppure crea qui le Stanze.', 'warn'); return; }
+  const go = () => { saveHistory(); rilCopyRemove(); const r = rilCopy(C); centerView(); commit('Disegno rilevato applicato accanto al preparatorio ('+r.na+(r.na===1 ? ' ambiente' : ' ambienti')+', '+num(r.dx, 1)+' m a destra): lo Stato di fatto non cambia. Se è corretto: ⋯ > Conferma come Stato rilevato.', true); };
+  const D = state.ril && state.ril.d;
+  if (!D) { go(); return; }
+  askDialog('Applica di nuovo', [], "C'è già un disegno rilevato del "+rilDate(D.t)+(D.ok ? ' (confermato come Stato rilevato)' : '')+': lo sostituisco con quello calcolato adesso?', () => {
+    askDialog('Confermi?', [], 'Seconda conferma: il disegno rilevato di prima si cancella (Annulla lo riporta).', go, () => draw());
+    dlgButtons('Sì, sostituisci', 'No');
+  }, () => draw());
+  dlgButtons('Sostituisci', 'Annulla');
+}
+function rilCopyRemove() {
+  const pts = new Set(), segs = new Set(), ops = new Set();
+  state.points.forEach((p, i) => { if (p && p.fase==='ril') pts.add(i); });
+  state.segments.forEach((g, i) => { if (g.fase==='ril') segs.add(i); });
+  state.openings.forEach((o, i) => { if (o.fase==='ril') ops.add(i); });
+  if (pts.size || segs.size || ops.size) removeItems(pts, segs, ops);
+  state.ambienti = state.ambienti.filter(a => a.fase!=='ril');
+  ['pilastri', 'scale', 'labels', 'pencilLines', 'tratti'].forEach(k => { state[k] = state[k].filter(e => e.fase!=='ril'); });
+  if (state.ril) delete state.ril.d;
+}
+function rilCopy(C) {
+  const P = state.points, n0 = P.length, cp = o => JSON.parse(JSON.stringify(o));
+  let mx = -Infinity, mn = Infinity;
+  for (let i = 0; i < n0; i++) { const p = P[i]; if (!rilPrep(p)) continue; mx = Math.max(mx, p.x); mn = Math.min(mn, rilPt(C, i).x); }
+  const dx = Math.ceil((mx - mn + 3)*2)/2, pm = new Map(), lm = new Map();
+  for (let i = 0; i < n0; i++) {
+    const p = P[i]; if (!rilPrep(p)) continue; const q = rilPt(C, i);
+    const c = Object.assign({}, p, {x:wpR4(q.x + dx), y:wpR4(q.y), label:nextLabel(), photo:null, fase:'ril'});
+    P.push(c); pm.set(i, P.length-1); lm.set(p.label, c.label);
+  }
+  const sm = new Map(), s0 = state.segments.length;
+  for (let i = 0; i < s0; i++) {
+    const g = state.segments[i]; if (!rilPrep(g) || !pm.has(g.a) || !pm.has(g.b)) continue;
+    const c = cp(g); c.a = pm.get(g.a); c.b = pm.get(g.b); c.fase = 'ril'; delete c.qo;
+    const A = P[c.a], B = P[c.b], L = Math.hypot(B.x-A.x, B.y-A.y);
+    if (c.ok && Math.abs(L - c.okLen) >= 0.01) { delete c.ok; delete c.okLen; delete c.vr; }
+    state.segments.push(c); sm.set(i, state.segments.length-1);
+  }
+  wpIds(); let mr = 0; state.ambienti.forEach(a => { if (a.rid > mr) mr = a.rid; });
+  const rm = new Map(), a0 = state.ambienti.length, RH = state.ril && state.ril.h; let na = 0;
+  for (let k = 0; k < a0; k++) {
+    const a = state.ambienti[k]; if (!rilPrep(a) || a.indices.some(i => !pm.has(i))) continue;
+    const c = cp(a); c.indices = a.indices.map(i => pm.get(i)); c.fase = 'ril'; c.rid = ++mr; rm.set(a.rid, c.rid);
+    if (RH && RH[a.rid] > 0) c.h = RH[a.rid];
+    if (c.volta && Array.isArray(c.volta.pt)) c.volta.pt = c.volta.pt.map(l => lm.get(l) || l);
+    state.ambienti.push(c); _rnObj.set(c, c.name); na++;                 // la copia tiene i nomi dello Stato di fatto (niente rinumerazione)
+  }
+  [...pm.values()].forEach(i => { const p = P[i]; if (p.fo!==undefined) { if (rm.has(p.fo)) p.fo = rm.get(p.fo); else delete p.fo; } });
+  [...sm.values()].forEach(i => { const g = state.segments[i]; if (g.fo!==undefined) { if (rm.has(g.fo)) g.fo = rm.get(g.fo); else delete g.fo; } });
+  const o0 = state.openings.length;
+  for (let i = 0; i < o0; i++) { const o = state.openings[i]; if (!rilPrep(o) || !sm.has(o.segIdx)) continue; const c = cp(o); c.segIdx = sm.get(o.segIdx); c.fase = 'ril'; state.openings.push(c); }
+  state.tratti.filter(rilPrep).forEach(t => { if (lm.has(t.a) && lm.has(t.b)) state.tratti.push(Object.assign(cp(t), {a:lm.get(t.a), b:lm.get(t.b), fase:'ril'})); });
+  state.pilastri.filter(rilPrep).forEach(r => { const c = cp(r); c.x += dx; c.fase = 'ril'; if (c.ancora!==undefined) { if (pm.has(r.ancora)) c.ancora = pm.get(r.ancora); else delete c.ancora; } state.pilastri.push(c); });
+  state.labels.filter(rilPrep).forEach(l => { state.labels.push(Object.assign(cp(l), {x:l.x + dx, fase:'ril'})); });
+  state.pencilLines.filter(rilPrep).forEach(l => { const c = cp(l); c.pts = c.pts.map(p => ({x:p.x + dx, y:p.y})); c.fase = 'ril'; state.pencilLines.push(c); });
+  const ms = Math.max(0, ...state.scale.map(q => q.sid || 0)), mg = Math.max(0, ...state.scale.map(q => q.grp || 0));
+  state.scale.filter(rilPrep).forEach(s => {
+    const c = cp(s); c.fase = 'ril';
+    if (typeof c.x==='number') c.x += dx; if (typeof c.cx==='number') c.cx += dx;
+    if (Array.isArray(c.pts)) c.pts = c.pts.map(p => Object.assign({}, p, {x:p.x + dx}));
+    ['sid', 'from', 'to'].forEach(k => { if (c[k]) c[k] += ms; }); if (c.grp) c.grp += mg;
+    state.scale.push(c);
+  });
+  rilQ().forEach(q => {                                          // le misure rilevate sono misure validate del disegno applicato
+    const a = lm.get(q.a), b = lm.get(q.b); if (!a || !b) return;
+    const g = state.segments.find(s => s.fase==='ril' && P[s.a] && P[s.b] && rilKey(P[s.a].label, P[s.b].label)===rilKey(a, b)); if (!g) return;
+    lkMark(g, Math.hypot(P[g.b].x-P[g.a].x, P[g.b].y-P[g.a].y), 'ril');
+  });
+  rilInit().d = {t:Date.now(), dx};
+  return {na, dx};
+}
+function rilReset() {
+  const nq = rilQ().length, nh = state.ril && state.ril.h ? Object.keys(state.ril.h).length : 0;
+  if (!nq && !nh) { setTip('Nessuna quota rilevata da azzerare: il rilevato è già uguale al preparatorio.'); return; }
+  askDialog('Azzera rilevato', [], 'Tolgo tutte le quote rilevate ('+nq+')'+(nh ? ' e le altezze ('+nh+')' : '')+': il rilevato torna uguale al disegno preparatorio, che non è mai cambiato.'+(state.ril && state.ril.d ? ' Il disegno già applicato resta (si toglie da ⋯).' : ''), () => {
+    askDialog('Confermi?', [], 'Seconda conferma: le quote rilevate si cancellano (Annulla le riporta).', () => {
+      saveHistory(); state.ril.q = []; delete state.ril.h; rilTidy(); state.rilF = null; state.rilA = null;
+      commit('Rilevato azzerato: torna il disegno preparatorio.', true);
+    }, () => draw());
+    dlgButtons('Sì, azzera', 'No');
+  }, () => draw());
+  dlgButtons('Azzera', 'Annulla');
+}
+function rilMore() {
+  const D = state.ril && state.ril.d, opts = [];
+  if (D && !D.ok) opts.push({value:'ok', label:'Conferma il disegno applicato come Stato rilevato'});
+  opts.push({value:'list', label:'Elenco delle quote e degli scarti'});
+  if (D) opts.push({value:'del', label:'Elimina il disegno rilevato applicato'});
+  askDialog('Rilevato', [{label:'Cosa vuoi fare?', id:'act', type:'select', value:opts[0].value, options:opts}],
+    D ? (D.ok ? 'Stato rilevato al '+rilDate(D.ok)+' (disegno applicato il '+rilDate(D.t)+').' : 'Disegno applicato il '+rilDate(D.t)+', non ancora confermato.') : 'Nessun disegno applicato: prima Applica al disegno.', v => {
+    if (v.act==='ok' && D) { saveHistory(); D.ok = Date.now(); commit('Il disegno rilevato è ora lo Stato rilevato, al '+rilDate(D.ok)+'. Lo Stato di fatto resta quello di prima.', true); return; }
+    if (v.act==='list') { rilList(); return; }
+    if (v.act==='del' && D) {
+      askDialog('Elimina disegno rilevato', [], 'Il disegno rilevato applicato il '+rilDate(D.t)+' si cancella. Le quote restano e il preparatorio non cambia. Confermi?', () => {
+        saveHistory(); rilCopyRemove(); rilTidy(); commit('Disegno rilevato eliminato: restano le quote.', true);
+      }, () => draw());
+      dlgButtons('Sì, elimina', 'No');
+    }
+  }, () => draw());
+}
+function rilList() {
+  const C = rilSolve(), P = state.points, rows = [];
+  C.all.forEach(q => {
+    const ia = C.lab.get(q.a), ib = C.lab.get(q.b), d0 = Math.hypot(P[ib].x-P[ia].x, P[ib].y-P[ia].y);
+    if (q.v==null) { rows.push(q.a+' - '+q.b+(q.lab ? ' ('+q.lab.toLowerCase()+')' : '')+': disegno '+num(d0)+' m, da rilevare'); return; }
+    const r = C.res.get(q.i), dv = q.v - d0;
+    rows.push(q.a+' - '+q.b+': disegno '+num(d0)+' m, rilevato '+num(q.v)+' m'+(Math.abs(dv) > RIL_TOL ? ' (scarto dal disegno '+Math.round(dv*100)+' cm)' : '')+(r!=null && Math.abs(r) >= 0.005 ? ', non coerente con le altre: '+num(Math.abs(r)*100, 1)+' cm' : ''));
+  });
+  listDialog('Quote del rilevato', rows.length ? rows : ['Nessuna quota.']);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PROGETTO PER PERIMETRI (2.59): nel Progetto i MURI sono la verita' e l'ambiente e' DERIVATO (perimetro chiuso dai muri) con nome e destinazione
+//  d'uso (campo facoltativo `du`, base per i requisiti dell'impianto elettrico: la tabella si aggiungera' quando sara' fornita). Vale per i progetti
+//  avviati dalla 2.59 (state.pv, facoltativo nel file); quelli gia' avviati restano col modello di prima, salvo passaggio dal pannello.
+//  Gli ambienti dello Stato di fatto nel Progetto sono solo riferimento (tratteggiati, non toccabili, fuori da tabelle ed elaborati). L'app PROPONE i
+//  perimetri chiusi senza ambiente (pvData: facce del grafo dei muri vivi) e li crea al tocco; provenienza (es. 25 m2 -> 4 da 7,5) e vecchi ambienti
+//  non piu' coperti dalla sovrapposizione (pvOverlap); demolizioni e muri nuovi dalle fasi dei muri. Prima di uscire dal Progetto: pvExitCheck.
+// ═══════════════════════════════════════════════════════════
+const DU_LIST = ['Soggiorno', 'Cucina', 'Soggiorno/cucina', 'Camera', 'Bagno', 'Disimpegno', 'Corridoio', 'Ripostiglio', 'Studio', 'Lavanderia', 'Altro'];
+const DU_OPTS = [{value:'', label:'Non indicata'}].concat(DU_LIST.map(d => ({value:d, label:d})));
+function pvOn() { return prog() && !!state.pv; }
+function pvDuOf(name) { const b = roomBase(name); return DU_LIST.includes(b) ? b : ''; }
+function pvDuField(a) { return state.pv && a && a.fase==='nuovo' ? [{label:"Destinazione d'uso", id:'du', type:'select', value:a.du || pvDuOf(a.name), options:DU_OPTS}] : []; }
+function pvPoly(a) { return a.indices.map(i => state.points[i]).filter(Boolean); }
+// area comune di due poligoni (campionata su una griglia di 5 cm, al massimo 40.000 campioni)
+function pvOverlap(A, B) {
+  if (A.length < 3 || B.length < 3) return 0;
+  const bx = p => [Math.min(...p.map(q => q.x)), Math.max(...p.map(q => q.x)), Math.min(...p.map(q => q.y)), Math.max(...p.map(q => q.y))];
+  const a = bx(A), b = bx(B), x0 = Math.max(a[0], b[0]), x1 = Math.min(a[1], b[1]), y0 = Math.max(a[2], b[2]), y1 = Math.min(a[3], b[3]);
+  if (x1 <= x0 || y1 <= y0) return 0;
+  const st = Math.max(0.05, Math.sqrt((x1-x0)*(y1-y0)/40000)); let n = 0;
+  for (let x = x0 + st/2; x < x1; x += st) for (let y = y0 + st/2; y < y1; y += st) if (inPoly(A, x, y) && inPoly(B, x, y)) n++;
+  return n*st*st;
+}
+function pvSig() {
+  let h = 11;
+  state.points.forEach(p => { h = (Math.imul(h, 31) + Math.round(p.x*1e4)*7 + Math.round(p.y*1e4)*13)|0; });
+  state.segments.forEach(g => { h = (Math.imul(h, 31) + g.a*3 + g.b*5 + (g.fase==='demo' ? 7 : g.fase==='nuovo' ? 17 : g.fase==='ril' ? 29 : 0) + (g.layer==='MURI_EST' ? 3 : 0))|0; });
+  state.ambienti.forEach(a => { h = (Math.imul(h, 31) + a.indices.length*19 + (a.fase==='nuovo' ? 5 : a.fase==='demo' ? 23 : a.fase==='ril' ? 41 : 0))|0; a.indices.forEach(i => { h = (Math.imul(h, 31) + i)|0; }); });
+  return h;
+}
+var _pvC = null;
+// facce chiuse del grafo dei muri vivi del Progetto (senza i muri esterni MURI_EST), coperte o no da un ambiente del progetto; provenienza e vecchi ambienti
+function pvData() {
+  if (!prog()) return withView('prog', pvData);
+  const sig = pvSig(); if (_pvC && _pvC.sig===sig) return _pvC;
+  const P = state.points, adj = new Map(), add = (u, v) => { if (!adj.has(u)) adj.set(u, []); const l = adj.get(u); if (!l.includes(v)) l.push(v); };
+  state.segments.forEach(g => { if (!live(g) || g.layer==='MURI_EST' || g.a===g.b || !P[g.a] || !P[g.b]) return; add(g.a, g.b); add(g.b, g.a); });
+  adj.forEach((l, i) => { const O = P[i]; l.sort((p, q) => Math.atan2(P[p].y-O.y, P[p].x-O.x) - Math.atan2(P[q].y-O.y, P[q].x-O.x)); });
+  const used = new Set(), faces = [], allPts = new Set(adj.keys());
+  adj.forEach((l, u) => l.forEach(v => {
+    if (used.has(u+'>'+v)) return;
+    let a = u, b = v, cyc = [], ok = false;
+    for (let g = 0; g < 4000; g++) {
+      used.add(a+'>'+b); cyc.push(a);
+      const nb = adj.get(b), k = nb.indexOf(a), c = nb[(k - 1 + nb.length) % nb.length];
+      a = b; b = c; if (a===u && b===v) { ok = true; break; }
+    }
+    if (!ok || cyc.length < 3) return;
+    const own = new Set(cyc);
+    for (let cut = true; cut && cyc.length >= 3;) { cut = false; for (let i = 0; i < cyc.length; i++) { if (cyc[(i+2)%cyc.length]===cyc[i]) { [(i+1)%cyc.length, (i+2)%cyc.length].sort((x, y) => y-x).forEach(j => cyc.splice(j, 1)); cut = true; break; } } }      // muri a fondo cieco
+    if (cyc.length < 3 || new Set(cyc).size!==cyc.length) return;
+    const pts = cyc.map(i => P[i]), s2 = shoelace(pts), area = Math.abs(s2); if (s2 <= 0) return;           // giro orario = la faccia esterna
+    let per = 0, lmax = 0; pts.forEach((p, i) => { const q = pts[(i+1)%pts.length], d = Math.hypot(q.x-p.x, q.y-p.y); per += d; lmax = Math.max(lmax, d); });
+    if (area < 0.8 || 2*area/per < 0.3 || area/lmax <= 0.6) return;                                 // troppo piccola, o striscia dentro un muro
+    for (const i of allPts) if (!own.has(i) && inPoly(pts, P[i].x, P[i].y)) return;      // contiene altri muri: e' il guscio esterno
+    faces.push({cyc, pts, area});
+  }));
+  const proj = state.ambienti.filter(a => live(a) && a.indices.length >= 3), olds = state.ambienti.filter(a => rilPrep(a) && a.indices.length >= 3 && (a.fase==='es' || a.fase==='demo' || !a.fase));
+  const fromOf = pts => olds.map(o => ({a:o, area:ambNetBase(o), ov:pvOverlap(pts, pvPoly(o))})).filter(x => x.ov >= 0.2).sort((p, q) => q.ov - p.ov);
+  faces.forEach(f => {
+    const key = [...f.cyc].sort((x, y) => x-y).join(',');
+    f.cov = proj.some(a => [...a.indices].sort((x, y) => x-y).join(',')===key || pvOverlap(f.pts, pvPoly(a)) >= 0.85*f.area);
+    f.from = fromOf(f.pts);
+  });
+  const rooms = proj.map(a => ({a, area:ambNet(a), from:fromOf(pvPoly(a))}));
+  const lost = olds.map(o => { const ar = Math.abs(shoelace(pvPoly(o))); let c = 0; proj.forEach(a => { c += pvOverlap(pvPoly(o), pvPoly(a)); }); return {a:o, area:ambNetBase(o), c, ar}; }).filter(x => x.ar > 0 && x.c < 0.5*x.ar);
+  const walls = f => { const seen = new Set(); let n = 0, m = 0; state.segments.forEach((g, i) => { if (g.fase!==f || seen.has(i) || GWS.has(g) || !P[g.a] || !P[g.b]) return; const fs = wallFaces(i, h => h.fase===f); fs.forEach(k => seen.add(k)); n++; m += Math.max(...fs.map(k => { const h = state.segments[k]; return Math.hypot(P[h.b].x-P[h.a].x, P[h.b].y-P[h.a].y); })); }); return {n, m}; };
+  _pvC = {sig, faces, rooms, lost, demo:walls('demo'), nuovo:walls('nuovo')};
+  return _pvC;
+}
+function pvFromTxt(from, area) {
+  if (!from || !from.length) return 'Nessun ambiente dello stato di fatto sotto questo perimetro.';
+  return 'Provenienza: '+from.map(x => 'da '+x.a.name+' '+num(x.ov)+' m²'+(x.area > 0 ? ' su '+num(x.area) : '')).join(', ')+'.';
+}
+function pvFromHint(a) {
+  if (!state.pv || !a || a.fase!=='nuovo') return '';
+  const r = pvData().rooms.find(x => x.a===a); return r ? '. '+pvFromTxt(r.from) : '';
+}
+function pvFaceAt(w) { const f = pvData().faces.find(x => !x.cov && inPoly(x.pts, w.x, w.y)); return f || null; }
+function pvDraw() {
+  if (PRINT) return;
+  const D = pvData();
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  state.ambienti.forEach(a => {                                   // stato di fatto: riferimento tratteggiato, non toccabile
+    if (!rilPrep(a) || a.indices.length < 3) return;
+    const pts = pvPoly(a); if (pts.length < 3) return;
+    const sp = pts.map(p => w2s(p.x, p.y)); let cx = 0, cy = 0; sp.forEach(q => { cx += q.x; cy += q.y; }); cx /= sp.length; cy /= sp.length;
+    ctx.strokeStyle = 'rgba(140,190,255,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); sp.forEach((q, j) => j ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(160,200,255,.75)'; ctx.font = 'italic 11px Calibri, Carlito, Arial, sans-serif'; haloText('SdF: '+a.name+' '+num(ambNetBase(a))+' m²', cx, cy + 34);
+  });
+  D.faces.forEach(f => {                                          // perimetri chiusi senza ambiente: proposta
+    if (f.cov) return;
+    const sp = f.pts.map(p => w2s(p.x, p.y)); let cx = 0, cy = 0; sp.forEach(q => { cx += q.x; cy += q.y; }); cx /= sp.length; cy /= sp.length;
+    ctx.beginPath(); sp.forEach((q, j) => j ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,160,40,.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,160,40,.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffb347'; ctx.font = 'bold 12px Calibri, Carlito, Arial, sans-serif'; haloText('Ambiente da creare? '+num(f.area)+' m²', cx, cy); haloText('(tocca qui)', cx, cy + 15);
+  });
+  ctx.restore();
+}
+function pvMake(f, name, du, h, best) {
+  const am = {indices:f.cyc.slice(), name, h, color:AMB_COLORS[state.ambienti.length%AMB_COLORS.length], category:(best && best.a.category) || 'utile', fase:'nuovo'};
+  if (du) am.du = du; or90Init(am); state.ambienti.push(am); return am;
+}
+function pvSame(f) { const b = f.from[0]; return !!b && b.ov >= 0.85*f.area && b.ov >= 0.85*Math.abs(shoelace(pvPoly(b.a))); }
+function pvAsk(f) {
+  const best = f.from[0], nm0 = pvSame(f) ? best.a.name : freeAmbName(), du0 = pvDuOf(nm0) || (pvSame(f) && best.a.du) || '';
+  askDialog('Nuovo ambiente del progetto', roomNameFields(nm0).concat([
+    {label:"Destinazione d'uso", id:'du', type:'select', value:du0, options:DU_OPTS},
+    {label:'Altezza netta (m)', id:'h', value:(best && +best.a.h > 0 ? +best.a.h : lastAmbH()).toFixed(2), type:'number'},
+  ]), 'Perimetro chiuso dai muri del progetto: '+num(f.area)+' m². '+pvFromTxt(f.from), v => {
+    const h = parseFloat(v.h); if (!(h > 0)) { draw(); return; }
+    saveHistory(); const am = pvMake(f, roomNameRead(v, null, nm0), v.du, h, best);
+    commit('Ambiente del progetto creato: '+am.name+', '+num(f.area)+' m².', true);
+  }, () => draw());
+  roomNameUI();
+}
+function pvMakeAll() {
+  const fs = pvData().faces.filter(f => !f.cov); if (!fs.length) { setTip('Nessun perimetro chiuso senza ambiente.'); return; }
+  saveHistory();
+  fs.forEach(f => { const best = f.from[0], same = pvSame(f), nm = same ? best.a.name : freeAmbName(); pvMake(f, nm, pvDuOf(nm) || (same && best.a.du) || '', best && +best.a.h > 0 ? +best.a.h : lastAmbH(), best); });
+  commit(fs.length+(fs.length===1 ? ' ambiente del progetto creato' : ' ambienti del progetto creati')+' dai perimetri chiusi: controlla nomi e destinazioni (Modifica ambiente).', true);
+}
+function pvExitCheck(go) {
+  const D = pvData(), nf = D.faces.filter(f => !f.cov), nl = D.lost;
+  if (!nf.length && !nl.length) { go(); return; }
+  const t = [];
+  if (nf.length) t.push((nf.length===1 ? 'Un perimetro chiuso è' : nf.length+' perimetri chiusi sono')+' senza ambiente: '+nf.map(f => num(f.area)+' m²').join(', ')+'.');
+  if (nl.length) t.push('Ambienti dello stato di fatto non più coperti da un ambiente del progetto: '+nl.map(o => o.a.name+' ('+num(o.area)+' m²)').join(', ')+'.');
+  askDialog('Prima di uscire dal Progetto', [], t.join(' ')+' Puoi uscire lo stesso e completarli dopo (aree arancioni, oppure File > Ambienti del progetto).', go,
+    () => { draw(); setTip('Resti nel Progetto: tocca le aree arancioni per creare gli ambienti.'); });
+  dlgButtons('Esci comunque', 'Resta nel Progetto');
+}
+function pvPanel() {
+  hideAllMenus();
+  const D = pvData(), nf = D.faces.filter(f => !f.cov);
+  askDialog('Ambienti del progetto', [], state.pv ? (prog() ? 'I muri comandano: gli ambienti sono i perimetri chiusi. Tocca una riga per vederla.' : 'Vale nel Progetto: qui sotto la situazione di adesso.')
+    : 'Questo progetto usa ancora gli ambienti "Superato nel progetto". Puoi passare al Progetto per perimetri con il pulsante in fondo.', null);
+  const box = document.getElementById('dialog-fields');
+  const head = t => { const h = document.createElement('div'); h.className = 'dlg-head'; h.textContent = t; box.appendChild(h); };
+  const row = (b, s, fn) => { const d = document.createElement('div'), x = document.createElement('b'), y = document.createElement('small'); d.className = 'vr-row'; x.textContent = b; y.textContent = s; d.append(x, y); if (fn) d.onclick = fn; box.appendChild(d); };
+  const btn = (txt, fn) => { const k = document.createElement('button'); k.type = 'button'; k.className = 'vr-all'; k.style.marginRight = '8px'; k.textContent = txt; k.onclick = () => { closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null; fn(); }; box.appendChild(k); };
+  const toProg = () => { if (ril()) toggleView(); if (!prog()) toggleView(); };
+  const go = pts => { toProg(); zoomToPts(pts); draw(); };
+  head('Perimetri chiusi senza ambiente ('+nf.length+')');
+  nf.forEach((f, i) => row('Perimetro '+(i+1)+' · '+num(f.area)+' m²', pvFromTxt(f.from), () => { closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null; go(f.pts); if (prog()) pvAsk(f); }));
+  if (nf.length && state.pv) btn('Crea tutti ('+nf.length+')', () => { toProg(); pvMakeAll(); });
+  head('Ambienti del progetto ('+D.rooms.length+')');
+  D.rooms.forEach(r => row(r.a.name+' · '+num(r.area)+' m²'+(r.a.du ? ' · '+r.a.du : ''), pvFromTxt(r.from), () => { closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null; go(pvPoly(r.a)); }));
+  if (D.lost.length) { head('Stato di fatto non più coperto ('+D.lost.length+')'); D.lost.forEach(o => row(o.a.name+' · '+num(o.area)+' m²', 'Nessun ambiente del progetto ne copre almeno la metà.', null)); }
+  head('Muri');
+  row('Da demolire: '+D.demo.n+(D.demo.n===1 ? ' muro, ' : ' muri, ')+num(D.demo.m)+' m', 'Nuovi: '+D.nuovo.n+(D.nuovo.n===1 ? ' muro, ' : ' muri, ')+num(D.nuovo.m)+' m (dal confronto tra stato di fatto e progetto)', null);
+  if (D.rooms.length) btn('Esporta CSV', () => downloadCSV(fileBase()+'_ambienti_progetto.csv', [['Ambiente', "Destinazione d'uso", 'Superficie netta (m²)', 'Provenienza']].concat(D.rooms.map(r => [r.a.name, r.a.du || '', num(r.area), r.from.map(x => x.a.name+' '+num(x.ov)).join(', ')]))));
+  if (!state.pv) btn('Usa il Progetto per perimetri', () => { saveHistory(); state.pv = 1; commit('Progetto per perimetri: gli ambienti dello stato di fatto restano come riferimento, i perimetri chiusi dai muri diventano gli ambienti del progetto.', true); });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SEGUI DEI MURI ESTERNI (2.59): le facce esterne proposte dalla Stanza o rifatte con "Rifai muri esterni" (campo `fo` = numero della stanza) seguono il
+//  perimetro della loro stanza quando un'operazione lo cambia (punto trascinato, anche dopo Spezza, Imposta misura, Sposta ambiente, Sposta selezione):
+//  ogni faccia resta parallela al suo lato, alla distanza che aveva prima; gli angoli tornano all'incontro delle due facce, l'estremo libero segue il
+//  vertice della stanza piu' vicino. Una faccia che copre piu' lati (lato spezzato e poi piegato) prima si spezza anche lei. Non si toccano le facce senza
+//  `fo` (disegnate a mano o dei progetti vecchi), quelle con la misura validata e il rilievo bloccato nel Progetto. Si confronta con lo stato prima
+//  dell'operazione (S0): dopo Annulla o apertura di un file non parte (vedi restore).
+// ═══════════════════════════════════════════════════════════
+var _wfRef = null;
+function wfFollow(S0) {
+  if (!S0 || !Array.isArray(S0.points) || ril()) return 0;
+  const P = state.points, old = new Map(), hyp = (a, b) => Math.hypot(b.x-a.x, b.y-a.y);
+  S0.points.forEach(p => { if (p) old.set(p.label, p); });
+  const O = i => { const p = P[i], q = p && old.get(p.label); return q || p; };
+  let moved = 0;
+  state.ambienti.forEach(A => {
+    if (!A.rid || hid(A) || locked(A) || A.indices.length < 3 || A.indices.some(i => !P[i])) return;
+    const mine = () => { const r = []; state.segments.forEach((g, k) => { if (g.fo===A.rid && !hid(g) && !locked(g) && P[g.a] && P[g.b] && !segOk(g, hyp(P[g.a], P[g.b]))) r.push(k); }); return r; };
+    if (!mine().length) return;
+    if (!A.indices.some(i => { const p = P[i], q = O(i); return Math.abs(p.x-q.x) > 1e-6 || Math.abs(p.y-q.y) > 1e-6; })) return;      // la stanza non e' cambiata
+    const n = A.indices.length; let s0 = 0, s1 = 0;
+    for (let k = 0; k < n; k++) { const p = O(A.indices[k]), q = O(A.indices[(k+1)%n]), p1 = P[A.indices[k]], q1 = P[A.indices[(k+1)%n]]; s0 += p.x*q.y - q.x*p.y; s1 += p1.x*q1.y - q1.x*p1.y; }
+    const g0 = s0 > 0 ? 1 : -1, g1 = s1 > 0 ? 1 : -1, edges = [];
+    for (let k = 0; k < n; k++) {
+      const u = A.indices[k], v = A.indices[(k+1)%n]; if (u===v) continue;
+      const p = O(u), q = O(v), L = hyp(p, q); if (L < 0.01) continue;
+      const ux = (q.x-p.x)/L, uy = (q.y-p.y)/L; edges.push({u, v, p, q, L, ux, uy, nx:g0*uy, ny:-g0*ux});
+    }
+    const match = k => {                                          // lati della stanza (prima dell'operazione) paralleli alla faccia, dal lato di fuori, entro 1 m
+      const g = state.segments[k], C = O(g.a), D = O(g.b), Lf = hyp(C, D), out = []; if (Lf < 0.01) return out;
+      const fx = (D.x-C.x)/Lf, fy = (D.y-C.y)/Lf;
+      edges.forEach(e => {
+        if (Math.abs(fx*e.uy - fy*e.ux) > 0.035) return;
+        const tC = (C.x-e.p.x)*e.nx + (C.y-e.p.y)*e.ny, tD = (D.x-e.p.x)*e.nx + (D.y-e.p.y)*e.ny;
+        if (tC < 0.01 || tD < 0.01 || tC > WALL_FACE_MAX || tD > WALL_FACE_MAX || Math.abs(tC-tD) > 0.01) return;
+        const t = (tC+tD)/2, a0 = (C.x-e.p.x)*e.ux + (C.y-e.p.y)*e.uy, a1 = (D.x-e.p.x)*e.ux + (D.y-e.p.y)*e.uy;
+        const ov = Math.min(e.L + t, Math.max(a0, a1)) - Math.max(-t, Math.min(a0, a1)), inn = Math.min(e.L, Math.max(a0, a1)) - Math.max(0, Math.min(a0, a1));
+        if (ov > 0.02) out.push({e, t, ov, inn});
+      });
+      return out;
+    };
+    for (let guard = 0; guard < 20; guard++) {                    // faccia su piu' lati (lato spezzato): si spezza nel vertice in comune
+      let did = false;
+      for (const k of mine()) {
+        const ms = match(k).filter(m => m.inn > 0.05); if (ms.length < 2) continue;
+        const g = state.segments[k], C = O(g.a), D = O(g.b), L2 = (D.x-C.x)**2 + (D.y-C.y)**2; let cut = null;
+        for (const m of ms) { for (const V of [m.e.p, m.e.q]) { if (!ms.some(o => o!==m && (o.e.p===V || o.e.q===V))) continue; const tt = ((V.x-C.x)*(D.x-C.x) + (V.y-C.y)*(D.y-C.y))/L2; if (tt > 0.02 && tt < 0.98) { cut = tt; break; } } if (cut!==null) break; }
+        if (cut===null) continue;
+        const r = splitSegCore(k, cut); P[r.n].fo = A.rid; did = true; break;
+      }
+      if (!did) break;
+    }
+    const jobs = [];
+    mine().forEach(k => { const ms = match(k); if (!ms.length) return; ms.sort((x, y) => y.ov - x.ov); jobs.push({k, e:ms[0].e, t:ms[0].t}); });
+    if (!jobs.length) return;
+    jobs.forEach(J => { const p = P[J.e.u], q = P[J.e.v], L = hyp(p, q) || 1e-9; J.ux = (q.x-p.x)/L; J.uy = (q.y-p.y)/L; const nx = g1*J.uy, ny = -g1*J.ux; J.ox = p.x + nx*J.t; J.oy = p.y + ny*J.t; });
+    const fixed = new Set(); state.segments.forEach(g => { const a = P[g.a], b = P[g.b]; if (a && b && segOk(g, hyp(a, b))) { fixed.add(g.a); fixed.add(g.b); } });
+    const byPt = new Map(); jobs.forEach(J => { const g = state.segments[J.k]; [g.a, g.b].forEach(i => { if (!byPt.has(i)) byPt.set(i, []); byPt.get(i).push(J); }); });
+    const opd = []; state.openings.forEach(o => { if (jobs.some(J => J.k===o.segIdx)) { const g = state.segments[o.segIdx]; opd.push([o, o.t*hyp(P[g.a], P[g.b])]); } });
+    const room = A.indices.map(i => ({i, o:O(i)})), nw = new Map();
+    byPt.forEach((Js, i) => {
+      if (fixed.has(i) || A.indices.includes(i)) return;
+      const Q = O(i); let N = null;
+      if (Js.length >= 2) { const a = Js[0], b = Js[1]; if (Math.abs(a.ux*b.uy - a.uy*b.ux) > 0.05) { const X = lineX({x:a.ox, y:a.oy}, {x:a.ux, y:a.uy}, {x:b.ox, y:b.oy}, {x:b.ux, y:b.uy}); if (X && hyp(X, Q) < 5) N = X; } }
+      if (!N) {
+        const J = Js[0]; let best = room[0], bd = Infinity; room.forEach(r => { const d = hyp(r.o, Q); if (d < bd) { bd = d; best = r; } });
+        const nb = P[best.i], tx = Q.x + nb.x - best.o.x, ty = Q.y + nb.y - best.o.y, s = (tx - J.ox)*J.ux + (ty - J.oy)*J.uy;
+        N = {x:J.ox + J.ux*s, y:J.oy + J.uy*s};
+      }
+      nw.set(i, N);
+    });
+    nw.forEach((N, i) => { const Q = P[i]; if (Math.abs(Q.x-N.x) > 1e-5 || Math.abs(Q.y-N.y) > 1e-5) { Q.x = wpR4(N.x); Q.y = wpR4(N.y); moved++; } });
+    opd.forEach(([o, d]) => { const g = state.segments[o.segIdx], L = hyp(P[g.a], P[g.b]); if (L > 1e-6) o.t = clampOpeningT(o, d/L); });
+  });
+  return moved;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -6266,6 +6948,7 @@ function mergeTap(sx, sy) {
 }
 function handleClick(sx, sy, clientX, clientY, shift) {
   hideAllMenus();
+  if (ril() && rilClick(sx, sy)) return;        // 2.59 Rilevato: i tocchi inseriscono solo quote (o aprono la scheda dell'ambiente)
   if (mergeTap(sx, sy)) return;
   if (inheritTap(sx, sy)) return;
   state.tapW = s2w(sx, sy);                    // dove compare la barra se da qui parte una selezione multipla
@@ -6301,6 +6984,7 @@ function handleClick(sx, sy, clientX, clientY, shift) {
     const cands = selCands(sx, sy, pi), objs = cands.filter(c => c[0]!=='ambiente');
     if (objs.length >= 2) { state.sel = null; draw(); selxShow(cands, sx, sy, clientX, clientY); return; }
     if (objs.length===1 && objs[0][0]==='thick') { thickQuoteDialog(objs[0][1]); return; }     // la quota verde dello spessore: toccandola si scrive lo spessore
+    if (pvOn() && !objs.length) { const pf = pvFaceAt(s2w(sx, sy)); if (pf) { pvAsk(pf); return; } }     // 2.59: perimetro chiuso senza ambiente = proposta
     const pick = cands.find(c => c[0]!=='thick') || null;
     if (pick && pick[0]==='ambiente' && locoOn() && locoOpenAmb(state.ambienti[pick[1]])) return;     // in loco: la scheda della stanza (solo le Stanze)
     if (pick) {
@@ -6568,6 +7252,7 @@ canvas.addEventListener('pointerdown', e => {
       return;
     }
     case 'select': {
+      if (ril()) { startPan(e.clientX, e.clientY); return; }           // 2.59 Rilevato: niente si trascina, il dito sposta la vista e il tocco inserisce le quote
       // Shift o selezione multipla attiva: il riquadro aggiunge a quello che e' gia' selezionato; Shift+clic su un elemento lo aggiunge o toglie
       const base = e.shiftKey || state.multi ? selCopy() : null;
       if (e.shiftKey) { state.selBox={x0:sx,y0:sy,x1:sx,y1:sy,keep,base,shift:true}; return; }
@@ -6811,6 +7496,7 @@ function dragEnd(keep, noLk) {                          // noLk: Sposta ambiente
       return;
     }
     state.redo = []; state.history.push(snap); if (state.history.length>60) state.history.shift();
+    try { wfFollow(snap); } catch (err) { console.error('segui muri esterni', err); }      // 2.59: i muri esterni proposti seguono la stanza
   }
 }
 
@@ -6946,6 +7632,7 @@ function clearAll() {
   saveHistory();
   state.points=[]; state.segments=[]; state.ambienti=[]; state.openings=[];
   state.pilastri=[]; state.scale=[]; state.labels=[]; state.pencilLines=[]; state.tratti=[]; state.misure=[]; state.costr=[];
+  state.ril = null; state.pv = null; state.rilA = null; state.rilF = null;          // 2.59: quote del Rilevato e Progetto per perimetri vanno col disegno
   COUNTERS.forEach(k => state[k] = 0);
   state.sel=null; state.selSet=null; state.selOpen=null; state.selSeg=null;
   commit('Disegno azzerato.');
@@ -7062,6 +7749,8 @@ function dropGlass(o) {
 function snapshot(inline) {
   const o = {fmt:DATA_FMT, meta:state.meta || {}};
   if (state.wstd) o.wstd = state.wstd;                               // spessori standard dei muri (facoltativo)
+  if (state.ril) o.ril = state.ril;                                  // 2.59: quote del Rilevato e disegno applicato (facoltativo)
+  if (state.pv) o.pv = state.pv;                                     // 2.59: Progetto per perimetri (facoltativo)
   SNAP_KEYS.concat(COUNTERS).forEach(k => o[k] = state[k]);
   o.points = state.points.map(p => {
     if (!p.photo || !p.photo.data) return p;
@@ -7083,7 +7772,9 @@ function restore(o) {
   SNAP_KEYS.forEach(k => { state[k] = o[k] || []; });               // una parte mancante nel file significa vuota, non "resta quella di prima"
   COUNTERS.forEach(k => state[k] = o[k] || 0);
   state.meta = o.meta || {};                                         // dati del rilievo: assenti nei progetti vecchi = vuoti
-  state.wstd = o.wstd || null; rnSync();                             // spessori standard proposti del progetto (facoltativi)
+  state.wstd = o.wstd || null;                                       // spessori standard proposti del progetto (facoltativi)
+  state.ril = o.ril && typeof o.ril==='object' ? o.ril : null; state.pv = o.pv ? 1 : null; state.rilA = null; state.rilF = null; rnSync();      // 2.59 (facoltativi)
+  _wfRef = null;                                                     // 2.59: dopo un ripristino (Annulla, apertura) i muri esterni non si ricalcolano
   photosIn(state.points);
   state.sel=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null; state.pending=null; state.cand=null; state.circles=[];
   state.multi=false; state.moveSel=false;
@@ -7091,6 +7782,7 @@ function restore(o) {
 function saveHistory() {
   state.history.push(snapshot()); state.redo = [];
   if (state.history.length>60) state.history.shift();
+  _wfRef = state.history[state.history.length-1];                   // 2.59: il commit di questa operazione fa seguire i muri esterni (wfFollow)
 }
 function undo() {
   hideAllMenus();
@@ -7105,6 +7797,8 @@ function undo() {
 }
 // commit = aggiorna barra di stato, ridisegna e salva
 function commit(msg, keepTool){
+  if (_wfRef && state.history[state.history.length-1]===_wfRef) { try { wfFollow(_wfRef); } catch (err) { console.error('segui muri esterni', err); } }
+  _wfRef = null;
   assignFase(); roomRenum(); autoWallThick();
   if (state.wallOrigin!==null && !state.points[state.wallOrigin]) state.wallOrigin = null;    // vertice sparito (annulla, cancella tutto): niente muro appeso
   if (!keepTool && state.tool!=='select' && state.tool!=='point' && !(state.tool==='wall' && state.wallOrigin!==null)) setTool('select');
@@ -7252,10 +7946,11 @@ function a4u() { const f = footMM(); return { port:{w:190, h:277-f}, land:{w:277
 function drawingBounds() {
   const b = { minX:Infinity, maxX:-Infinity, minY:Infinity, maxY:-Infinity };
   const add = p => { if (p.x<b.minX) b.minX=p.x; if (p.x>b.maxX) b.maxX=p.x; if (p.y<b.minY) b.minY=p.y; if (p.y>b.maxY) b.maxY=p.y; };
-  state.points.forEach(add); state.labels.forEach(add);
-  state.pencilLines.forEach(l => l.pts.forEach(add));
-  state.pilastri.forEach(r => { add({x:r.x, y:r.y}); add({x:r.x+r.w, y:r.y-r.h}); });
-  state.scale.forEach(s => stairOutline(s).forEach(add));
+  const ok = el => ril() || el.fase!=='ril';                        // 2.59: il disegno rilevato (accanto al preparatorio) conta solo nel Rilevato
+  state.points.filter(ok).forEach(add); state.labels.filter(ok).forEach(add);
+  state.pencilLines.filter(ok).forEach(l => l.pts.forEach(add));
+  state.pilastri.filter(ok).forEach(r => { add({x:r.x, y:r.y}); add({x:r.x+r.w, y:r.y-r.h}); });
+  state.scale.filter(ok).forEach(s => stairOutline(s).forEach(add));
   return b.minX===Infinity ? null : b;
 }
 function startExport(kind) {
@@ -7936,7 +8631,14 @@ const TABLES = [
   {id:'comm', title:'Superficie commerciale', file:'superficie_commerciale', data:commTable},
   {id:'lav',  title:'Demolizioni e costruzioni', file:'demolizioni_costruzioni', data:lavTable},
   {id:'var',  title:'Riepilogo variazioni',   file:'riepilogo_variazioni',   data:varTable},
+  {id:'mval', title:'Misure validate',        file:'misure_validate',        data:lkTable, off:1},      // 2.59: anche in PDF, Word e CSV; spenta di partenza
 ];
+// 2.59: la tabella "Misure validate" negli elaborati (stesse righe della finestra File > Misure validate)
+function lkTable() {
+  const rows = lkRows(); if (!rows.length) return null;
+  return {head:['Ambiente', 'Muro', 'Misura (m)', 'Origine', 'Data', 'Stato', 'Misura precedente (m)'],
+    rows:rows.map(r => [r.amb, r.seg, (+r.v).toFixed(2), r.o, r.t, r.st, r.p!==undefined ? (+r.p).toFixed(2) : ''])};
+}
 // titolo della tabella: con un progetto in corso dice di quale stato e'; le quantita' sono sempre del Progetto
 function tableTitle(t) { return (!hasProject() ? 'Rilievo' : t.id==='lav' || t.id==='var' ? 'Progetto' : viewName())+' - '+t.title; }
 function tableFile(t) { return t.file+(hasProject() && t.id!=='lav' && t.id!=='var' ? (prog() ? '_progetto' : '_stato_di_fatto') : ''); }
@@ -8689,7 +9391,7 @@ function exportTablesMenu(mode) {
   const av = TABLES.filter(t => t.data()), hasOp = state.openings.some(o => !hid(o)), draw2 = mode!=='tab';
   if (mode==='tab' && !av.length) { setTip('Nessuna tabella da esportare: servono ambienti, serramenti o muri e ambienti classificati.'); return; }
   if (draw2 && !drawingBounds()) { setTip('Niente da esportare.'); return; }
-  const fields = (av.length ? [{type:'head', label:'Tabelle'}] : []).concat(av.map(t => ({label:t.title, id:'t_'+t.id, type:'check', value:'1'})));
+  const fields = (av.length ? [{type:'head', label:'Tabelle'}] : []).concat(av.map(t => ({label:t.title, id:'t_'+t.id, type:'check', value:t.off ? '' : '1'})));
   if (hasOp) fields.push({type:'head', label:'Serramenti'},
     {label:'Disegni serramenti (abaco: prospetti quotati, porte a parte)', id:'abaco', type:'check', value:''},
     {label:'Dati per ordine (più colonne nelle tabelle di finestre e porte)', id:'ord', type:'check', value:''});
@@ -12202,8 +12904,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.58';
-const APP_NOTE = ["Misure validate = bloccate: un muro con la quota convalidata non cambia piu' lunghezza con trascinamenti, Imposta misura, Sposta selezione, Rilievo in loco o Rifai muri esterni; se serve, \"Sblocca e modifica\" dopo la tua conferma (Annulla toglie la modifica)", "Nuova tabella \"Misure validate\" (menu File o barra di stato): muro, misura inserita, origine, data, stato e misura precedente; tocchi una riga e il muro si evidenzia; esporti in CSV; il registro si salva nel progetto", "Stanza poligonale: tocchi i vertici e chiudi sul primo, con muri esterni proposti una volta; nuovo comando \"Rifai muri esterni\" nel menu dell'ambiente (annullabile)", "Mantieni ortogonalita' anche dal menu del punto: trascinando un angolo gli altri restano a 90 gradi; i progetti vecchi con ambienti tutti ad angoli retti si aprono con il blocco acceso", "Avviso quando convalidi misure lette dal disegno e non rilevate (fuori dal Rilievo in loco)", "Il tocco su un angolo apre subito il menu del punto, senza elenco; Sposta selezione non trascina i punti in comune degli ambienti non selezionati", "Risistemato il codice dopo la 2.57: tolto tutto il motore parametrico dei muri, i progetti vecchi si aggiornano da soli all'apertura"];
+const APP_VERSION = '2.59';
+const APP_NOTE = ["Nuovo stato Rilevato (pulsante RIL, al posto di In loco): in cantiere la grafica non si tocca, si inseriscono solo le quote rilevate toccando due punti, anche lontani, oppure dalla scheda dell'ambiente (ogni ambiente propone larghezza e lunghezza)", "Il rilevato si ricalcola sempre dal disegno preparatorio più le quote, in qualsiasi ordine: il preparatorio resta intatto e si vede tratteggiato; ogni quota mostra disegno e rilevato, in rosso oltre 5 cm; se le quote non tornano tra loro l'app indica lo scarto", "Rilevato anche da zero: la Stanza creata nel Rilevato diventa disegno con le sue due misure come quote", "Applica al disegno: crea un disegno rilevato separato, accanto al preparatorio, senza toccare lo Stato di fatto; dal menu ⋯ lo confermi come Stato rilevato o lo elimini. Azzera rilevato (doppia conferma) toglie le quote e torna il preparatorio", "Progetto per perimetri (nei progetti nuovi): i muri comandano, gli ambienti dello stato di fatto restano tratteggiati come riferimento e non si toccano; l'app propone in arancione i perimetri chiusi senza ambiente e li crea al tocco (nome, destinazione d'uso, altezza)", "Uscendo dal Progetto l'app elenca i perimetri senza ambiente e gli ambienti dello stato di fatto non più coperti; File > Ambienti del progetto mostra provenienza (es. da Soggiorno 6,25 m²), superfici, destinazione d'uso, muri da demolire e nuovi, con CSV", "I muri esterni proposti dalla Stanza seguono la stanza quando sposti un punto, imposti una misura o sposti l'ambiente, anche dopo aver spezzato e piegato un lato", "Tabella Misure validate anche in PDF, Word e CSV (spenta di partenza); \"Spessore dall'altro lato\" rispetta le misure bloccate"];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
