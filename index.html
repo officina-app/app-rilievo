@@ -1494,12 +1494,13 @@ function openingQuotaPos(i) {
   let q = null;
   if (PRINT && PLAY && PLAY.op[i]) q = PLAY.op[i];
   else if (op.qo) { const c = openingCenterW(i), s = w2s(c.x+op.qo.x, c.y+op.qo.y); q = {x:s.x, y:s.y}; }
-  if (opAxisOn()) return opAxisAnchor(p, q);                 // 2.60: con l'asse, il punto e' il centro dell'asse (solo la distanza dal muro conta)
+  if (opAxisOn()) return opAxisAnchor(p, q, i);              // 2.60: con l'asse, il punto e' il centro dell'asse (solo la distanza dal muro conta)
   return q || { x: p.sx, y: p.sy-prU(22) };
 }
 // ═══ ASSE DI QUOTA DEI SERRAMENTI (2.60) ═══
-// Ogni serramento ha un asse parallelo al muro (tick obliqui agli estremi, linee di riferimento verso il serramento): larghezza sopra la linea, altezza sotto,
-// il nome allineato sulla stessa linea a sinistra. Il centro dell'asse e' il punto che si trascina (op.qo): conta solo la distanza dal muro e il lato.
+// Ogni serramento ha un asse parallelo al muro (tick a 45 gradi marcati agli estremi, linee di richiamo dalla faccia del muro oltre la linea): larghezza sopra la linea,
+// altezza sotto, il nome sulla stessa linea oltre l'estremo dal lato con piu' muro libero (2.61). Il centro dell'asse e' il punto che si trascina (op.qo): conta
+// solo la distanza dal muro (mai dentro: parte da fuori dalla faccia) e il lato.
 // Si accende e spegne come le altre quote (Vista) e in esportazione segue la casella "Serramenti" (xqOn('op')).
 function opAxisOn() { return xqOn('op', SHOWQOP); }
 function opDirUp(p) {                                        // direzione di lettura lungo il muro (mai capovolta) e "sopra" = a sinistra del testo
@@ -1507,9 +1508,19 @@ function opDirUp(p) {                                        // direzione di let
   if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry > 0)) { rx = -rx; ry = -ry; }
   return {rx, ry, ux:ry, uy:-rx};
 }
-function opAxisAnchor(p, q) {
-  const d = opDirUp(p); let off = prU(26);
-  if (q) { const o = (q.x-p.sx)*d.ux + (q.y-p.sy)*d.uy; off = Math.abs(o) < prU(9) ? (o < 0 ? -prU(9) : prU(9)) : o; }
+// 2.61: misure dell'asse (px a video, in stampa da millimetri): t = mezza lunghezza del tick a 45 gradi, gap = respiro dei testi dalla linea, fs = corpo dei testi,
+// ext = quanto il richiamo supera la linea di quota, rg = distacco del richiamo dalla faccia del muro, min/def = distanza minima/iniziale della linea dalla faccia del muro
+function opAxK() { return PRINT ? {t:1.3*PX_MM, gap:0.9*PX_MM, fs:2.5*PX_MM, ext:1.2*PX_MM, rg:0.7*PX_MM, min:3.2*PX_MM, def:6*PX_MM} : {t:5, gap:4, fs:13, ext:4, rg:2, min:14, def:26}; }
+function opHalfThick(i, cu) {                                // mezzo spessore (metri) del muro che ospita il serramento: la linea di quota parte da fuori dalla sua faccia
+  const op = state.openings[i], g = op && state.segments[op.segIdx], c = cu || CUTS;
+  return Math.max(Math.abs((c && c.off && c.off[i]) || 0), ((g && g.thick) || 0)/2, OP_PR/2);
+}
+function opHalfThickPx(i, p) { const lw = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y), k = lw > 1e-9 ? Math.hypot(p.sb.x-p.sa.x, p.sb.y-p.sa.y)/lw : state.zoom; return opHalfThick(i)*k; }
+function opNameSideT(t, fw) { return (fw ? 1-t : t) > (fw ? t : 1-t) + 1e-6 ? 1 : -1; }   // il nome sta oltre l'estremo dal lato con piu' muro libero (-1 = prima, +1 = dopo, nel verso di lettura)
+function opNameSide(p, op, d) { return opNameSideT(op.t, (p.sb.x-p.sa.x)*d.rx + (p.sb.y-p.sa.y)*d.ry >= 0); }
+function opAxisAnchor(p, q, i) {
+  const d = opDirUp(p), k = opAxK(), ht = opHalfThickPx(i, p), lo = ht + k.min; let off = ht + k.def;
+  if (q) { const o = (q.x-p.sx)*d.ux + (q.y-p.sy)*d.uy; off = Math.abs(o) < lo ? (o < 0 ? -lo : lo) : o; }      // mai dentro al muro (anche per i file 2.60)
   return {x:p.sx+d.ux*off, y:p.sy+d.uy*off, off};
 }
 function opAxisInfo(i) {
@@ -1517,35 +1528,38 @@ function opAxisInfo(i) {
   const p = openingPos(i), e = p && openingEnds(i); if (!e) return null;
   const L = Math.hypot(e.b.x-e.a.x, e.b.y-e.a.y); if (L < 1e-6) return null;
   const an = openingQuotaPos(i), d = opDirUp(p);               // con l'asse acceso la posizione e' gia' il centro dell'asse (con la distanza dal muro in .off)
-  return {p, an, d, L, off:an.off, ang:Math.atan2(d.ry, d.rx), op:state.openings[i]};
+  return {p, an, d, L, off:an.off, ang:Math.atan2(d.ry, d.rx), op:state.openings[i], side:opNameSide(p, state.openings[i], d)};
 }
 function opAxisTexts(op) { return [num(op.width), num(opHb(op))]; }
 // ingombro (schermo) dell'asse col nome e le due misure, con il centro dell'asse in anc: serve all'esportazione per non sovrapporre i testi
 function opAxisBox(i, anc) {
   const p = openingPos(i), e = p && openingEnds(i); if (!e) return {x0:0, x1:0, y0:0, y1:0};
-  const op = state.openings[i], d = opDirUp(p), L = Math.hypot(e.b.x-e.a.x, e.b.y-e.a.y);
-  ctx.font = prFont(10, 1.8); const tw = Math.max(...opAxisTexts(op).map(t => ctx.measureText(t).width));
-  ctx.font = prFont(11, 2, true); const nw = ctx.measureText(op.label).width;
-  const x0 = -(L/2 + prU(11) + nw), x1 = Math.max(L, tw)/2 + prU(2), th = 2*PX_MM + prU(2), xs = [], ys = [];
+  const op = state.openings[i], d = opDirUp(p), L = Math.hypot(e.b.x-e.a.x, e.b.y-e.a.y), k = opAxK(), side = opNameSide(p, op, d);
+  ctx.font = prFont(13, 2.5); const tw = Math.max(...opAxisTexts(op).map(t => ctx.measureText(t).width));
+  ctx.font = prFont(13, 2.5, true); const nw = ctx.measureText(op.label).width;
+  const w2 = Math.max(L/2 + k.t, tw/2) + k.gap, ex = L/2 + k.t + k.gap*1.5 + nw + k.gap, th = Math.max(k.t, k.gap + k.fs) + k.gap*0.5, xs = [], ys = [];
+  const x0 = side < 0 ? -ex : -w2, x1 = side < 0 ? w2 : ex;
   [[x0,-th],[x1,-th],[x1,th],[x0,th]].forEach(([lx, ly]) => { xs.push(anc.x + lx*d.rx - ly*d.ry); ys.push(anc.y + lx*d.ry + ly*d.rx); });
   return {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys)};
 }
 function opAxisDraw(i, col, on) {
   const g = opAxisInfo(i); if (!g) return;
-  const {an, L, off, op, p} = g, s = off < 0 ? -1 : 1, h = L/2, tk = prU(3.5), g1 = Math.min(prU(3), Math.abs(off)*0.3), g2 = prU(2.5), tx = [op.width, opHb(op)].map(v => num(v));
-  ctx.save(); ctx.translate(an.x, an.y); ctx.rotate(g.ang); ctx.setLineDash([]);
-  ctx.strokeStyle = on ? '#fff' : col; ctx.lineWidth = prLw(1, 0.13);
-  ctx.beginPath();
-  ctx.moveTo(-h, 0); ctx.lineTo(h, 0);                                                   // asse
-  [-h, h].forEach(x => { ctx.moveTo(x, off - s*g1); ctx.lineTo(x, -s*g2);                // linea di riferimento dal serramento oltre l'asse
-                          ctx.moveTo(x-tk*0.7, tk*0.7); ctx.lineTo(x+tk*0.7, -tk*0.7); });  // tick obliquo
+  const {an, L, off, op, p, side} = g, k = opAxK(), s = off < 0 ? -1 : 1, h = L/2, ht = opHalfThickPx(i, p), tx = [op.width, opHb(op)].map(v => num(v)), c = on ? '#fff' : col;
+  ctx.save(); ctx.translate(an.x, an.y); ctx.rotate(g.ang); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  ctx.strokeStyle = c; ctx.lineWidth = prLw(1.3, 0.2);
+  ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h, 0); ctx.stroke();                     // linea di quota, parallela al muro
+  ctx.lineWidth = prLw(1, 0.15); ctx.beginPath();
+  [-h, h].forEach(x => { ctx.moveTo(x, off - s*(ht + k.rg)); ctx.lineTo(x, -s*k.ext); });   // linee di richiamo: da fuori dalla faccia del muro, oltre la linea di quota
   ctx.stroke();
-  ctx.fillStyle = on ? '#fff' : col; ctx.textAlign = 'center'; ctx.font = prFont(10, 1.8);
-  ctx.textBaseline = 'bottom'; haloText(tx[0], 0, -prU(2));                                // larghezza sopra la linea
-  ctx.textBaseline = 'top';    haloText(tx[1], 0, prU(2));                                 // altezza sotto
-  const nx = -(h + tk + prU(3));
-  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = prFont(11, 2, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome allineato all'asse
-  if (!PRINT && on) { const sg = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y); ctx.fillStyle = '#ccc'; ctx.font = '10px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(p.A.label+'→ '+(op.t*sg).toFixed(2)+' m', nx, 13); }
+  ctx.lineWidth = prLw(2.4, 0.35); ctx.beginPath();
+  [-h, h].forEach(x => { ctx.moveTo(x-k.t, k.t); ctx.lineTo(x+k.t, -k.t); });               // tick a 45 gradi, marcati
+  ctx.stroke();
+  ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.font = prFont(13, 2.5);
+  ctx.textBaseline = 'bottom'; haloText(tx[0], 0, -k.gap);                                  // larghezza sopra la linea
+  ctx.textBaseline = 'top';    haloText(tx[1], 0, k.gap);                                   // altezza sotto
+  const nx = side*(h + k.t + k.gap*1.5);
+  ctx.textAlign = side < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.font = prFont(13, 2.5, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea di quota, oltre l'estremo
+  if (!PRINT && on) { const sg = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y); ctx.fillStyle = '#ccc'; ctx.font = '10px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(p.A.label+'→ '+(op.t*sg).toFixed(2)+' m', nx, 15); }
   ctx.restore();
 }
 function hitOpeningQuota(sx, sy) {
@@ -1554,7 +1568,7 @@ function hitOpeningQuota(sx, sy) {
     const g = opAxisInfo(i);
     if (g) {                                                 // asse: vicino alla linea o al nome sulla sua prolunga
       const dx = sx-g.an.x, dy = sy-g.an.y, lx = dx*g.d.rx + dy*g.d.ry, ly = -dx*g.d.ry + dy*g.d.rx;
-      if (Math.abs(ly) <= 14 && lx >= -(g.L/2 + 70) && lx <= g.L/2 + 12) return i;
+      if (Math.abs(ly) <= 18 && lx >= -(g.L/2 + (g.side < 0 ? 80 : 14)) && lx <= g.L/2 + (g.side < 0 ? 14 : 80)) return i;
       continue;
     }
     if (Math.abs(sx-q.x) <= 44 && Math.abs(sy-q.y) <= 18) return i;
@@ -8310,7 +8324,7 @@ function layoutPrint() {
     if (op.qo || !opOn) return;
     const p = openingPos(i); if (!p) return;
     if (opAxisOn()) {                                    // 2.60: asse di quota: centro dell'asse sopra, sotto, poi piu' lontano
-      const d = opDirUp(p), u = prU(26);
+      const d = opDirUp(p), u = opHalfThickPx(i, p) + opAxK().def;
       for (const m of [1, -1, 1.7, -1.7, 2.4, -2.4]) {
         const anc = {x:p.sx+d.ux*u*m, y:p.sy+d.uy*u*m}, bx = opAxisBox(i, anc);
         if (free(bx, null)) { placed.push(bx); if (m!==1) L.op[i] = anc; return; }
@@ -8736,17 +8750,19 @@ function exportDXFRun() {
     let info = op.label+' '+(+op.width).toFixed(2)+'x'+(+H).toFixed(2);
     if (op.type==='F') info += ' dav. '+(+st).toFixed(2);
     if (xqOn('op', true) && opAxisOn()) {                                                                // 2.60: asse di quota parallelo al muro (layer QUOTE_SERRAMENTI): larghezza sopra, altezza sotto, nome sulla stessa linea
-      const cs = {x:mx-uy*yo, y:my+ux*yo}, upv = {x:-d.y, y:d.x}, hA = 0.09, tk = 0.03, QL = 'QUOTE_SERRAMENTI';
-      let off = op.qo ? ((mx+op.qo.x)-cs.x)*upv.x + ((my+op.qo.y)-cs.y)*upv.y : 0.25;
-      if (Math.abs(off) < 0.05) off = off < 0 ? -0.05 : 0.05;
-      const sg = off < 0 ? -1 : 1, g1 = Math.min(0.03, Math.abs(off)*0.3), g2 = 0.025, ac = {x:cs.x+upv.x*off, y:cs.y+upv.y*off};
+      const cs = {x:mx-uy*yo, y:my+ux*yo}, upv = {x:-d.y, y:d.x}, hA = 0.11, tk = 0.05, QL = 'QUOTE_SERRAMENTI';
+      const ht = opHalfThick(state.openings.indexOf(op), cuts), lo = ht + 0.09;                             // 2.61: la linea di quota parte da fuori dalla faccia del muro
+      let off = op.qo ? ((mx+op.qo.x)-cs.x)*upv.x + ((my+op.qo.y)-cs.y)*upv.y : ht + 0.22;
+      if (Math.abs(off) < lo) off = off < 0 ? -lo : lo;
+      const sg = off < 0 ? -1 : 1, ac = {x:cs.x+upv.x*off, y:cs.y+upv.y*off};
       const P = (c, u, v) => ({x:c.x+d.x*u+upv.x*v, y:c.y+d.y*u+upv.y*v});
       const a0 = P(ac, -hw, 0), a1 = P(ac, hw, 0); line(QL, a0.x, a0.y, a1.x, a1.y);
-      [-hw, hw].forEach(u => {
-        const r0 = P(cs, u, sg*g1), r1 = P(ac, u, sg*g2), t0 = P(ac, u-tk, -tk), t1 = P(ac, u+tk, tk);
+      [-hw, hw].forEach(u => {                                                                             // richiamo (dalla faccia del muro oltre la linea) e tick a 45 gradi
+        const r0 = P(cs, u, sg*(ht+0.02)), r1 = P(ac, u, sg*0.04), t0 = P(ac, u-tk, -tk), t1 = P(ac, u+tk, tk);
         line(QL, r0.x, r0.y, r1.x, r1.y); line(QL, t0.x, t0.y, t1.x, t1.y);
       });
-      const tw = P(ac, 0, hA*0.5+0.02), th = P(ac, 0, -(hA*0.5+0.02)), tn = P(ac, -(hw+tk+0.04+op.label.length*hA*CW/2), 0);
+      const side = opNameSideT(op.t, d.x*ux + d.y*uy >= 0);                                                 // nome sulla linea, oltre l'estremo dal lato con piu' muro libero
+      const tw = P(ac, 0, hA*0.5+0.04), th = P(ac, 0, -(hA*0.5+0.04)), tn = P(ac, side*(hw+tk+0.06+op.label.length*hA*CW/2), 0);
       txt(0, QL, tw.x, tw.y, hA, (+op.width).toFixed(2), {dir:d});
       txt(0, QL, th.x, th.y, hA, (+H).toFixed(2), {dir:d});
       txt(0, SL, tn.x, tn.y, hA, op.label, {dir:d});
@@ -13082,8 +13098,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.60';
-const APP_NOTE = ["Serramenti con asse di quota (finestre, porte-finestre e porte): linea parallela al muro con tick obliqui, larghezza sopra e altezza sotto (es. 1,40 / 1,40), nome allineato sulla stessa linea; si trascina per avvicinarlo o allontanarlo dal muro. Esce in pianta (PDF/JPG) e nel DXF (layer QUOTE_SERRAMENTI)", "Quote nette degli ambienti: dentro ogni ambiente, tra le facce interne dei muri, due quote (larghezza e profondità) con tick obliqui e testo sopra la linea; negli ambienti irregolari una quota per lato lungo e per sporgenza. Spostabili a mano, il blocco nome e superficie le evita; nel DXF il layer è QUOTE_AMBIENTI", "Vista: due voci nuove, \"Quote dei serramenti\" e \"Quote nette degli ambienti\", per accenderle e spegnerle a video; negli elaborati hanno la loro casella in \"Quote da esportare\"", "Le quote sui muri (spessori e lunghezze) partono spente nella scelta delle quote da esportare; restano selezionabili", "I file vecchi si aprono come prima (dati nuovi facoltativi)"];
+const APP_VERSION = '2.61';
+const APP_NOTE = ["Asse di quota dei serramenti sistemato come in una pianta tecnica: linee di richiamo dalla faccia del muro fino oltre la linea di quota, tick a 45 gradi ben marcati agli estremi, larghezza sopra e altezza sotto con testi più grandi e più staccati dalla linea", "Il nome (es. F14) sta sulla linea di quota, oltre l'estremo dal lato con più muro libero, senza finire contro l'angolo del muro; la linea parte sempre da fuori dallo spessore del muro", "Vale a video, in PDF/JPG e nel DXF (layer QUOTE_SERRAMENTI, con richiami e tick); resta spegnibile da Vista e dalle quote da esportare. I file vecchi si aprono come prima"];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
