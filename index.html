@@ -420,6 +420,7 @@
     <div class="menu-item" onclick="exportDrawing('pdf')">📄 Esporta disegno (PDF)<small class="md">Solo la tavola, su A4 in scala, da stampare</small></div>
     <div class="menu-item" onclick="exportDrawing('jpg')">🖼 Esporta disegno (JPG)<small class="md">Solo la tavola, su A4 in scala, come immagine</small></div>
     <div class="menu-item" id="fm-dxf" onclick="exportDXF()">📤 Esporta DXF<small class="md">Per AutoCAD e gli altri CAD, in metri</small></div>
+    <div class="menu-item" id="fm-qty" onclick="exportQuantita()">📐 Esporta quantità (JSON/CSV)<small class="md">Superfici, perimetri, pareti nette, serramenti e metri di muri demoliti e nuovi: per il computo</small></div>
   </div></div>
   <div class="menu-item" id="fm-path" onclick="pathToggle()"><span class="ck">☐</span> Percorso guidato<small class="md">Barra con i passi del rilievo, dalla base alla restituzione: facoltativa, si spegne quando vuoi</small></div>
   <div class="menu-item" id="fm-meta" onclick="metaDialog()">🏷 Dati del rilievo<small class="md">Indirizzo, catasto, committente e tecnico: vanno nel cartiglio e nel nome dei file</small></div>
@@ -507,6 +508,7 @@
   <div class="menu-item" data-lock id="am-vgraf" onclick="ambMenuAction('vgraf')">⌒ Volta sul disegno<small class="md">Tocchi i quattro punti d'imposta sul disegno, poi le quote</small></div>
   <div class="menu-item" data-lock id="am-volta" onclick="ambMenuAction('volta')">⌒ Volta<small class="md">A botte o a crociera: quote d'imposta e in chiave, tratteggio in pianta, H min e H max</small></div>
   <div class="menu-item" data-lock id="am-novolta" onclick="ambMenuAction('novolta')">⌓ Togli volta<small class="md">Torna al soffitto piano, con l'altezza dell'ambiente</small></div>
+  <div class="menu-item" id="am-qreset" onclick="ambMenuAction('qreset')">⌖ Riporta le quote nette al loro posto<small class="md">Le quote dentro l'ambiente tornano dove le mette l'app</small></div>
   <div class="menu-item" onclick="ambMenuAction('copy')">⎘ Copia ambiente<small class="md">Contorno, serramenti e dati: poi Incolla, per fare una variante</small></div>
   <div class="menu-item" data-clip style="display:none" onclick="startPaste()">⎗ Incolla<small class="md">Quello che hai copiato: poi tocca dove posarlo</small></div>
   <div class="menu-item" onclick="ambMenuAction('inherit')">🖌 Eredita proprietà<small class="md">Copia categoria e altezza su altri ambienti</small></div>
@@ -640,6 +642,7 @@
   <span id="sb-segments">Linee: 0</span>
   <span id="sb-valid" onclick="lkTableOpen()" style="cursor:pointer" title="Tabella delle misure validate">Misure validate: 0/0</span>
   <span id="sb-dubbi" style="display:none;color:#ff4fd8;cursor:pointer" title="Seleziona i muri non assegnati (fucsia tratteggiati)" onclick="selectDubbi()"></span>
+  <span id="sb-qcorte" style="display:none;color:#ffb347" title="Lati degli ambienti più corti di 30 cm: la quota netta non c'è (Vista, Quote nette degli ambienti)"></span>
   <span id="sb-ambienti">Ambienti: 0</span>
   <span id="sb-coords">X:0.00 Y:0.00</span>
   <span id="sb-zoom">Zoom: 100%</span>
@@ -1052,14 +1055,14 @@ function drawVolte() {
 // pareti di un ambiente: perimetro x altezza (lorde, vuoto per pieno) e nette, cioe' meno le aperture sul suo bordo.
 // Un serramento conta se sta su un lato dell'ambiente o sulla faccia opposta del suo muro: una porta tra due stanze
 // si toglie da entrambe. All'aperto niente pareti: null.
-function ambOpenings(am, cuts) {                             // indici dei serramenti vivi sul bordo dell'ambiente (o sulla faccia opposta del muro)
+function ambOpenings(am, cuts, ok) {                         // indici dei serramenti vivi sul bordo dell'ambiente (o sulla faccia opposta del muro); ok (2.62, facoltativo) = filtro al posto di live (export quantita')
   const pts = am.indices.map(i => state.points[i]).filter(Boolean), out = [];
   if (pts.length < 3) return out;
   cuts = cuts || wallCuts();
   const edges = pts.map((p,k) => [p, pts[(k+1)%pts.length]]);
   const onEdge = c => c && edges.some(([p,q]) => distPtSeg(c.x, c.y, p.x, p.y, q.x, q.y) < 0.03);
   state.openings.forEach((op,i) => {
-    if (!live(op)) return;
+    if (!(ok ? ok(op) : live(op))) return;
     const c = openingCenterW(i), h = state.segments[cuts.opp[i]];
     let o = null;                                            // centro del serramento riportato sulla faccia opposta
     if (c && h && state.points[h.a] && state.points[h.b]) {
@@ -1087,11 +1090,11 @@ function raiInfo(am, cuts) {
   return {sup, fin, ratio, ok, need: sup*RAI_MIN, txt: fin > 0 ? '1/'+(sup/fin).toFixed(1).replace('.', ',') : 'nessuna finestra'};
 }
 function raiWarn(am, cuts) { const r = raiInfo(am, cuts); return r && !r.ok ? r : null; }
-function ambWalls(am, cuts) {
+function ambWalls(am, cuts, ok) {
   const pts = am.indices.map(i => state.points[i]).filter(Boolean);
   if (pts.length < 3 || ambNoVol(am)) return null;
   const per = pts.reduce((t,p,k) => { const q = pts[(k+1)%pts.length]; return t + Math.hypot(q.x-p.x, q.y-p.y); }, 0);
-  const ops = ambOpenings(am, cuts), ap = ops.reduce((t,i) => t + state.openings[i].width*opHb(state.openings[i]), 0);
+  const ops = ambOpenings(am, cuts, ok), ap = ops.reduce((t,i) => t + state.openings[i].width*opHb(state.openings[i]), 0);
   const lorde = per*ambHe(am);
   return {per, lorde, ap, n:ops.length, ops, nette:Math.max(0, lorde-ap)};
 }
@@ -1165,12 +1168,13 @@ function ambQuotes(am) {                                     // [{key, a, b, L}]
   const sg = ar > 0 ? 1 : -1;                                // antiorario: l'interno sta a sinistra del lato
   const E = ring.map((p, k) => { const q = ring[(k+1)%n], L = Math.hypot(q.x-p.x, q.y-p.y); return {p, q, L, ux:(q.x-p.x)/(L || 1), uy:(q.y-p.y)/(L || 1)}; });
   const rect = n===4 && E.every((e, k) => Math.abs(e.ux*E[(k+1)%4].ux + e.uy*E[(k+1)%4].uy) < 0.03);
-  const keep = [];
+  const keep = []; let short = 0;
   E.forEach((e, k) => {
-    if (e.L < 0.3) return;
     if (rect ? k > 1 : keep.some(f => Math.abs(f.ux*e.uy - f.uy*e.ux) < 0.02 && Math.abs(f.L-e.L) < 0.02)) return;
+    if (e.L < 0.3) { short++; return; }                      // 2.62: i lati sotto 30 cm non hanno quota ma si contano (out.short), cosi' si segnalano
     keep.push(e);
   });
+  out.short = short;
   const xs = ring.map(p => p.x), ys = ring.map(p => p.y), ins = Math.max(0.12, Math.min(0.30, 0.2*Math.min(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys))));
   keep.forEach(e => {
     const nx = sg > 0 ? -e.uy : e.uy, ny = sg > 0 ? e.ux : -e.ux, key = 'e'+e.p.j, o = (am.qd && am.qd[key]) || {x:0, y:0};
@@ -1194,11 +1198,12 @@ function drawAmbQuotes() {
     if (!live(am)) return;
     ambQuotes(am).forEach(q => {
       const g = ambQuoteGeom(q); if (!g) return;
-      const h = g.L/2, tk = prU(3.5);
+      const h = g.L/2, tk = PRINT ? 1.2*PX_MM : 4;                                                     // 2.62: tick a 45 gradi piu' grandi e marcati
       ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.ang); ctx.setLineDash([]);
       ctx.strokeStyle = ctx.fillStyle = C.ambVol; ctx.lineWidth = prLw(1, 0.13);
-      ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h, 0);
-      [-h, h].forEach(x => { ctx.moveTo(x-tk*0.7, tk*0.7); ctx.lineTo(x+tk*0.7, -tk*0.7); });          // tick obliqui
+      ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h, 0); ctx.stroke();
+      ctx.lineWidth = prLw(2.2, 0.35); ctx.beginPath();
+      [-h, h].forEach(x => { ctx.moveTo(x-tk, tk); ctx.lineTo(x+tk, -tk); });                          // tick obliqui
       ctx.stroke();
       ctx.font = prFont(10, 1.8); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; haloText(g.txt, 0, -prU(2));      // testo sopra la linea
       ctx.restore();
@@ -1479,6 +1484,8 @@ function updateValid() {
   if (el && el.textContent !== txt) el.textContent = txt;
   const nd = state.segments.filter(g => g.cv==='dubbio' && !hid(g) && !GWS.has(g)).length, ed = document.getElementById('sb-dubbi');
   if (ed) { setDisp(ed, nd ? '' : 'none'); setTxt(ed, '⚠ Muri non assegnati: '+nd); }
+  const eq = document.getElementById('sb-qcorte');                  // 2.62: lati degli ambienti sotto 30 cm che non hanno la quota netta (non si saltano in silenzio)
+  if (eq) { let ns = 0; if (xqOn('qamb', SHOWQAMB)) state.ambienti.forEach(am => { if (live(am)) ns += ambQuotes(am).short || 0; }); setDisp(eq, ns ? '' : 'none'); setTxt(eq, '⚠ '+ns+(ns===1 ? ' lato sotto 30 cm senza quota' : ' lati sotto 30 cm senza quota')); }
 
 }
 
@@ -1494,83 +1501,97 @@ function openingQuotaPos(i) {
   let q = null;
   if (PRINT && PLAY && PLAY.op[i]) q = PLAY.op[i];
   else if (op.qo) { const c = openingCenterW(i), s = w2s(c.x+op.qo.x, c.y+op.qo.y); q = {x:s.x, y:s.y}; }
-  if (opAxisOn()) return opAxisAnchor(p, q, i);              // 2.60: con l'asse, il punto e' il centro dell'asse (solo la distanza dal muro conta)
-  return q || { x: p.sx, y: p.sy-prU(22) };
+  return q || { x: p.sx, y: p.sy-prU(22) };                  // senza asse (2.62: con l'asse acceso la posizione e' quella di opAxisInfo, op.qo si ignora)
 }
-// ═══ ASSE DI QUOTA DEI SERRAMENTI (2.60) ═══
-// Ogni serramento ha un asse parallelo al muro (tick a 45 gradi marcati agli estremi, linee di richiamo dalla faccia del muro oltre la linea): larghezza sopra la linea,
-// altezza sotto, il nome sulla stessa linea oltre l'estremo dal lato con piu' muro libero (2.61). Il centro dell'asse e' il punto che si trascina (op.qo): conta
-// solo la distanza dal muro (mai dentro: parte da fuori dalla faccia) e il lato.
-// Si accende e spegne come le altre quote (Vista) e in esportazione segue la casella "Serramenti" (xqOn('op')).
+// ═══ ASSE DEI SERRAMENTI (2.62, rifatto: sostituisce l'asse parallelo di 2.60/2.61) ═══
+// L'asse e' la MEZZERIA del serramento: una linea sottile (colore delle altre quote) PERPENDICOLARE al muro, che parte appena dentro l'ambiente, attraversa il
+// muro e sporge verso l'esterno. Lungo l'asse, fuori dal muro, due testi: LARGHEZZA da una parte e ALTEZZA dall'altra; il nome (es. F14) sta sulla stessa
+// linea, all'estremo esterno, staccato dai testi. Il testo e' scritto lungo l'asse e non si capovolge mai: muro verticale = asse orizzontale, larghezza sopra e
+// altezza sotto; muro orizzontale = asse verticale, testo ruotato di 90 gradi (dal basso verso l'alto), larghezza a sinistra e altezza a destra; muro obliquo =
+// l'asse ruota con lui. Finestre, porte-finestre e porte uguali. Lato esterno = il lato senza ambiente; se incerto (ambiente da entrambe le parti o da nessuna)
+// quello con piu' spazio libero (opOutW). Il blocco dei testi si trascina lungo l'asse: op.qa = metri oltre la faccia del muro (facoltativo, mai dentro il muro).
+// Il vecchio op.qo (distanza della linea parallela, 2.60/2.61) con l'asse acceso si ignora. Si accende e spegne come le altre quote (Vista) e in esportazione
+// segue la casella "Serramenti" (xqOn('op')).
 function opAxisOn() { return xqOn('op', SHOWQOP); }
-function opDirUp(p) {                                        // direzione di lettura lungo il muro (mai capovolta) e "sopra" = a sinistra del testo
-  let rx = p.sb.x-p.sa.x, ry = p.sb.y-p.sa.y; const L = Math.hypot(rx, ry) || 1; rx /= L; ry /= L;
-  if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry > 0)) { rx = -rx; ry = -ry; }
-  return {rx, ry, ux:ry, uy:-rx};
-}
-// 2.61: misure dell'asse (px a video, in stampa da millimetri): t = mezza lunghezza del tick a 45 gradi, gap = respiro dei testi dalla linea, fs = corpo dei testi,
-// ext = quanto il richiamo supera la linea di quota, rg = distacco del richiamo dalla faccia del muro, min/def = distanza minima/iniziale della linea dalla faccia del muro
-function opAxK() { return PRINT ? {t:1.3*PX_MM, gap:0.9*PX_MM, fs:2.5*PX_MM, ext:1.2*PX_MM, rg:0.7*PX_MM, min:3.2*PX_MM, def:6*PX_MM} : {t:5, gap:4, fs:13, ext:4, rg:2, min:14, def:26}; }
-function opHalfThick(i, cu) {                                // mezzo spessore (metri) del muro che ospita il serramento: la linea di quota parte da fuori dalla sua faccia
+// misure dell'asse (px a video, in stampa da millimetri): gap = respiro dei testi dalla linea, fs = corpo dei testi, inn = quanto la linea entra nell'ambiente
+// oltre la faccia del muro, g1 = distanza dei testi dalla faccia, g2 = respiro dopo i testi, gn = distanza del nome dai testi, st = passo di spostamento in stampa
+function opAxK() { return PRINT ? {gap:0.8*PX_MM, fs:2.5*PX_MM, inn:1.5*PX_MM, g1:1.2*PX_MM, g2:1.2*PX_MM, gn:2.2*PX_MM, lw:0.15*PX_MM, st:6*PX_MM} : {gap:3, fs:13, inn:8, g1:6, g2:6, gn:10, lw:1, st:24}; }
+function opHalfThick(i, cu) {                                // mezzo spessore (metri) del muro che ospita il serramento: i testi dell'asse partono da fuori dalla sua faccia
   const op = state.openings[i], g = op && state.segments[op.segIdx], c = cu || CUTS;
   return Math.max(Math.abs((c && c.off && c.off[i]) || 0), ((g && g.thick) || 0)/2, OP_PR/2);
 }
 function opHalfThickPx(i, p) { const lw = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y), k = lw > 1e-9 ? Math.hypot(p.sb.x-p.sa.x, p.sb.y-p.sa.y)/lw : state.zoom; return opHalfThick(i)*k; }
-function opNameSideT(t, fw) { return (fw ? 1-t : t) > (fw ? t : 1-t) + 1e-6 ? 1 : -1; }   // il nome sta oltre l'estremo dal lato con piu' muro libero (-1 = prima, +1 = dopo, nel verso di lettura)
-function opNameSide(p, op, d) { return opNameSideT(op.t, (p.sb.x-p.sa.x)*d.rx + (p.sb.y-p.sa.y)*d.ry >= 0); }
-function opAxisAnchor(p, q, i) {
-  const d = opDirUp(p), k = opAxK(), ht = opHalfThickPx(i, p), lo = ht + k.min; let off = ht + k.def;
-  if (q) { const o = (q.x-p.sx)*d.ux + (q.y-p.sy)*d.uy; off = Math.abs(o) < lo ? (o < 0 ? -lo : lo) : o; }      // mai dentro al muro (anche per i file 2.60)
-  return {x:p.sx+d.ux*off, y:p.sy+d.uy*off, off};
+// versore (mondo) perpendicolare al muro che guarda all'esterno: il lato senza ambiente; con ambiente da entrambe le parti o da nessuna, il lato con piu' spazio libero
+function opOutW(i, cu) {
+  const op = state.openings[i], g = op && state.segments[op.segIdx]; if (!g) return null;
+  const A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return null;
+  const L = Math.hypot(B.x-A.x, B.y-A.y); if (L < 1e-9) return null;
+  const nx = -(B.y-A.y)/L, ny = (B.x-A.x)/L, cx = A.x+(B.x-A.x)*op.t, cy = A.y+(B.y-A.y)*op.t, ht = opHalfThick(i, cu), d = ht + 0.2;
+  const rooms = state.ambienti.filter(a => live(a)).map(a => a.indices.map(k => state.points[k]).filter(Boolean)).filter(P => P.length > 2);
+  const inn = s => rooms.some(P => inPoly(P, cx+nx*d*s, cy+ny*d*s));
+  const a = inn(1), b = inn(-1);
+  let s = a && !b ? -1 : b && !a ? 1 : 0;
+  if (!s) {                                                  // incerto: lo spazio libero e' la distanza dal primo muro (altro da quello che ospita il serramento) lungo la perpendicolare
+    const free = sg => {
+      let best = 30; const rx = nx*sg, ry = ny*sg;
+      state.segments.forEach((h, k) => {
+        if (k===op.segIdx || hid(h) || GWS.has(h)) return;
+        const P = state.points[h.a], Q = state.points[h.b]; if (!P || !Q) return;
+        const ex = Q.x-P.x, ey = Q.y-P.y, den = rx*ey - ry*ex; if (Math.abs(den) < 1e-9) return;
+        const tau = ((P.x-cx)*ey - (P.y-cy)*ex)/den, u = ((P.x-cx)*ry - (P.y-cy)*rx)/den;
+        if (tau > ht+0.05 && u >= 0 && u <= 1 && tau < best) best = tau;
+      });
+      return best;
+    };
+    s = free(1) >= free(-1) ? 1 : -1;
+  }
+  return {x:nx*s, y:ny*s};
 }
-function opAxisInfo(i) {
+// geometria dell'asse sullo schermo (null se spento o serramento nascosto). ov = {sh} prova una posizione dei testi (px, solo stampa); altrimenti op.qa o la posizione scelta da layoutPrint.
+// Coordinata s lungo l'asse verso l'esterno dal centro del serramento: la linea va da -(ht+inn) ad a1, i testi stanno tra a0 e a0+tw, il nome comincia in nA.
+function opAxisInfo(i, ov) {
   if (!opAxisOn()) return null;
-  const p = openingPos(i), e = p && openingEnds(i); if (!e) return null;
-  const L = Math.hypot(e.b.x-e.a.x, e.b.y-e.a.y); if (L < 1e-6) return null;
-  const an = openingQuotaPos(i), d = opDirUp(p);               // con l'asse acceso la posizione e' gia' il centro dell'asse (con la distanza dal muro in .off)
-  return {p, an, d, L, off:an.off, ang:Math.atan2(d.ry, d.rx), op:state.openings[i], side:opNameSide(p, state.openings[i], d)};
-}
-function opAxisTexts(op) { return [num(op.width), num(opHb(op))]; }
-// ingombro (schermo) dell'asse col nome e le due misure, con il centro dell'asse in anc: serve all'esportazione per non sovrapporre i testi
-function opAxisBox(i, anc) {
-  const p = openingPos(i), e = p && openingEnds(i); if (!e) return {x0:0, x1:0, y0:0, y1:0};
-  const op = state.openings[i], d = opDirUp(p), L = Math.hypot(e.b.x-e.a.x, e.b.y-e.a.y), k = opAxK(), side = opNameSide(p, op, d);
-  ctx.font = prFont(13, 2.5); const tw = Math.max(...opAxisTexts(op).map(t => ctx.measureText(t).width));
+  const p = openingPos(i), op = state.openings[i], c = p && openingCenterW(i), ow = c && opOutW(i, CUTS); if (!ow) return null;
+  const s0 = w2s(c.x, c.y), s1 = w2s(c.x+ow.x, c.y+ow.y), kpx = Math.hypot(s1.x-s0.x, s1.y-s0.y); if (kpx < 1e-9) return null;
+  const ux = (s1.x-s0.x)/kpx, uy = (s1.y-s0.y)/kpx;
+  let rx = ux, ry = uy; if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry > 0)) { rx = -rx; ry = -ry; }       // verso di lettura: mai capovolto (verticale = dal basso verso l'alto)
+  const k = opAxK(), pl = ov || (PRINT && PLAY && PLAY.op[i]), sh = pl && !(op.qa > 0) ? pl.sh : Math.max(0, +op.qa || 0)*kpx, ht = opHalfThick(i)*kpx;
+  const tx = [num(op.width), num(opHb(op))];
+  ctx.font = prFont(13, 2.5); const tw = Math.max(...tx.map(t => ctx.measureText(t).width));
   ctx.font = prFont(13, 2.5, true); const nw = ctx.measureText(op.label).width;
-  const w2 = Math.max(L/2 + k.t, tw/2) + k.gap, ex = L/2 + k.t + k.gap*1.5 + nw + k.gap, th = Math.max(k.t, k.gap + k.fs) + k.gap*0.5, xs = [], ys = [];
-  const x0 = side < 0 ? -ex : -w2, x1 = side < 0 ? w2 : ex;
-  [[x0,-th],[x1,-th],[x1,th],[x0,th]].forEach(([lx, ly]) => { xs.push(anc.x + lx*d.rx - ly*d.ry); ys.push(anc.y + lx*d.ry + ly*d.rx); });
+  const a0 = ht + k.g1 + sh, a1 = a0 + tw + k.g2;
+  return {p, op, k, kpx, ht, tx, tw, nw, a0, a1, nA:a1 + k.gn, O:{x:p.sx, y:p.sy}, u:{x:ux, y:uy}, r:{x:rx, y:ry}, sgn:ux*rx + uy*ry > 0 ? 1 : -1, ang:Math.atan2(ry, rx)};
+}
+// ingombro (schermo) dell'asse dalla faccia del muro al fondo del nome: serve all'esportazione per non sovrapporre i testi
+function opAxisBox(g) {
+  const x0 = g.sgn*(g.ht + g.k.g1*0.5), x1 = g.sgn*(g.nA + g.nw), hh = g.k.gap + g.k.fs, xs = [], ys = [];
+  [[x0,-hh],[x1,-hh],[x1,hh],[x0,hh]].forEach(([lx, ly]) => { xs.push(g.O.x + lx*g.r.x - ly*g.r.y); ys.push(g.O.y + lx*g.r.y + ly*g.r.x); });
   return {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys)};
 }
 function opAxisDraw(i, col, on) {
   const g = opAxisInfo(i); if (!g) return;
-  const {an, L, off, op, p, side} = g, k = opAxK(), s = off < 0 ? -1 : 1, h = L/2, ht = opHalfThickPx(i, p), tx = [op.width, opHb(op)].map(v => num(v)), c = on ? '#fff' : col;
-  ctx.save(); ctx.translate(an.x, an.y); ctx.rotate(g.ang); ctx.setLineDash([]); ctx.lineCap = 'butt';
-  ctx.strokeStyle = c; ctx.lineWidth = prLw(1.3, 0.2);
-  ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h, 0); ctx.stroke();                     // linea di quota, parallela al muro
-  ctx.lineWidth = prLw(1, 0.15); ctx.beginPath();
-  [-h, h].forEach(x => { ctx.moveTo(x, off - s*(ht + k.rg)); ctx.lineTo(x, -s*k.ext); });   // linee di richiamo: da fuori dalla faccia del muro, oltre la linea di quota
-  ctx.stroke();
-  ctx.lineWidth = prLw(2.4, 0.35); ctx.beginPath();
-  [-h, h].forEach(x => { ctx.moveTo(x-k.t, k.t); ctx.lineTo(x+k.t, -k.t); });               // tick a 45 gradi, marcati
-  ctx.stroke();
+  const {k, sgn, op} = g, c = on ? '#fff' : C.quota;
+  ctx.save(); ctx.translate(g.O.x, g.O.y); ctx.rotate(g.ang); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  ctx.strokeStyle = c; ctx.lineWidth = on ? 1.6 : prLw(k.lw, 0.15);
+  ctx.beginPath(); ctx.moveTo(-sgn*(g.ht + k.inn), 0); ctx.lineTo(sgn*g.a1, 0); ctx.stroke();           // mezzeria: da appena dentro l'ambiente, attraverso il muro, fuori
+  const xc = sgn*(g.a0 + g.tw/2);
   ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.font = prFont(13, 2.5);
-  ctx.textBaseline = 'bottom'; haloText(tx[0], 0, -k.gap);                                  // larghezza sopra la linea
-  ctx.textBaseline = 'top';    haloText(tx[1], 0, k.gap);                                   // altezza sotto
-  const nx = side*(h + k.t + k.gap*1.5);
-  ctx.textAlign = side < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.font = prFont(13, 2.5, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea di quota, oltre l'estremo
-  if (!PRINT && on) { const sg = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y); ctx.fillStyle = '#ccc'; ctx.font = '10px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(p.A.label+'→ '+(op.t*sg).toFixed(2)+' m', nx, 15); }
+  ctx.textBaseline = 'bottom'; haloText(g.tx[0], xc, -k.gap);                                           // larghezza da un lato dell'asse
+  ctx.textBaseline = 'top';    haloText(g.tx[1], xc, k.gap);                                            // altezza dall'altro
+  const nx = sgn*g.nA;
+  ctx.textAlign = sgn > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.font = prFont(13, 2.5, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea, all'estremo esterno
+  if (!PRINT && on) { const sg = Math.hypot(g.p.B.x-g.p.A.x, g.p.B.y-g.p.A.y); ctx.fillStyle = '#ccc'; ctx.font = '10px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(g.p.A.label+'→ '+(op.t*sg).toFixed(2)+' m', nx, 15); }
   ctx.restore();
 }
 function hitOpeningQuota(sx, sy) {
   for (let i=state.openings.length-1; i>=0; i--) {
-    const q = openingQuotaPos(i); if (!q) continue;
     const g = opAxisInfo(i);
-    if (g) {                                                 // asse: vicino alla linea o al nome sulla sua prolunga
-      const dx = sx-g.an.x, dy = sy-g.an.y, lx = dx*g.d.rx + dy*g.d.ry, ly = -dx*g.d.ry + dy*g.d.rx;
-      if (Math.abs(ly) <= 18 && lx >= -(g.L/2 + (g.side < 0 ? 80 : 14)) && lx <= g.L/2 + (g.side < 0 ? 14 : 80)) return i;
+    if (g) {                                                 // asse: vicino alla linea fuori dal muro, ai testi o al nome (la parte dentro il muro resta al serramento)
+      const dx = sx-g.O.x, dy = sy-g.O.y, s = dx*g.u.x + dy*g.u.y, t = Math.abs(-dx*g.u.y + dy*g.u.x);
+      if (t <= (COARSE ? 20 : 14) && s >= g.ht && s <= g.nA + g.nw + 6) return i;
       continue;
     }
+    const q = openingQuotaPos(i); if (!q) continue;
     if (Math.abs(sx-q.x) <= 44 && Math.abs(sy-q.y) <= 18) return i;
   }
   return null;
@@ -3127,6 +3148,7 @@ function ambMenuAction(action) {
     commit(on ? amb.name+': angoli retti mantenuti quando cambi la misura di un muro.' : amb.name+': angoli liberi, non si mantengono a 90 quando cambi le misure.');
     return;
   }
+  if (action==='qreset') { if (!amb.qd || !Object.keys(amb.qd).length) return; saveHistory(); delete amb.qd; commit('Quote nette di '+amb.name+' riportate al loro posto.'); return; }       // 2.62: azzera gli spostamenti a mano
   if (action==='volta') { voltaDialog(s.idx); return; }
   if (action==='vgraf') { voltaGraf(s.idx); return; }
   if (action==='novolta') { const a = state.ambienti[s.idx]; if (!a || !a.volta) return; saveHistory(); delete a.volta; state.sel = null; commit('Volta tolta da '+a.name+': soffitto piano.'); return; }
@@ -3299,8 +3321,10 @@ function drawAmbHighlight() {
 function ambHighlightTip(k) {
   const H = ambHighlight(k); if (!H) return '';
   const rw = SHOWRAI ? raiWarn(state.ambienti[k], CUTS || wallCuts()) : null;
+  const sq = xqOn('qamb', SHOWQAMB) && live(state.ambienti[k]) ? ambQuotes(state.ambienti[k]).short || 0 : 0;       // 2.62: lati sotto 30 cm senza quota netta
   return state.ambienti[k].name+': celeste = pareti del contorno'+(H.conf.size ? ', bianco tratteggiato = lato in comune con un altro ambiente' : '')+(H.cont.size ? ', viola = muri dentro l’ambiente' : '')+'.'
-    +(rw ? ' ⚠ RAI: finestrato '+rw.fin.toFixed(2)+' m² su '+rw.sup.toFixed(2)+' m², ne servirebbero almeno '+rw.need.toFixed(2)+' m² (1/8).' : '');
+    +(rw ? ' ⚠ RAI: finestrato '+rw.fin.toFixed(2)+' m² su '+rw.sup.toFixed(2)+' m², ne servirebbero almeno '+rw.need.toFixed(2)+' m² (1/8).' : '')
+    +(sq ? ' ⚠ '+sq+(sq===1 ? ' lato sotto 30 cm senza quota netta.' : ' lati sotto 30 cm senza quota netta.') : '');
 }
 
 // DISEGNO DEL SERRAMENTO: una sola definizione per video, PDF/JPG e DXF, cosi' cio' che si esporta e' sempre cio' che si vede.
@@ -6435,6 +6459,7 @@ function showMenu(id, x, y, above, avoid) {
   if (id==='amb-context') {
     const a = state.sel && state.sel.kind==='ambiente' && state.ambienti[state.sel.idx], has = !!(a && a.volta);
     document.getElementById('am-novolta').style.display = has && !lk ? '' : 'none';
+    document.getElementById('am-qreset').style.display = a && a.qd && Object.keys(a.qd).length ? '' : 'none';          // 2.62: solo se una quota netta e' stata spostata a mano
     document.getElementById('am-move').style.display = a && !lk ? '' : 'none';
     document.getElementById('am-refit').style.display = a && !lk && a.indices.length >= 3 ? '' : 'none';
     const n9 = document.getElementById('am-or90'), o9 = or90(a), r9 = !!a && roomOrtho(a);          // "Mantieni angoli a 90" solo per gli ambienti con angoli retti
@@ -7416,7 +7441,10 @@ canvas.addEventListener('pointerdown', e => {
       const pi = hitPoint(sx,sy) ?? (state.touchMode ? hitPoint(sx, sy, HIT_PT_GRAB) : null);          // 2.55: col dito il punto si prende anche un po' piu' lontano
       if (pi!==null) { if (!locked(state.points[pi])) { state.drag={kind:'point', idx:pi}; if (state.touchMode) draw(); } return; }
       const oq = hitOpeningQuota(sx,sy);
-      if (oq!==null) { const c=openingQuotaPos(oq); state.drag={kind:'opq', idx:oq, c0:c, p0:{x:sx,y:sy}}; return; }
+      if (oq!==null) {
+        if (opAxisInfo(oq)) { state.drag={kind:'opq', idx:oq, ax:true, q0:+state.openings[oq].qa || 0, p0:{x:sx,y:sy}}; return; }          // 2.62: i testi dell'asse scorrono lungo l'asse
+        const c=openingQuotaPos(oq); state.drag={kind:'opq', idx:oq, c0:c, p0:{x:sx,y:sy}}; return;
+      }
       const li = hitLabel(sx,sy);
       if (li!==null && !locked(state.labels[li])) { const w=s2w(sx,sy); state.drag={kind:'label', idx:li, ox:w.x-state.labels[li].x, oy:w.y-state.labels[li].y}; return; }
       const gq = hitQuota(sx,sy);
@@ -7537,7 +7565,10 @@ canvas.addEventListener('pointermove', e => {
       const g = state.segments[d.idx], A = g && state.points[g.a], B = g && state.points[g.b];
       if (A && B) { const c = s2w(d.c0.x+sx-d.p0.x, d.c0.y+sy-d.p0.y); g.qo = {x:c.x-(A.x+B.x)/2, y:c.y-(A.y+B.y)/2}; }
     }
-    if (d.kind==='opq') {
+    if (d.kind==='opq' && d.ax) {                                                    // 2.62: spostamento lungo l'asse (metri oltre la faccia del muro, mai dentro)
+      const g = opAxisInfo(d.idx), op = state.openings[d.idx];
+      if (g && op) { const q = Math.max(0, Math.min(10, Math.round((d.q0 + ((sx-d.p0.x)*g.u.x + (sy-d.p0.y)*g.u.y)/g.kpx)*100)/100)); if (q) op.qa = q; else delete op.qa; }
+    } else if (d.kind==='opq') {
       const c0 = openingCenterW(d.idx);
       if (c0) { const c = s2w(d.c0.x+sx-d.p0.x, d.c0.y+sy-d.p0.y); state.openings[d.idx].qo = {x:c.x-c0.x, y:c.y-c0.y}; }
     }
@@ -8282,10 +8313,10 @@ function layoutPrint() {
     if (!live(am)) return;
     ambQuotes(am).forEach(q => { const g = ambQuoteGeom(q); if (!g) return; placed.push(ambQuoteTextBox(g)); lines.push({ax:g.a.x, ay:g.a.y, bx:g.b.x, by:g.b.y, own:-3, inf:1}); });
   });
-  const opText = i => { if (opAxisOn()) return opAxisBox(i, openingQuotaPos(i)); const q = openingQuotaPos(i); ctx.font = prFont(11, 2, true); const w = ctx.measureText(state.openings[i].label).width, h = 2*PX_MM;
+  const opText = i => { if (opAxisOn()) { const g = opAxisInfo(i); return g ? opAxisBox(g) : null; } const q = openingQuotaPos(i); ctx.font = prFont(11, 2, true); const w = ctx.measureText(state.openings[i].label).width, h = 2*PX_MM;
                         return {x0:q.x-w/2, x1:q.x+w/2, y0:q.y-prU(7)-h/2, y1:q.y-prU(7)+h/2}; };
   const opOn = xqOn('op', true);
-  state.openings.forEach((op,i) => { if (opOn && op.qo && openingPos(i)) placed.push(opText(i)); });
+  state.openings.forEach((op,i) => { if (opOn && (opAxisOn() ? op.qa > 0 : op.qo) && openingPos(i)) { const b = opText(i); if (b) placed.push(b); } });      // fermi: testi spostati a mano (2.62: lungo l'asse)
   const handAmb = am => !!(am.lo && (am.lo.x || am.lo.y));
   const leaderLine = (am, c, b) => {           // la linea di richiamo di un blocco fuori dal suo ambiente diventa un ostacolo per gli altri testi
     const pts = am.indices.map(i => state.points[i]).filter(Boolean), S = ambLeaderStart(pts, s2w(c.x, c.y)); if (!S) return;
@@ -8321,15 +8352,15 @@ function layoutPrint() {
   });
   // nomi dei serramenti: sopra, sotto, ai lati, piu' lontano
   state.openings.forEach((op,i) => {
-    if (op.qo || !opOn) return;
+    if (!opOn || (opAxisOn() ? op.qa > 0 : op.qo)) return;
     const p = openingPos(i); if (!p) return;
-    if (opAxisOn()) {                                    // 2.60: asse di quota: centro dell'asse sopra, sotto, poi piu' lontano
-      const d = opDirUp(p), u = opHalfThickPx(i, p) + opAxK().def;
-      for (const m of [1, -1, 1.7, -1.7, 2.4, -2.4]) {
-        const anc = {x:p.sx+d.ux*u*m, y:p.sy+d.uy*u*m}, bx = opAxisBox(i, anc);
-        if (free(bx, null)) { placed.push(bx); if (m!==1) L.op[i] = anc; return; }
+    if (opAxisOn()) {                                    // 2.62: asse: i testi restano alla faccia del muro, altrimenti scorrono verso l'esterno a passi (PLAY.op[i] = {sh} in px)
+      for (let m = 0; m <= 8; m++) {
+        const ov = {sh:m*opAxK().st}, g = opAxisInfo(i, ov); if (!g) return;
+        const bx = opAxisBox(g);
+        if (free(bx, null)) { placed.push(bx); if (m) L.op[i] = ov; return; }
       }
-      placed.push(opAxisBox(i, openingQuotaPos(i))); return;
+      const g0 = opAxisInfo(i, {sh:0}); if (g0) placed.push(opAxisBox(g0)); return;
     }
     ctx.font = prFont(11, 2, true);
     const w = ctx.measureText(op.label).width, h = 2*PX_MM, d = prU(22);
@@ -8711,7 +8742,7 @@ function exportDXFRun() {
       const L = Math.hypot(q.b.x-q.a.x, q.b.y-q.a.y); if (L < 1e-6) return;
       const d = readable((q.b.x-q.a.x)/L, (q.b.y-q.a.y)/L), up = {x:-d.y, y:d.x}, c = {x:(q.a.x+q.b.x)/2, y:(q.a.y+q.b.y)/2}, hw = L/2, tk = 0.03, P = (u, v) => ({x:c.x+d.x*u+up.x*v, y:c.y+d.y*u+up.y*v});
       const e0 = P(-hw, 0), e1 = P(hw, 0); line('QUOTE_AMBIENTI', e0.x, e0.y, e1.x, e1.y);
-      [-hw, hw].forEach(u => { const t0 = P(u-tk, -tk), t1 = P(u+tk, tk); line('QUOTE_AMBIENTI', t0.x, t0.y, t1.x, t1.y); });
+      [-hw, hw].forEach(u => { const t0 = P(u-0.05, -0.05), t1 = P(u+0.05, 0.05); line('QUOTE_AMBIENTI', t0.x, t0.y, t1.x, t1.y); });          // 2.62: tick a 45 gradi da 5 cm
       const tp = P(0, 0.065); txt(0, 'QUOTE_AMBIENTI', tp.x, tp.y, 0.09, L.toFixed(2), {dir:d});
     });
     const cc = ambCenter(a), cx = cc.x+(a.lo?a.lo.x:0), cy = cc.y+(a.lo?a.lo.y:0), net = ambNet(a);
@@ -8749,23 +8780,19 @@ function exportDXFRun() {
     const H = opHb(op), st = op.h0 ?? OPENING_DEF[op.type].h0, d = readable(ux, uy), hS = 0.08;
     let info = op.label+' '+(+op.width).toFixed(2)+'x'+(+H).toFixed(2);
     if (op.type==='F') info += ' dav. '+(+st).toFixed(2);
-    if (xqOn('op', true) && opAxisOn()) {                                                                // 2.60: asse di quota parallelo al muro (layer QUOTE_SERRAMENTI): larghezza sopra, altezza sotto, nome sulla stessa linea
-      const cs = {x:mx-uy*yo, y:my+ux*yo}, upv = {x:-d.y, y:d.x}, hA = 0.11, tk = 0.05, QL = 'QUOTE_SERRAMENTI';
-      const ht = opHalfThick(state.openings.indexOf(op), cuts), lo = ht + 0.09;                             // 2.61: la linea di quota parte da fuori dalla faccia del muro
-      let off = op.qo ? ((mx+op.qo.x)-cs.x)*upv.x + ((my+op.qo.y)-cs.y)*upv.y : ht + 0.22;
-      if (Math.abs(off) < lo) off = off < 0 ? -lo : lo;
-      const sg = off < 0 ? -1 : 1, ac = {x:cs.x+upv.x*off, y:cs.y+upv.y*off};
-      const P = (c, u, v) => ({x:c.x+d.x*u+upv.x*v, y:c.y+d.y*u+upv.y*v});
-      const a0 = P(ac, -hw, 0), a1 = P(ac, hw, 0); line(QL, a0.x, a0.y, a1.x, a1.y);
-      [-hw, hw].forEach(u => {                                                                             // richiamo (dalla faccia del muro oltre la linea) e tick a 45 gradi
-        const r0 = P(cs, u, sg*(ht+0.02)), r1 = P(ac, u, sg*0.04), t0 = P(ac, u-tk, -tk), t1 = P(ac, u+tk, tk);
-        line(QL, r0.x, r0.y, r1.x, r1.y); line(QL, t0.x, t0.y, t1.x, t1.y);
-      });
-      const side = opNameSideT(op.t, d.x*ux + d.y*uy >= 0);                                                 // nome sulla linea, oltre l'estremo dal lato con piu' muro libero
-      const tw = P(ac, 0, hA*0.5+0.04), th = P(ac, 0, -(hA*0.5+0.04)), tn = P(ac, side*(hw+tk+0.06+op.label.length*hA*CW/2), 0);
-      txt(0, QL, tw.x, tw.y, hA, (+op.width).toFixed(2), {dir:d});
-      txt(0, QL, th.x, th.y, hA, (+H).toFixed(2), {dir:d});
-      txt(0, SL, tn.x, tn.y, hA, op.label, {dir:d});
+    if (xqOn('op', true) && opAxisOn()) {                                                                // 2.62: asse = mezzeria perpendicolare al muro (layer QUOTE_SERRAMENTI): linea, larghezza e altezza lungo l'asse, nome in fondo, davanzale dopo il nome
+      const oi = state.openings.indexOf(op), ow = opOutW(oi, cuts), QL = 'QUOTE_SERRAMENTI', hA = 0.11;
+      if (ow) {
+        const cs = {x:mx-uy*yo, y:my+ux*yo}, dd = readable(ow.x, ow.y), upv = {x:-dd.y, y:dd.x}, ht = opHalfThick(oi, cuts);
+        const P = (s2, v) => ({x:cs.x+ow.x*s2+upv.x*v, y:cs.y+ow.y*s2+upv.y*v});                           // s2 = lungo l'asse verso l'esterno, v = a sinistra del testo
+        const wT = (+op.width).toFixed(2), hT = (+H).toFixed(2), tw = Math.max(wT.length, hT.length)*hA*CW, a0 = ht + 0.06 + Math.max(0, +op.qa || 0), a1 = a0 + tw + 0.06, nA = a1 + 0.08;
+        const l0 = P(-(ht + 0.05), 0), l1 = P(a1, 0); line(QL, l0.x, l0.y, l1.x, l1.y);
+        const tW = P(a0 + tw/2, hA*0.5 + 0.04), tH = P(a0 + tw/2, -(hA*0.5 + 0.04)), nl = op.label.length*hA*CW, tn = P(nA + nl/2, 0);
+        txt(0, QL, tW.x, tW.y, hA, wT, {dir:dd});
+        txt(0, QL, tH.x, tH.y, hA, hT, {dir:dd});
+        txt(0, SL, tn.x, tn.y, hA, op.label, {dir:dd});
+        if (op.type==='F') { const dv = 'dav. '+(+st).toFixed(2), td = P(nA + nl + 0.08 + dv.length*hA*CW/2, 0); txt(0, SL, td.x, td.y, hA, dv, {dir:dd}); }       // davanzale: sulla stessa linea, dopo il nome
+      }
     } else if (xqOn('op', true)) txt(op.qo ? 0 : 2, SL, mx+d.y*hS*1.2, my-d.x*hS*1.2, hS, info, {dir:d}, around([0,0.8,-0.8,1.6,-1.6], [0.1,-0.1,0.2,-0.2,0.3,-0.3]));
   });
 
@@ -9041,6 +9068,69 @@ function doorsTable() {
 function downloadCSV(name, rows) {
   const csv = rows.map(r => r.map(c => { const s = String(c); return /[;"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(';')).join('\r\n');
   download(name, '﻿'+csv, 'text/csv');
+}
+// ═══ ESPORTA QUANTITA' (2.62): File > Esporta quantita' = un JSON e un CSV con le stesse righe, calcolati col motore dell'app (ambNet, ambWalls, ambHe, wallFaces...).
+// FORMATO STABILE "quantita_v1": e' l'unico ingresso della futura app computo, non si cambia senza passare a "quantita_v2". Non dipende dalla vista (si calcola come nel
+// Progetto, con tutte le fasi: es = esiste, demo = si demolisce, nuovo = si costruisce). Lunghezze in m, superfici in m2.
+//  { formato:'quantita_v1', data:'AAAA-MM-GG', progetto, app,
+//    ambienti:[{fase, nome, du (destinazione d'uso), altezza (netta), altezza_calcolo (media se c'e' una volta), sup_pavimento (= superficie in pianta), sup_soffitto (= pavimento),
+//               nota_soffitto, perimetro, pareti_lorde, pareti_nette (perimetro x altezza meno larghezza x altezza dei serramenti dell'ambiente; null = all'aperto),
+//               serramenti:[{etichetta, tipo:'F'|'PF'|'P', larghezza, altezza, davanzale}]}],
+//    muri:[{fase:'demo'|'nuovo', da, a, classe, lunghezza, altezza, spessore, sup_netta}],
+//    totali_muri:{demo:{n, lunghezza, per_spessore:[{spessore, lunghezza}]}, nuovo:{...}} }
+function quantitaData() {
+  const r3 = v => Math.round(v*1000)/1000, m = state.meta || {};
+  const out = {formato:'quantita_v1', data:new Date().toISOString().slice(0, 10), progetto:m.oggetto || m.committente || m.indirizzo || '', app:typeof APP_VERSION==='string' && !APP_VERSION.startsWith('__') ? APP_VERSION : '', ambienti:[], muri:[], totali_muri:{}};
+  withView('prog', () => {
+    refreshGW();
+    const cuts = wallCuts(), pl = i => state.points[i] ? state.points[i].label : '?';
+    state.ambienti.forEach(a => {
+      const f = a.fase || 'es', pts = a.indices.map(i => state.points[i]).filter(Boolean); if (f==='ril' || pts.length < 3) return;
+      const ok = o => o.fase!=='ril' && (f==='nuovo' ? o.fase!=='demo' : o.fase!=='nuovo');                 // un ambiente nuovo non ha i serramenti demoliti; uno esistente o demolito non ha i nuovi
+      const net = ambNet(a), pw = ambWalls(a, cuts, ok), per = pw ? pw.per : pts.reduce((t, p, k) => { const q = pts[(k+1)%pts.length]; return t + Math.hypot(q.x-p.x, q.y-p.y); }, 0);
+      const ops = (pw ? pw.ops : ambOpenings(a, cuts, ok)).map(i => state.openings[i]);
+      out.ambienti.push({fase:f, nome:a.name, du:a.du || pvDuOf(a.name), altezza:r3(+a.h || 0), altezza_calcolo:r3(+ambHe(a) || 0), sup_pavimento:r3(net), sup_soffitto:r3(net),
+        nota_soffitto:a.volta ? 'Volta '+a.volta.tipo+': superficie in pianta, sviluppo della volta non calcolato' : '', perimetro:r3(per),
+        pareti_lorde:pw ? r3(pw.lorde) : null, pareti_nette:pw ? r3(pw.nette) : null,
+        serramenti:ops.map(o => ({etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.h0 ?? OPENING_DEF[o.type].h0)}))});
+    });
+    ['demo', 'nuovo'].forEach(fase => {                                                                    // stesse regole della tabella Demolizioni e costruzioni: le due facce di un muro contano una volta
+      const used = new Set(), sp = new Map(); let tot = 0, n = 0;
+      state.segments.forEach((g, i) => {
+        const A = state.points[g.a], B = state.points[g.b];
+        if (g.fase!==fase || used.has(i) || !A || !B || GWS.has(g)) return;
+        const faces = wallFaces(i, h => h.fase===fase).filter(k => !used.has(k)); faces.forEach(k => used.add(k));
+        const L = Math.hypot(B.x-A.x, B.y-A.y), h = wallH(i), t = faces.length>1 ? faceDist(i, faces[1]) : g.thick || 0.10;
+        const ap = state.openings.filter(o => faces.includes(o.segIdx)).reduce((s, o) => s + o.width*opHb(o), 0);
+        out.muri.push({fase, da:pl(g.a), a:pl(g.b), classe:wallName(wallClass(g)), lunghezza:r3(L), altezza:r3(h), spessore:r3(t), sup_netta:r3(Math.max(0, L*h - ap))});
+        tot += L; n++; const key = Math.round(t*100); sp.set(key, (sp.get(key) || 0) + L);
+      });
+      out.totali_muri[fase] = {n, lunghezza:r3(tot), per_spessore:[...sp.entries()].sort((x, y) => x[0]-y[0]).map(([k, v]) => ({spessore:k/100, lunghezza:r3(v)}))};
+    });
+  });
+  refreshGW();                                                                                             // GWS torna quello della vista corrente
+  return out;
+}
+function quantitaCSV(q) {
+  const c = v => v==null || v==='' ? '' : (+v).toFixed(2).replace('.', ','), T = {F:'Finestra', PF:'Porta-finestra', P:'Porta'};
+  const rows = [['Riga', 'Fase', 'Nome', "Destinazione d'uso", 'Altezza (m)', 'Sup. pavimento (m²)', 'Sup. soffitto (m²)', 'Perimetro (m)', 'Pareti nette (m²)', 'Ambiente', 'Tipo',
+                 'Larghezza (m)', 'Altezza serramento (m)', 'Davanzale (m)', 'Lunghezza (m)', 'Spessore (m)', 'Sup. netta muro (m²)', 'Note']];
+  q.ambienti.forEach(a => {
+    rows.push(['Ambiente', a.fase, a.nome, a.du, c(a.altezza), c(a.sup_pavimento), c(a.sup_soffitto), c(a.perimetro), c(a.pareti_nette), '', '', '', '', '', '', '', '', a.nota_soffitto]);
+    a.serramenti.forEach(s => rows.push(['Serramento', a.fase, s.etichetta, '', '', '', '', '', '', a.nome, T[s.tipo] || s.tipo, c(s.larghezza), c(s.altezza), c(s.davanzale), '', '', '', '']));
+  });
+  q.muri.forEach(w => rows.push(['Muro', w.fase, w.da+'-'+w.a, '', c(w.altezza), '', '', '', '', '', w.classe, '', '', '', c(w.lunghezza), c(w.spessore), c(w.sup_netta), '']));
+  ['demo', 'nuovo'].forEach(f => { const t = q.totali_muri[f]; if (t && t.n) rows.push(['Totale muri', f, '', '', '', '', '', '', '', '', '', '', '', '', c(t.lunghezza), '', '', t.per_spessore.map(s => Math.round(s.spessore*100)+' cm: '+c(s.lunghezza)+' m').join('; ')]); });
+  return rows;
+}
+function exportQuantita() {
+  hideAllMenus();
+  const q = quantitaData();
+  if (!q.ambienti.length && !q.muri.length) { setTip('Niente da esportare: servono ambienti o muri.'); return; }
+  const base = fileBase()+'_quantita';
+  download(base+'.json', JSON.stringify(q, null, 1), 'application/json');
+  downloadCSV(base+'.csv', quantitaCSV(q));
+  setTip('Quantità esportate (formato quantita_v1): '+q.ambienti.length+(q.ambienti.length===1 ? ' ambiente' : ' ambienti')+', '+q.muri.length+(q.muri.length===1 ? ' muro' : ' muri')+' demoliti o nuovi. Il JSON è per l\'app computo, il CSV per Excel.');
 }
 // superficie commerciale, con i coefficienti Tecnoborsa gia' applicati (vedi COMM_CAT): un totale per categoria
 // (scaglione oltre i 25 mq compreso), piu' i muri classificati e il promemoria delle parti condominiali.
@@ -13051,7 +13141,7 @@ const PATH_STEPS = [
   {n:'Ambienti', t:'Pannello Base, "Ricalca ambienti": controlla e conferma. Poi tocca ogni ambiente, "Modifica ambiente", per il nome.', b:'Ricalca o disegna', fn:() => { if (state.underlay) { if (!$id('base-panel').classList.contains('show')) toggleBasePanel(); } else pathMenu('group-draw', 'btn-g-draw', 'Ambiente'); }},
   {n:'Muri', t:'Tipo dei muri: esterno, vano scala o non riscaldato, interno. Spessori standard 40 - 25 - 10 cm; i muri fucsia si confermano da Modifica, "Muri non assegnati".', b:'Spessori standard', fn:() => wpStdDialog()},
   {n:'Serramenti', t:'Inserisci, Finestra, Porta-finestra o Porta, poi tocca il muro dove va. Vanno bene generici: le misure si correggono in loco.', b:'Inserisci', fn:() => pathMenu('group-ins', 'btn-g-ins')},
-  {n:'Misure in loco', t:'Con il metro, muro per muro e in qualsiasi ordine: tocca la quota e scegli "Imposta misura". Scegli quale estremo si sposta: l\'altro resta fermo e i muri collegati seguono (gli angoli retti restano a 90).', b:'Verifica', fn:() => verifyOpen()},
+  {n:'Rilevato', t:'Tocca RIL: il disegno preparatorio non si tocca e resta tratteggiato. Con il metro tocchi due punti (anche lontani) per scrivere una quota rilevata, oppure un ambiente per le sue misure e l\'altezza, in qualsiasi ordine. Se le quote non tornano l\'app dice lo scarto. Quando tornano, "Applica al disegno".', b:'Vai al Rilevato', fn:() => { hideAllMenus(); if (!ril()) rilToggle(); }},
   {n:'Verifica', t:'Le quote non verificate e quello che manca prima di esportare; se le misure del disegno sono giuste, "Valida tutte".', b:'Verifica rilievo', fn:() => verifyOpen()},
   {n:'Restituzione', t:'Tabelle, superfici, DXF e Word da File, Esporta. Sul telefono, dopo ogni esportazione, Condividi.', b:'Esporta', fn:() => pathMenu('file-submenu', 'btn-file', 'Esporta')},
 ];
@@ -13098,8 +13188,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.61';
-const APP_NOTE = ["Asse di quota dei serramenti sistemato come in una pianta tecnica: linee di richiamo dalla faccia del muro fino oltre la linea di quota, tick a 45 gradi ben marcati agli estremi, larghezza sopra e altezza sotto con testi più grandi e più staccati dalla linea", "Il nome (es. F14) sta sulla linea di quota, oltre l'estremo dal lato con più muro libero, senza finire contro l'angolo del muro; la linea parte sempre da fuori dallo spessore del muro", "Vale a video, in PDF/JPG e nel DXF (layer QUOTE_SERRAMENTI, con richiami e tick); resta spegnibile da Vista e dalle quote da esportare. I file vecchi si aprono come prima"];
+const APP_VERSION = '2.62';
+const APP_NOTE = ["Asse dei serramenti rifatto: e' la mezzeria della finestra, della porta-finestra o della porta, una linea sottile perpendicolare al muro che parte appena dentro l'ambiente, attraversa il muro e sporge verso l'esterno. Lungo l'asse due testi, larghezza (es. 1,00) da un lato e altezza (es. 1,50) dall'altro, sempre leggibili: muro verticale = asse orizzontale, larghezza sopra e altezza sotto; muro orizzontale = asse verticale con testo ruotato, larghezza a sinistra e altezza a destra; muro obliquo = l'asse ruota con il muro", "Il nome (es. F14) sta sulla stessa linea, all'estremo esterno, staccato dai testi. Il lato esterno e' quello senza ambiente (se incerto, quello con piu' spazio libero). I testi si trascinano lungo l'asse (mai dentro il muro). Spegnibile da Vista, esce in PDF/JPG (senza sovrapposizioni) e nel DXF (layer QUOTE_SERRAMENTI); nel DXF torna il davanzale (\"dav.\") accanto al nome. I file delle versioni precedenti si aprono come prima", "Quote nette degli ambienti: tick a 45 gradi piu' grandi e marcati (a video, in PDF/JPG e nel DXF); nuova voce \"Riporta le quote nette al loro posto\" nel menu dell'ambiente, quando ne hai spostata una", "I lati degli ambienti sotto i 30 cm non hanno la quota netta e ora si segnalano: avviso in basso nella barra di stato e nella frase che compare toccando l'ambiente", "Nuovo File > Esporta quantita' (JSON e CSV): per ogni ambiente e fase (esistente, demolito, nuovo) nome, destinazione d'uso, altezza, superficie di pavimento e soffitto, perimetro, pareti nette e serramenti (etichetta, tipo, larghezza, altezza, davanzale); totali per fase dei metri di muri demoliti e nuovi con spessore e lunghezza. E' il file che leggera' l'app per il computo", "Percorso guidato: il passo 5 ora porta al Rilevato (quote rilevate, scarti, Applica al disegno)"];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
