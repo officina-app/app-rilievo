@@ -18,7 +18,7 @@
     * { margin:0; padding:0; box-sizing:border-box; }
     body { background:#1a1a2e; color:#eee; font-family:Calibri,Carlito,Arial,sans-serif; overflow:hidden; height:100vh; height:var(--vh,100vh); width:100vw; }
     /* niente selezione del testo con la pressione lunga solo dove si disegna e sui comandi: sul resto della pagina (campi, finestre) tutto normale */
-    #canvas, #imp-canvas, #toolbar, #statusbar, #menu-tab, #hand-btn, #mag-btn, #help-btn, #leg-btn, #exp-bar, #imp-bar, .floating-menu, #info-tip, .fab, .tool-btn, .menu-item, #sel-bar
+    #canvas, #imp-canvas, #toolbar, #statusbar, #menu-tab, #hand-btn, #mag-btn, #help-btn, #exp-bar, #imp-bar, .floating-menu, #info-tip, .fab, .tool-btn, .menu-item, #sel-bar
       { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 
     #toolbar {
@@ -176,8 +176,6 @@
       background:rgba(22,33,62,.96); border:1px solid #4a9eff; border-radius:10px; padding:4px 6px; box-shadow:0 4px 14px rgba(0,0,0,.5); font-size:13px; color:#ddd; }
     #sel-bar button { background:#0f3460; color:#eee; border:1px solid #1a4a7a; border-radius:6px; padding:6px 9px; font-size:13px; cursor:pointer; white-space:nowrap; }
     #sel-bar button.on  { background:#1a6a3a; border-color:#2a9a5a; }
-    #wp-bar { position:fixed; left:var(--tb-w,0px); right:0; bottom:calc(28px + var(--tb-h,0px)); z-index:156; display:none; align-items:center; gap:6px; flex-wrap:wrap; background:rgba(22,33,62,.97); border-top:1px solid #ffe066; padding:7px 8px; font-size:13px; color:#ffe066; }
-    #wp-bar button { background:#0f3460; color:#eee; border:2px solid #1a4a7a; border-radius:8px; padding:10px 9px; font-size:14px; cursor:pointer; white-space:nowrap; }
     #sel-bar button.del { background:#e94560; border-color:#e94560; }
     #selb-n { padding:0 4px; color:#ffe066; white-space:nowrap; }
     #paste-pop { position:fixed; left:0; top:0; z-index:165; display:none; align-items:center; gap:4px; background:rgba(22,33,62,.96); border:1px solid #4a9eff; border-radius:10px; padding:4px 6px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
@@ -283,10 +281,9 @@
     #menu-tab { z-index:172 !important; }
     body.opstrip #menu-tab { bottom:calc(36px + 104px); }
     body:not(.bm) #toolbar.hidden ~ #oppanel, body:not(.bm):has(#toolbar.hidden) #oppanel { top:52px; }
-    /* 2.48: rilievo in loco */
+    /* 2.63: pulsante RIL e barra in basso (#loco-bar) del Rilevato */
     #btn-loco .ic { font-size:12px; font-weight:bold; }
     #btn-loco.on { background:#1a6a3a; border-color:#5ef38c; }
-    body.loco #canvas { box-shadow:inset 0 0 0 3px #5ef38c; }
     body.ril #canvas { box-shadow:inset 0 0 0 3px #5ef38c; }
     body.ril #info-tip { bottom:calc(36px + var(--loco-h,0px) + var(--tb-h,0px)); }
     body.ril #sb-view { color:#5ef38c; font-weight:bold; }
@@ -298,11 +295,9 @@
     #loco-bar button.ok { background:#1a6a3a; border-color:#2a9a5a; color:#fff; }
     #loco-bar button:disabled { opacity:.45; }
     #loco-bar input { width:118px; height:48px; font-size:20px; text-align:right; border-radius:8px; border:1px solid #4a9eff; background:#0f3460; color:#fff; padding:0 8px; flex:none; }
-    #loco-bar input.lk { border-color:#5ef38c; background:#123a2a; }
     #loco-bar #lb-pos { color:#ffe066; white-space:nowrap; }
     body.opstrip #loco-bar { bottom:calc(30px + 104px + var(--tb-h,0px)); }
-    body.loco #info-tip { bottom:calc(36px + var(--loco-h,0px) + var(--tb-h,0px)); }
-    @media (min-width:760px) { #loco-bar { left:auto; right:12px; width:440px; bottom:40px; border:2px solid #5ef38c; border-radius:10px; } body.loco #info-tip { bottom:calc(36px + var(--tb-h,0px)); } }
+    @media (min-width:760px) { #loco-bar { left:auto; right:12px; width:440px; bottom:40px; border:2px solid #5ef38c; border-radius:10px; } }
     #selx-pop { flex-direction:column; gap:4px; padding:4px; min-width:200px; border-color:#4a9eff; }
     #selx-pop .sx-h { font-size:12px; color:#9fb3d1; padding:4px 8px 0; }
     #selx-pop button { min-height:48px; padding:0 14px; text-align:left; font-size:16px; color:#fff; background:#0f3460; border:1px solid #1a5a9a; border-radius:8px; cursor:pointer; }
@@ -347,10 +342,9 @@
 <div id="group-draw" class="floating-menu">
   <div class="menu-item tool-item" id="ti-wall" onclick="pickTool('wall')"><span class="ti">▭</span><span class="tt"><b>Muro</b><small>Traccia i muri, un vertice dopo l'altro</small></span></div>
   <div class="menu-item tool-item" id="ti-room" onclick="pickTool('room')"><span class="ti">⬚</span><span class="tt"><b>Stanza rettangolare</b><small>Trascina un rettangolo: 4 muri e l'ambiente in un colpo</small></span></div>
-  <div class="menu-item tool-item" id="ti-roompoly" onclick="pickTool('roompoly')"><span class="ti">⬠</span><span class="tt"><b>Stanza poligonale</b><small>Tocca i vertici uno per uno e chiudi sul primo: l'ambiente con i suoi muri esterni</small></span></div>
-  <div class="menu-item tool-item" id="ti-wstd" onclick="wpStdDialog()"><span class="ti">▥</span><span class="tt"><b>Spessori standard</b><small>Muri esterni e tramezze, una volta per tutto il rilievo</small></span></div>
+  <div class="menu-item tool-item" id="ti-roompoly" onclick="pickTool('roompoly')"><span class="ti">⬠</span><span class="tt"><b>Stanza poligonale</b><small>Con i muri: tocca i vertici uno per uno e chiudi sul primo, nascono l'ambiente e i suoi muri esterni</small></span></div>
   <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Ambiente</div><div class="grp-b">
-    <div class="menu-item tool-item" id="ti-roompts" onclick="pickTool('roompts')"><span class="ti">⬠</span><span class="tt"><b>Ambiente da punti</b><small>Tocca i vertici in ordine: nel Progetto, per le stanze unite</small></span></div>
+    <div class="menu-item tool-item" id="ti-roompts" onclick="pickTool('roompts')"><span class="ti">⬠</span><span class="tt"><b>Ambiente da punti</b><small>Senza muri, su punti che ci sono già: tocca i vertici in ordine (nel Progetto, per le stanze unite)</small></span></div>
     <div class="menu-item tool-item" id="ti-boundary" onclick="pickTool('boundary')"><span class="ti">⬚</span><span class="tt"><b>Ambiente da area</b><small>Tocca dentro un'area chiusa da muri: il contorno lo trova l'app</small></span></div>
   </div></div>
   <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Punti e linee</div><div class="grp-b">
@@ -389,15 +383,13 @@
   </div></div>
   <div class="menu-item" onclick="hideAllMenus(); opTableOpen()">▦ Tabella serramenti<small class="md">Tutte le bucature in una schermata: misure, tipo e nome modificabili</small></div>
   <div class="menu-item" onclick="hideAllMenus(); toggleMulti()">➕ Selezione multipla<small class="md">Ogni tocco aggiunge o toglie un elemento</small></div>
-  <div class="menu-item danger" id="ed-deltemp" onclick="deleteAllTemp()">🗑 Cancella disegni temporanei<small class="md">In una volta tutte le linee di costruzione e le quote temporanee</small></div>
-  <div class="menu-item danger" id="ed-delmis" onclick="deleteAllMisure()">🗑 Cancella le quote temporanee<small class="md">Tutte le misure fatte con Misura</small></div>
-  <div class="menu-item danger" id="ed-delcostr" onclick="deleteAllCostr()">🗑 Cancella le linee di costruzione<small class="md">Tutte le linee, i cerchi e i quadrati di appoggio</small></div>
+  <div class="menu-item danger" id="ed-deltemp" onclick="deleteAllTemp()">🗑 Cancella disegni temporanei<small class="md">Quote temporanee e linee di costruzione: scegli quali togliere</small></div>
 </div>
 <div id="group-view" class="floating-menu">
   <div class="menu-item" id="vw-thk" onclick="toggleThkQ(); updateViewMenu()"><span class="ck">☑</span> Quote dello spessore dei muri<small class="md">Spessore generato in automatico</small></div>
-  <div class="menu-item" id="vw-qint" onclick="toggleVista('qint')"><span class="ck">☑</span> Quote interne dei muri<small class="md">Le lunghezze dei muri, da convalidare in loco</small></div>
+  <div class="menu-item" id="vw-qint" onclick="toggleVista('qint')"><span class="ck">☑</span> Lunghezze dei muri<small class="md">La quota della lunghezza di ogni muro, da convalidare in loco</small></div>
   <div class="menu-item" id="vw-qop" onclick="toggleVista('qop')"><span class="ck">☑</span> Quote dei serramenti<small class="md">Asse con larghezza sopra e altezza sotto, col nome allineato</small></div>
-  <div class="menu-item" id="vw-qamb" onclick="toggleVista('qamb')"><span class="ck">☑</span> Quote nette degli ambienti<small class="md">Larghezza e profondità tra le facce interne dei muri</small></div>
+  <div class="menu-item" id="vw-qamb" onclick="toggleVista('qamb')"><span class="ck">☑</span> Misure nette delle stanze<small class="md">Larghezza e profondità tra le facce interne dei muri</small></div>
   <div class="menu-item" id="vw-pts" onclick="toggleVista('pts')"><span class="ck">☑</span> Punti<small class="md">Restano visibili quelli selezionati o in uso</small></div>
   <div class="menu-item" id="vw-mis" onclick="toggleVista('mis')"><span class="ck">☑</span> Quote temporanee<small class="md">Le misure fatte con Misura</small></div>
   <div class="menu-item" id="vw-costr" onclick="toggleVista('costr')"><span class="ck">☑</span> Linee di costruzione<small class="md">Linee, cerchi e quadrati di appoggio: non escono in PDF, JPG e DXF</small></div>
@@ -424,6 +416,7 @@
   </div></div>
   <div class="menu-item" id="fm-path" onclick="pathToggle()"><span class="ck">☐</span> Percorso guidato<small class="md">Barra con i passi del rilievo, dalla base alla restituzione: facoltativa, si spegne quando vuoi</small></div>
   <div class="menu-item" id="fm-meta" onclick="metaDialog()">🏷 Dati del rilievo<small class="md">Indirizzo, catasto, committente e tecnico: vanno nel cartiglio e nel nome dei file</small></div>
+  <div class="menu-item" id="fm-wstd" onclick="wpStdDialog()">▥ Spessori standard<small class="md">Muri esterni, tramezze e vano scala proposti dall'app, una volta per tutto il rilievo</small></div>
   <div class="menu-item" id="fm-verify" onclick="verifyOpen()">✅ Verifica rilievo<small class="md">Cosa manca prima di esportare</small></div>
   <div class="menu-item" id="fm-vtable" onclick="lkTableOpen()">🔒 Misure validate<small class="md">Tabella delle misure inserite e bloccate, con data e origine; si esporta in CSV</small></div>
   <div class="menu-item" id="fm-pamb" onclick="pvPanel()">🏠 Ambienti del progetto<small class="md">Perimetri chiusi senza ambiente, provenienza dallo stato di fatto, superficie e destinazione d'uso</small></div>
@@ -613,7 +606,6 @@
 <div id="leg-box"></div>
 <div id="guide-card"></div>
 <button id="move-base-btn"  class="fab" onclick="toggleMoveBase()"      style="bottom:calc(144px + var(--tb-h,0px));background:#1a6a3a;border:1px solid #2a9a5a">✥ Base in spostamento - tocca per finire</button>
-<div id="wp-bar"></div>
 <div id="loco-bar"></div>
 <div id="wr-bar"></div>
 <div id="selx-pop" class="floating-menu"></div>
@@ -642,7 +634,7 @@
   <span id="sb-segments">Linee: 0</span>
   <span id="sb-valid" onclick="lkTableOpen()" style="cursor:pointer" title="Tabella delle misure validate">Misure validate: 0/0</span>
   <span id="sb-dubbi" style="display:none;color:#ff4fd8;cursor:pointer" title="Seleziona i muri non assegnati (fucsia tratteggiati)" onclick="selectDubbi()"></span>
-  <span id="sb-qcorte" style="display:none;color:#ffb347" title="Lati degli ambienti più corti di 30 cm: la quota netta non c'è (Vista, Quote nette degli ambienti)"></span>
+  <span id="sb-qcorte" style="display:none;color:#ffb347" title="Lati degli ambienti più corti di 30 cm: la quota netta non c'è (Vista, Misure nette delle stanze)"></span>
   <span id="sb-ambienti">Ambienti: 0</span>
   <span id="sb-coords">X:0.00 Y:0.00</span>
   <span id="sb-zoom">Zoom: 100%</span>
@@ -663,18 +655,27 @@
 //  Coordinate mondo in METRI. Y positiva verso l'alto.
 // ═══════════════════════════════════════════════════════════
 
-const COARSE       = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);   // schermo a dito (telefono): bersagli piu' larghi
+// 2.63: TELEFONO = il puntatore principale e' il dito (telefono, tablet), letto all'avvio: decide layout, memoria e finestra Condividi.
+// COARSE = l'ultimo tocco e' col dito o la penna: bersagli piu' larghi. Parte da TELEFONO e lo aggiorna ogni pointerdown (setCoarse, eventi puntatore).
+const TELEFONO     = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+let COARSE         = TELEFONO;
 const SNAP_STEP    = 5;      // passo dell'angolo guidato (gradi)
 const SNAP_TOL_FINE = 1;   // tolleranza attorno ai passi da 5 gradi
 const SNAP_TOL_STRONG = 2;   // tolleranza attorno agli angoli notevoli (multipli di 15) e a quelli ortogonali ai muri vicini
 let magnetOn = true;       // calamita (angoli, ortogonali, allineamenti, angoli della base): si spegne col pulsante 🧲 e resta com'e' alla riapertura
 try { if (localStorage.getItem('app_rilievo_magnete')==='0') magnetOn = false; } catch (e) {}
-const SNAP_PT_PX   = COARSE ? 24 : 16;     // raggio in px per l'aggancio ai punti esistenti
-const HIT_HANDLE_PX = COARSE ? 24 : 14;    // maniglie di scale e serramenti, scelta delle intersezioni
-const HIT_PT_PX    = COARSE ? 24 : 15;
+// 2.63: raggi di presa (px) dal tipo dell'ultimo tocco: li riscrive setCoarse
+let SNAP_PT_PX, HIT_HANDLE_PX, HIT_PT_PX, HIT_SEG_PX, CLICK_SLOP;
+function setCoarse(v) {
+  COARSE = !!v;
+  SNAP_PT_PX    = COARSE ? 24 : 16;     // aggancio ai punti esistenti
+  HIT_HANDLE_PX = COARSE ? 24 : 14;     // maniglie di scale e serramenti, scelta delle intersezioni
+  HIT_PT_PX     = COARSE ? 24 : 15;
+  HIT_SEG_PX    = COARSE ? 20 : 12;
+  CLICK_SLOP    = COARSE ? 12 : 6;      // px sotto i quali un drag conta come click
+}
+setCoarse(COARSE);
 const HIT_PT_GRAB  = 30;                  // 2.55: col dito, per prendere e trascinare un punto basta toccare entro 30 px (il tocco semplice seleziona come prima)
-const HIT_SEG_PX   = COARSE ? 20 : 12;
-const CLICK_SLOP   = COARSE ? 12 : 6;      // px sotto i quali un drag conta come click
 const AMB_COLORS   = ['#3a6a4a','#3a4a7a','#6a3a4a','#5a5a2a','#4a3a6a','#2a5a5a','#6a4a2a','#2a3a6a'];
 const STORAGE_KEY  = 'app_rilievo_v2';
 const PILASTRI_STD = ['20x20','25x25','30x30','30x40','40x40','20x40'];
@@ -1002,7 +1003,7 @@ function voltaDialog(k) {
 function voltaQuoteTargets() {
   if (PRINT || !state.sel || state.sel.kind!=='ambiente') return [];
   const am = state.ambienti[state.sel.idx], V = voltaInfo(am); if (!V || !V.ok) return [];
-  const n = am.indices.length, out = [];
+  const out = [];
   V.quote.forEach(j => { const p = V.pts ? V.pts[j] : state.points[am.indices[j]]; if (p) out.push({k:state.sel.idx, j, p, z:am.volta.z[j]}); });
   out.push({k:state.sel.idx, j:-1, p:null, z:am.volta.zc, chiave:true});
   return out;
@@ -1150,13 +1151,43 @@ function hitAmbLabel(sx, sy) {
   return null;
 }
 
+// ═══ STILE DELLE QUOTE (2.63) ═══
+// Una sola tabella per quote nette (amb) e asse dei serramenti (ax): v = video (px), p = stampa (mm), d = DXF (metri). La geometria e' una sola
+// per tipo, in metri (ambQuotes, opAxisGeo); i pittori del canvas (drawAmbQuotes, opAxisDraw) e del DXF (exportDXFRun) prendono le misure da qui.
+// amb: lw linea, dot raggio del puntino, ld richiamo dal vertice, fs corpo del testo, tg respiro testo-linea, th altezza e tp margine dell'ingombro del testo.
+// ax: gap respiro testi-linea, fs corpo, inn quanto la linea entra nell'ambiente oltre la faccia, g1 testi dalla faccia, g2 respiro dopo i testi,
+// gn nome dai testi (nel DXF anche davanzale dal nome), lw linea, st passo di spostamento dei testi in stampa.
+const QSTY = {
+  amb: {v:{lw:1, dot:2.5, ld:0.8, fs:10, tg:2, th:11, tp:1},
+        p:{lw:0.13, dot:0.5, ld:0.1, fs:1.8, tg:2*PRINT_U/PX_MM, th:2, tp:PRINT_U/PX_MM},
+        d:{dot:0.025, fs:0.09, tg:0.02}},
+  ax:  {v:{gap:3, fs:13, inn:8, g1:6, g2:6, gn:10, lw:1, st:24},
+        p:{gap:0.8, fs:2.5, inn:1.5, g1:1.2, g2:1.2, gn:2.2, lw:0.15, st:6},
+        d:{gap:0.04, fs:0.11, inn:0.05, g1:0.06, g2:0.06, gn:0.08}},
+};
+function qSty(kind, dxf) {                                   // misure del mezzo: DXF in metri, canvas in px (in stampa i mm convertiti in px)
+  const t = QSTY[kind]; if (dxf) return t.d; if (!PRINT) return t.v;
+  const o = {}; for (const k in t.p) o[k] = t.p[k]*PX_MM; return o;
+}
+function qFont(px, bold) { return (bold ? 'bold ' : '')+(PRINT ? px.toFixed(2) : px)+'px Calibri, Carlito, Arial, sans-serif'; }
+
 // ═══ QUOTE NETTE DEGLI AMBIENTI (2.60) ═══
 // Dentro ogni ambiente, tra le facce interne dei muri (il poligono dell'ambiente E' il netto): rettangolo = due quote (larghezza e profondita');
 // ambiente irregolare = una quota per lato lungo (>= 30 cm) e per sporgenza (i lati paralleli e uguali contano una volta). Solo nette, niente catena
-// con gli spessori. Linea parallela al lato, spostata dentro di 12-30 cm, tick obliqui agli estremi e testo sopra la linea. Spostabili a mano: lo
-// scostamento (metri) sta in am.qd[chiave] (dato facoltativo). Si spengono da Vista e dalla casella "Quote nette degli ambienti" all'esportazione.
-function ambQuotes(am) {                                     // [{key, a, b, L}] in coordinate mondo; a-b e' la linea gia' spostata dentro (e dall'eventuale scostamento a mano)
-  const out = [], pts = am.indices.map((pi, j) => { const p = state.points[pi]; return p ? {x:p.x, y:p.y, j} : null; }).filter(Boolean);
+// con gli spessori. Linea parallela al lato, a 20 cm dalla faccia (2.63), puntino pieno agli estremi e testo sopra la linea. Spostabili a mano: lo
+// spostamento sta in am.qd[chiave] (dato facoltativo). Si spengono da Vista e dalla casella "Misure nette delle stanze" all'esportazione.
+// 2.63: estremi = incroci della linea con le facce dei lati accanto; il numero e' la lunghezza del lato (D2). Vertice rientrante, lato accanto troppo
+// corto o quasi in fila (D12), linea fuori dalla faccia: puntino sul prolungamento della faccia (o in perpendicolare allo spigolo) e richiamo sottile.
+// Spostamento a mano (D14) = {d distanza della linea dalla faccia in metri, negativa = fuori dall'ambiente; t scorrimento del testo lungo il lato};
+// i vettori {x,y} delle 2.60-2.62 valgono d = distanza di allora (12-30 cm) + parte perpendicolare, t = parte lungo il lato (ambQdMigrate).
+// Chiave = 'p' + nome del punto da cui parte il lato; 'e' + posizione nell'anello = progetti 2.60-2.62 (lettura di riserva, ambQdMigrate).
+const AMBQ_IN = 0.20, AMBQ_TX = 0.15;                        // 2.63 (D13): distanza di partenza dalla faccia; quanto il testo puo' uscire dalla linea (m)
+function ambQuotes(am, ex, P) {                              // 2.63: [{key, okey, a, b, L, n, u, s, t, hand, dep, ld, c, d, up}] in metri: a e b puntini, L lunghezza del lato,
+                                                             // n normale verso l'interno, u direzione del lato, s distanza della linea dal lato, t scorrimento del testo, hand spostata
+                                                             // a mano, dep profondita' dell'ambiente dal lato, ld richiami [vertice, puntino], c centro del testo, d direzione di lettura,
+                                                             // up lato del testo. ex = {chiave: metri in piu' verso l'interno} (stampa: di norma PLAY.aq), P = punti (di norma state.points)
+  const PP = P || state.points;
+  const out = [], pts = am.indices.map((pi, j) => { const p = PP[pi]; return p ? {x:p.x, y:p.y, j, lb:p.label} : null; }).filter(Boolean);
   if (pts.length < 3) return out;
   const ring = pts.filter((p, k) => {                        // solo i vertici d'angolo: un punto in mezzo a un lato non lo spezza
     const a = pts[(k+pts.length-1)%pts.length], b = pts[(k+1)%pts.length], ux = p.x-a.x, uy = p.y-a.y, vx = b.x-p.x, vy = b.y-p.y, l = Math.hypot(ux, uy)*Math.hypot(vx, vy);
@@ -1175,50 +1206,95 @@ function ambQuotes(am) {                                     // [{key, a, b, L}]
     keep.push(e);
   });
   out.short = short;
-  const xs = ring.map(p => p.x), ys = ring.map(p => p.y), ins = Math.max(0.12, Math.min(0.30, 0.2*Math.min(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys))));
+  const xs = ring.map(p => p.x), ys = ring.map(p => p.y), ins0 = Math.max(0.12, Math.min(0.30, 0.2*Math.min(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys))));     // distanza delle 2.60-2.62 (per leggere i loro spostamenti)
+  const qd = am.qd || {}, xa = ex!==undefined ? ex : (PRINT && PLAY && PLAY.aq ? PLAY.aq.get(am) : null);
   keep.forEach(e => {
-    const nx = sg > 0 ? -e.uy : e.uy, ny = sg > 0 ? e.ux : -e.ux, key = 'e'+e.p.j, o = (am.qd && am.qd[key]) || {x:0, y:0};
-    out.push({key, L:e.L, a:{x:e.p.x+nx*ins+o.x, y:e.p.y+ny*ins+o.y}, b:{x:e.q.x+nx*ins+o.x, y:e.q.y+ny*ins+o.y}});
+    const k = E.indexOf(e), f0 = E[(k+n-1)%n], f1 = E[(k+1)%n], nx = sg > 0 ? -e.uy : e.uy, ny = sg > 0 ? e.ux : -e.ux;
+    const okey = 'e'+e.p.j, key = e.p.lb ? 'p'+e.p.lb : okey, o = qd[key] || qd[okey], hand = !!o;      // 2.63: chiave dal punto, riserva sulla posizione (2.60-2.62)
+    let s = AMBQ_IN, t = 0;                                                                                // 2.63 (D13): 20 cm dalla faccia per tutte
+    if (hand && typeof o.d==='number') { s = o.d; t = +o.t || 0; }                                         // 2.63 (D14): spostata a mano, senza limiti
+    else if (hand) { const ox = +o.x || 0, oy = +o.y || 0; s = ins0 + ox*nx + oy*ny; t = ox*e.ux + oy*e.uy; }      // vettore 2.60-2.62: parte perpendicolare e parte lungo il lato
+    else if (xa && xa[key]) s += xa[key];                                                                  // stampa: spostata verso l'interno perche' non si accavalli (layoutPrint)
+    if (!isFinite(s)) s = AMBQ_IN; if (!isFinite(t)) t = 0;
+    const ld = [];
+    const end = (V, f, wx, wy, bx, by) => {  // estremo sulla retta del lato accanto f, che parte dal vertice V con direzione w; b = verso il resto del lato quotato
+      const sn = nx*wx + ny*wy, tf = Math.abs(sn) > 1e-9 ? s/sn : null, onF = tf!==null && tf >= -1e-9 && tf <= f.L + 1e-9;      // incrocio sulla faccia vera del lato accanto
+      const flat = Math.abs(sn) < 0.5 && wx*bx + wy*by < 0;                                                // 2.63 (D12): lato accanto quasi in fila, l'incrocio cadrebbe oltre il lato quotato
+      const use = tf!==null && !flat && (onF || Math.abs(sn) >= 0.5);                                      // altrimenti prolungamento della faccia (angoli da 30 a 150 gradi)
+      const Q = use ? {x:V.x+wx*tf, y:V.y+wy*tf} : {x:V.x+nx*s, y:V.y+ny*s};                               // o in perpendicolare allo spigolo
+      if (!(use && onF) && Math.hypot(Q.x-V.x, Q.y-V.y) > 1e-6) ld.push([{x:V.x, y:V.y}, Q]);              // D1: richiamo sottile dal vertice al puntino
+      return Q;
+    };
+    let a = end(e.p, f0, -f0.ux, -f0.uy, e.ux, e.uy), b = end(e.q, f1, f1.ux, f1.uy, -e.ux, -e.uy);
+    let pa = (a.x-e.p.x)*e.ux + (a.y-e.p.y)*e.uy, pb = e.L + (b.x-e.q.x)*e.ux + (b.y-e.q.y)*e.uy;           // posizione dei puntini lungo il lato (da e.p)
+    if (pb - pa < 0.05) {                    // facce accanto che si chiudono prima della linea: estremi in perpendicolare ai vertici, con richiamo
+      a = {x:e.p.x+nx*s, y:e.p.y+ny*s}; b = {x:e.q.x+nx*s, y:e.q.y+ny*s}; pa = 0; pb = e.L;
+      ld.length = 0; if (Math.abs(s) > 1e-6) ld.push([{x:e.p.x, y:e.p.y}, a], [{x:e.q.x, y:e.q.y}, b]);
+    }
+    const L = e.L;                           // 2.63 (D2): il numero e' la lunghezza del lato (faccia interna, spigolo-spigolo), non la distanza tra i puntini
+    const hl = (pb-pa)/2 + AMBQ_TX, tt = Math.max(-hl, Math.min(hl, t)), pc = (pa+pb)/2 + tt;              // 2.63 (D14): il testo scorre sulla linea, poco oltre i puntini
+    const dep = ring.reduce((m, p) => Math.max(m, (p.x-e.p.x)*nx + (p.y-e.p.y)*ny), 0);
+    let dx = e.ux, dy = e.uy; if (dx < -1e-9 || (Math.abs(dx) < 1e-9 && dy < 0)) { dx = -dx; dy = -dy; }          // direzione di lettura (mai capovolta)
+    out.push({key, okey, a, b, L, n:{x:nx, y:ny}, u:{x:e.ux, y:e.uy}, s, t:tt, hand, dep, ld, c:{x:e.p.x+e.ux*pc+nx*s, y:e.p.y+e.uy*pc+ny*s}, d:{x:dx, y:dy}, up:{x:-dy, y:dx}});
   });
   return out;
 }
-function ambQuoteGeom(q) {                                   // la stessa quota sullo schermo, con la direzione di lettura (mai capovolta)
-  const a = w2s(q.a.x, q.a.y), b = w2s(q.b.x, q.b.y); let rx = b.x-a.x, ry = b.y-a.y; const L = Math.hypot(rx, ry); if (L < 4) return null;
+// 2.63: quote nette spostate dei progetti 2.60-2.62 e delle prove 2.63: chiavi 'e' + posizione nell'anello -> 'p' + nome del punto, vettori {x,y} -> {d, t}.
+// Va chiamata sul progetto appena letto, quando le posizioni sono ancora quelle del salvataggio (pts = punti di quel progetto)
+function ambQdMigrate(am, pts) {
+  const qd = am && am.qd; if (!qd || !Array.isArray(am.indices) || !Array.isArray(pts)) return;
+  Object.keys(qd).forEach(k => {
+    const m = /^e(\d+)$/.exec(k), p = m && pts[am.indices[+m[1]]]; if (!p || !p.label) return;
+    if (!qd['p'+p.label]) qd['p'+p.label] = qd[k];
+    delete qd[k];
+  });
+  if (Object.values(qd).every(v => !v || typeof v.d==='number')) return;
+  ambQuotes(am, null, pts).forEach(q => {                    // le quote trascinate fuori restano fuori: d e t dalla geometria del salvataggio
+    const v = qd[q.key]; if (v && typeof v.d!=='number') qd[q.key] = {d:Math.round(q.s*1000)/1000, t:Math.round(q.t*1000)/1000};
+  });
+}
+function ambQuoteGeom(q) {                                   // la stessa quota sullo schermo, con la direzione di lettura (mai capovolta); cx, cy = centro del testo
+  const a = w2s(q.a.x, q.a.y), b = w2s(q.b.x, q.b.y), c = w2s(q.c.x, q.c.y); let rx = b.x-a.x, ry = b.y-a.y; const L = Math.hypot(rx, ry); if (L < 4) return null;
   rx /= L; ry /= L; if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry > 0)) { rx = -rx; ry = -ry; }
-  return {L, rx, ry, cx:(a.x+b.x)/2, cy:(a.y+b.y)/2, ang:Math.atan2(ry, rx), txt:num(q.L), a, b};
+  return {L, rx, ry, cx:c.x, cy:c.y, ang:Math.atan2(ry, rx), txt:num(q.L), a, b};
 }
 function ambQuoteTextBox(g) {                                // ingombro (schermo) del testo sopra la linea
-  ctx.font = prFont(10, 1.8); const w = ctx.measureText(g.txt).width/2 + prU(1), hi = (PRINT ? 2*PX_MM : 11) + prU(2), xs = [], ys = [];
-  [[-w,-hi],[w,-hi],[w,prU(1)],[-w,prU(1)]].forEach(([lx, ly]) => { xs.push(g.cx + lx*g.rx - ly*g.ry); ys.push(g.cy + lx*g.ry + ly*g.rx); });
+  const k = qSty('amb');                                     // 2.63: misure dalla tabella di stile
+  ctx.font = qFont(k.fs); const w = ctx.measureText(g.txt).width/2 + k.tp, hi = k.th + k.tg, xs = [], ys = [];
+  [[-w,-hi],[w,-hi],[w,k.tp],[-w,k.tp]].forEach(([lx, ly]) => { xs.push(g.cx + lx*g.rx - ly*g.ry); ys.push(g.cy + lx*g.ry + ly*g.rx); });
   return {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys)};
 }
-function drawAmbQuotes() {
+function drawAmbQuotes() {                                   // pittore del canvas (video e stampa): geometria di ambQuotes, misure di qSty
   if (!xqOn('qamb', SHOWQAMB)) return;
+  const k = qSty('amb');
   state.ambienti.forEach(am => {
     if (!live(am)) return;
     ambQuotes(am).forEach(q => {
       const g = ambQuoteGeom(q); if (!g) return;
-      const h = g.L/2, tk = PRINT ? 1.2*PX_MM : 4;                                                     // 2.62: tick a 45 gradi piu' grandi e marcati
-      ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.ang); ctx.setLineDash([]);
-      ctx.strokeStyle = ctx.fillStyle = C.ambVol; ctx.lineWidth = prLw(1, 0.13);
-      ctx.beginPath(); ctx.moveTo(-h, 0); ctx.lineTo(h, 0); ctx.stroke();
-      ctx.lineWidth = prLw(2.2, 0.35); ctx.beginPath();
-      [-h, h].forEach(x => { ctx.moveTo(x-tk, tk); ctx.lineTo(x+tk, -tk); });                          // tick obliqui
-      ctx.stroke();
-      ctx.font = prFont(10, 1.8); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; haloText(g.txt, 0, -prU(2));      // testo sopra la linea
+      ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = ctx.fillStyle = C.ambVol;
+      if (q.ld.length) {                                                                                 // 2.63: richiamo sottile dal vertice al puntino (D1)
+        ctx.lineWidth = k.ld; ctx.beginPath();
+        q.ld.forEach(([V, P]) => { const v = w2s(V.x, V.y), p = w2s(P.x, P.y); ctx.moveTo(v.x, v.y); ctx.lineTo(p.x, p.y); });
+        ctx.stroke();
+      }
+      ctx.lineWidth = k.lw; ctx.beginPath(); ctx.moveTo(g.a.x, g.a.y); ctx.lineTo(g.b.x, g.b.y); ctx.stroke();
+      ctx.beginPath(); [g.a, g.b].forEach(p => { ctx.moveTo(p.x+k.dot, p.y); ctx.arc(p.x, p.y, k.dot, 0, 2*Math.PI); }); ctx.fill();     // 2.63: puntini pieni sulla faccia dei muri
+      ctx.translate(g.cx, g.cy); ctx.rotate(g.ang);
+      ctx.font = qFont(k.fs); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; haloText(g.txt, 0, -k.tg);      // testo sopra la linea
       ctx.restore();
     });
   });
 }
-function hitAmbQuota(sx, sy) {                               // {k, key} della quota sotto il dito (solo se visibili)
+function hitAmbQuota(sx, sy) {                               // {k, key, g, q} della quota sotto il dito (solo se visibili)
   if (!xqOn('qamb', SHOWQAMB)) return null;
   for (let k=state.ambienti.length-1; k>=0; k--) {
     const am = state.ambienti[k]; if (!live(am)) continue;
     const qs = ambQuotes(am);
     for (let j=0; j<qs.length; j++) {
       const g = ambQuoteGeom(qs[j]); if (!g) continue;
-      const dx = sx-g.cx, dy = sy-g.cy, lx = dx*g.rx + dy*g.ry, ly = -dx*g.ry + dy*g.rx;
-      if (Math.abs(lx) <= Math.max(g.L/2, 26) && ly >= -17 && ly <= 8) return {k, key:qs[j].key, g};
+      const mx = (g.a.x+g.b.x)/2, my = (g.a.y+g.b.y)/2, dx = sx-mx, dy = sy-my, lx = dx*g.rx + dy*g.ry, ly = -dx*g.ry + dy*g.rx;
+      const tl = (g.cx-mx)*g.rx + (g.cy-my)*g.ry;                                                     // 2.63 (D14): il testo puo' essere scorso lungo la linea
+      if (lx >= Math.min(-g.L/2, tl-26) && lx <= Math.max(g.L/2, tl+26) && ly >= -(COARSE ? 25 : 17) && ly <= 8) return {k, key:qs[j].key, g, q:qs[j]};       // 2.63: q serve al trascinamento (normale, lato, distanza); col dito fascia piu' larga dal lato del testo
     }
   }
   return null;
@@ -1278,8 +1354,7 @@ function lkUnlockAsk(si, then) {                                 // un muro vali
   }, () => draw());
   dlgButtons('Sblocca e modifica', "Lascia com'è");
 }
-function lkWarnThen(go) {                                        // convalidare misure del disegno fuori da In loco: avviso (Non mostrare piu' ricordato nel browser)
-  if (locoOn()) { go(); return; }
+function lkWarnThen(go) {                                        // 2.63: convalidare misure del disegno: avviso (Non mostrare piu' ricordato nel browser)
   let skip = null; try { skip = localStorage.getItem('app_rilievo_valida_avviso'); } catch (e) {}
   if (skip==='0') { go(); return; }
   const save = () => { const c = $id('dlg_nm'); if (c && c.checked) try { localStorage.setItem('app_rilievo_valida_avviso', '0'); } catch (e) {} };
@@ -1301,7 +1376,7 @@ function lkRows() {
 }
 function lkTableOpen() {
   hideAllMenus(); const rows = lkRows(), nb = rows.filter(r => r.st==='bloccato').length;
-  askDialog('Misure validate', [], rows.length ? nb+' bloccate su '+rows.length+'. Tocca una riga per vederla sul disegno. Una misura bloccata non cambia con nessuna operazione, finché non la sblocchi tu.' : 'Nessuna misura validata. Si valida da Imposta misura, dalla scheda In loco o con "Valida così com\'è" sul menu di una quota.', null);
+  askDialog('Misure validate', [], rows.length ? nb+' bloccate su '+rows.length+'. Tocca una riga per vederla sul disegno. Una misura bloccata non cambia con nessuna operazione, finché non la sblocchi tu.' : 'Nessuna misura validata. Si valida da Imposta misura o con "Valida così com\'è" sul menu di una quota.', null);
   const box = document.getElementById('dialog-fields');
   rows.forEach(r => {
     const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small');
@@ -1359,6 +1434,7 @@ function ambDetach(ai, only) {
     state.points.push(Object.assign({}, P, {label:nextLabel(), note:'', photo:null})); map.set(i, state.points.length-1);
   });
   if (!map.size) return 0;
+  if (a.qd) map.forEach((ni, oi) => { const k0 = 'p'+state.points[oi].label, k1 = 'p'+state.points[ni].label; if (a.qd[k0]) { a.qd[k1] = a.qd[k0]; delete a.qd[k0]; } });     // 2.63: le quote nette spostate seguono i punti nuovi
   const n = a.indices.length, mp = i => map.has(i) ? map.get(i) : i;
   for (let m = 0; m < n; m++) {                                              // i muri dell'ambiente su quei punti
     const i = a.indices[m], j = a.indices[(m+1)%n]; if (i===j || (!map.has(i) && !map.has(j))) continue;
@@ -1513,16 +1589,14 @@ function openingQuotaPos(i) {
 // Il vecchio op.qo (distanza della linea parallela, 2.60/2.61) con l'asse acceso si ignora. Si accende e spegne come le altre quote (Vista) e in esportazione
 // segue la casella "Serramenti" (xqOn('op')).
 function opAxisOn() { return xqOn('op', SHOWQOP); }
-// misure dell'asse (px a video, in stampa da millimetri): gap = respiro dei testi dalla linea, fs = corpo dei testi, inn = quanto la linea entra nell'ambiente
-// oltre la faccia del muro, g1 = distanza dei testi dalla faccia, g2 = respiro dopo i testi, gn = distanza del nome dai testi, st = passo di spostamento in stampa
-function opAxK() { return PRINT ? {gap:0.8*PX_MM, fs:2.5*PX_MM, inn:1.5*PX_MM, g1:1.2*PX_MM, g2:1.2*PX_MM, gn:2.2*PX_MM, lw:0.15*PX_MM, st:6*PX_MM} : {gap:3, fs:13, inn:8, g1:6, g2:6, gn:10, lw:1, st:24}; }
+// 2.63: le misure dell'asse (video, stampa, DXF) stanno nella tabella QSTY.ax (qSty('ax'))
 function opHalfThick(i, cu) {                                // mezzo spessore (metri) del muro che ospita il serramento: i testi dell'asse partono da fuori dalla sua faccia
   const op = state.openings[i], g = op && state.segments[op.segIdx], c = cu || CUTS;
   return Math.max(Math.abs((c && c.off && c.off[i]) || 0), ((g && g.thick) || 0)/2, OP_PR/2);
 }
-function opHalfThickPx(i, p) { const lw = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y), k = lw > 1e-9 ? Math.hypot(p.sb.x-p.sa.x, p.sb.y-p.sa.y)/lw : state.zoom; return opHalfThick(i)*k; }
 // versore (mondo) perpendicolare al muro che guarda all'esterno: il lato senza ambiente; con ambiente da entrambe le parti o da nessuna, il lato con piu' spazio libero
 function opOutW(i, cu) {
+  const mo = cu && cu.ow; if (mo && mo.has(i)) return mo.get(i);          // 2.63: gia' calcolato per questa geometria (solo nel ridisegno: CUTS della cache GEO)
   const op = state.openings[i], g = op && state.segments[op.segIdx]; if (!g) return null;
   const A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return null;
   const L = Math.hypot(B.x-A.x, B.y-A.y); if (L < 1e-9) return null;
@@ -1545,22 +1619,33 @@ function opOutW(i, cu) {
     };
     s = free(1) >= free(-1) ? 1 : -1;
   }
-  return {x:nx*s, y:ny*s};
+  const r = {x:nx*s, y:ny*s}; if (mo) mo.set(i, r); return r;
 }
-// geometria dell'asse sullo schermo (null se spento o serramento nascosto). ov = {sh} prova una posizione dei testi (px, solo stampa); altrimenti op.qa o la posizione scelta da layoutPrint.
-// Coordinata s lungo l'asse verso l'esterno dal centro del serramento: la linea va da -(ht+inn) ad a1, i testi stanno tra a0 e a0+tw, il nome comincia in nA.
+// 2.63: geometria dell'asse in METRI, una sola per video, stampa e DXF. k = misure in metri, tw e nw = larghezza dei testi e del nome (m), sh = testi oltre
+// la faccia del muro (m). Coordinata s lungo l'asse verso l'esterno dal centro O: la linea va da l0 ad a1, i testi stanno tra a0 e a0+tw (centro xc),
+// il nome comincia in nA. r = verso di lettura (mai capovolto: verticale dal basso verso l'alto), up = lato della larghezza, sgn = verso di u rispetto a r.
+function opAxisGeo(i, cu, k, tw, nw, sh) {
+  const op = state.openings[i], g = op && state.segments[op.segIdx]; if (!g) return null;
+  const A = state.points[g.a], B = state.points[g.b], ow = A && B && opOutW(i, cu); if (!ow) return null;
+  const L = Math.hypot(B.x-A.x, B.y-A.y), yo = (cu && cu.off && cu.off[i]) || 0;
+  const O = {x:A.x+(B.x-A.x)*op.t - (B.y-A.y)/L*yo, y:A.y+(B.y-A.y)*op.t + (B.x-A.x)/L*yo};             // centro del serramento nello spessore del muro (come openingPos)
+  let rx = ow.x, ry = ow.y; if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry < 0)) { rx = -rx; ry = -ry; }
+  const ht = opHalfThick(i, cu), a0 = ht + k.g1 + sh, a1 = a0 + tw + k.g2;
+  return {O, u:ow, r:{x:rx, y:ry}, up:{x:-ry, y:rx}, sgn:ow.x*rx + ow.y*ry > 0 ? 1 : -1, ht, l0:-(ht + k.inn), a0, a1, xc:a0 + tw/2, nA:a1 + k.gn, nw};
+}
+// l'asse sullo schermo (null se spento o serramento nascosto): opAxisGeo con le misure del canvas, riportate in px. ov = {sh} prova una posizione dei testi
+// (px, solo stampa); altrimenti op.qa o la posizione scelta da layoutPrint. G = la geometria in metri; ht, a0, a1, nA in px dal centro O.
 function opAxisInfo(i, ov) {
   if (!opAxisOn()) return null;
-  const p = openingPos(i), op = state.openings[i], c = p && openingCenterW(i), ow = c && opOutW(i, CUTS); if (!ow) return null;
-  const s0 = w2s(c.x, c.y), s1 = w2s(c.x+ow.x, c.y+ow.y), kpx = Math.hypot(s1.x-s0.x, s1.y-s0.y); if (kpx < 1e-9) return null;
-  const ux = (s1.x-s0.x)/kpx, uy = (s1.y-s0.y)/kpx;
-  let rx = ux, ry = uy; if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry > 0)) { rx = -rx; ry = -ry; }       // verso di lettura: mai capovolto (verticale = dal basso verso l'alto)
-  const k = opAxK(), pl = ov || (PRINT && PLAY && PLAY.op[i]), sh = pl && !(op.qa > 0) ? pl.sh : Math.max(0, +op.qa || 0)*kpx, ht = opHalfThick(i)*kpx;
+  const p = openingPos(i), op = state.openings[i], kpx = state.zoom; if (!p || !(kpx > 1e-9)) return null;
+  const k = qSty('ax'), m = {}; for (const key in k) m[key] = k[key]/kpx;                               // 2.63: misure del canvas in metri per la geometria
+  const pl = ov || (PRINT && PLAY && PLAY.op[i]), sh = pl && !(op.qa > 0) ? pl.sh/kpx : Math.max(0, +op.qa || 0);
   const tx = [num(op.width), num(opHb(op))];
-  ctx.font = prFont(13, 2.5); const tw = Math.max(...tx.map(t => ctx.measureText(t).width));
-  ctx.font = prFont(13, 2.5, true); const nw = ctx.measureText(op.label).width;
-  const a0 = ht + k.g1 + sh, a1 = a0 + tw + k.g2;
-  return {p, op, k, kpx, ht, tx, tw, nw, a0, a1, nA:a1 + k.gn, O:{x:p.sx, y:p.sy}, u:{x:ux, y:uy}, r:{x:rx, y:ry}, sgn:ux*rx + uy*ry > 0 ? 1 : -1, ang:Math.atan2(ry, rx)};
+  ctx.font = qFont(k.fs); const tw = Math.max(...tx.map(t => ctx.measureText(t).width));
+  ctx.font = qFont(k.fs, true); const nw = ctx.measureText(op.label).width;
+  const G = opAxisGeo(i, CUTS, m, tw/kpx, nw/kpx, sh); if (!G) return null;
+  const u = {x:G.u.x, y:-G.u.y}, r = {x:G.r.x, y:-G.r.y};                                              // sullo schermo la y va verso il basso
+  return {p, op, k, kpx, G, ht:G.ht*kpx, tx, tw, nw, a0:G.a0*kpx, a1:G.a1*kpx, nA:G.nA*kpx, O:{x:p.sx, y:p.sy}, u, r, sgn:G.sgn, ang:Math.atan2(r.y, r.x)};
 }
 // ingombro (schermo) dell'asse dalla faccia del muro al fondo del nome: serve all'esportazione per non sovrapporre i testi
 function opAxisBox(g) {
@@ -1568,18 +1653,18 @@ function opAxisBox(g) {
   [[x0,-hh],[x1,-hh],[x1,hh],[x0,hh]].forEach(([lx, ly]) => { xs.push(g.O.x + lx*g.r.x - ly*g.r.y); ys.push(g.O.y + lx*g.r.y + ly*g.r.x); });
   return {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys)};
 }
-function opAxisDraw(i, col, on) {
+function opAxisDraw(i, col, on) {                           // pittore del canvas (video e stampa): geometria di opAxisGeo, misure di qSty
   const g = opAxisInfo(i); if (!g) return;
-  const {k, sgn, op} = g, c = on ? '#fff' : C.quota;
+  const {k, sgn, op, G, kpx} = g, c = on ? '#fff' : C.quota, X = s => sgn*s*kpx;                         // 2.63: posizione lungo l'asse (m) -> px nel riferimento ruotato
   ctx.save(); ctx.translate(g.O.x, g.O.y); ctx.rotate(g.ang); ctx.setLineDash([]); ctx.lineCap = 'butt';
-  ctx.strokeStyle = c; ctx.lineWidth = on ? 1.6 : prLw(k.lw, 0.15);
-  ctx.beginPath(); ctx.moveTo(-sgn*(g.ht + k.inn), 0); ctx.lineTo(sgn*g.a1, 0); ctx.stroke();           // mezzeria: da appena dentro l'ambiente, attraverso il muro, fuori
-  const xc = sgn*(g.a0 + g.tw/2);
-  ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.font = prFont(13, 2.5);
+  ctx.strokeStyle = c; ctx.lineWidth = on ? 1.6 : k.lw;
+  ctx.beginPath(); ctx.moveTo(X(G.l0), 0); ctx.lineTo(X(G.a1), 0); ctx.stroke();                         // mezzeria: da appena dentro l'ambiente, attraverso il muro, fuori
+  const xc = X(G.xc);
+  ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.font = qFont(k.fs);
   ctx.textBaseline = 'bottom'; haloText(g.tx[0], xc, -k.gap);                                           // larghezza da un lato dell'asse
   ctx.textBaseline = 'top';    haloText(g.tx[1], xc, k.gap);                                            // altezza dall'altro
-  const nx = sgn*g.nA;
-  ctx.textAlign = sgn > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.font = prFont(13, 2.5, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea, all'estremo esterno
+  const nx = X(G.nA);
+  ctx.textAlign = sgn > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.font = qFont(k.fs, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea, all'estremo esterno
   if (!PRINT && on) { const sg = Math.hypot(g.p.B.x-g.p.A.x, g.p.B.y-g.p.A.y); ctx.fillStyle = '#ccc'; ctx.font = '10px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(g.p.A.label+'→ '+(op.t*sg).toFixed(2)+' m', nx, 15); }
   ctx.restore();
 }
@@ -1613,7 +1698,6 @@ function stairTotals(s) {
   const G = stairGroup(s), R = G.filter(q => q.tipo!=='P');
   return {G, R, lands:G.length-R.length, steps:R.reduce((a,q) => a+q.n, 0)};
 }
-function stairHeight(s) { const T = stairTotals(s), R0 = T.R[0] || s; return T.R.reduce((h,q) => h+q.n*q.alzata, 0) + (T.lands+1)*R0.alzata; }
 function nextSid() { return Math.max(0, ...state.scale.map(q => q.sid||0)) + 1; }
 // il pianerottolo agganciato (from = rampa bassa, to = rampa alta, per sid) e' sempre derivato dalle rampe: se cambi lunghezza o larghezza di
 // una rampa il pianerottolo e la rampa dopo lo seguono. Si ricalcola a ogni modifica delle rampe.
@@ -1863,7 +1947,7 @@ function stairUniqLands(G) {
   return out;
 }
 function stairInfo(s) {
-  // l'altezza superata non si mostra piu' (261106): in pianta la scala si taglia per convenzione, il calcolo resta in stairHeight (non usato)
+  // l'altezza superata non si mostra piu' (261106): in pianta la scala si taglia per convenzione
   const T = stairTotals(s), R = T.R.length ? T.R : [s], a = R[0].alzata, p = R[0].pedata, UL = stairUniqLands(T.G);
   const nAlz = R.reduce((k, q) => k + q.n + 1, 0);                  // ogni rampa: n pedate e n+1 alzate (l'ultima porta al pianerottolo o al piano)
   const cm = v => String(Math.round(v*1000)/10).replace('.', ','), land = UL[0];
@@ -2156,14 +2240,15 @@ let _drawRaf = 0;
 function draw() { if (!_drawRaf) _drawRaf = requestAnimationFrame(() => { _drawRaf = 0; drawNow(); }); }     // piu' richieste nello stesso fotogramma = un solo ridisegno
 function drawNow() {
   ctx.clearRect(0,0,W,H);
-  refreshGW();
-  autoWallThickIfChanged();
-  CUTS = wallCuts();
+  try { geoRefresh(); drawLayers(); }   // 2.63: muri grafici, spessori automatici, varchi e indice dei lati solo se la geometria e' cambiata (pan e zoom: niente ricalcoli)
+  finally { EIDX = null; }              // 2.63: l'indice dei lati vale solo dentro il ridisegno
+}
+function drawLayers() {
   drawGrid();
   drawUnderlay();
   drawWallsPrev();
   drawScale();
-  if (ril()) rilDraw();                 // 2.59: il rilevato calcolato sopra il preparatorio tratteggiato
+  if (ril()) rilDraw();                 // 2.59: il rilevato calcolato sopra il preparatorio tratteggiato; 2.63: alla fine rilDraw rimette muri grafici e varchi della cache
   drawWallFill();
   drawAmbienti();
   if (pvOn()) pvDraw();                 // 2.59: ambienti dello stato di fatto come riferimento e perimetri da far diventare ambienti
@@ -2207,7 +2292,6 @@ function drawNow() {
   updatePastePop();
   if (OPPANEL) opPanelUpdate(false);
   { const rb = document.getElementById('redo-btn'); if (rb) setDisp(rb, state.redo.length ? '' : 'none'); }
-  { const tb = $id('thk-btn'); if (tb) tb.classList.toggle('on', THKQ); }
   updateMagnetBtn();
   const hb = document.getElementById('hand-btn');
   if (hb) { setTxt(hb, state.handMode ? '✋ Mano attiva - tocca per finire' : '✋'); hb.classList.toggle('on', !!state.handMode); }
@@ -2216,6 +2300,66 @@ function drawNow() {
 
 function setDisp(el, v) { if (el.style.display !== v) el.style.display = v; }
 function setTxt(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+// ═══ CACHE DELLA GEOMETRIA PER IL RIDISEGNO (2.63) ═══
+// Muri grafici (GWS), spessori automatici, varchi (CUTS), indice dei lati, lato esterno dei serramenti (CUTS.ow), avviso RAI ed evidenziazione
+// dell'ambiente selezionato si ricalcolano solo quando cambia la firma: punti, muri, serramenti, ambienti, pilastri, scale, vista (Stato di fatto,
+// Progetto, Rilevato, perimetri) e GEO_REV, che sale a ogni commit, ripristino (Annulla, Ripeti, apertura) e fine trascinamento (geoDirty).
+// Le cache valgono solo per il ridisegno a video della vista corrente: export, tabelle e rilDraw (altra vista o punti spostati) ricalcolano da se'.
+let GEO = {sig:null}, GEO_REV = 0, EIDX = null;
+function geoDirty() { GEO_REV++; }
+const _GF = new Float64Array(1), _GI = new Int32Array(_GF.buffer);
+function sigHasher(h0) {                                    // impronta a 32 bit: n = intero, f = numero esatto (i due mezzi del double), s = testo, o = campi semplici di un oggetto
+  let h = h0|0;
+  const n = v => { h = (Math.imul(h, 31) + (v|0))|0; };
+  const f = v => { _GF[0] = +v; n(_GI[0]); n(_GI[1]); };
+  const s = v => { const t = v==null ? '' : String(v); n(t.length); for (let i=0;i<t.length;i++) n(t.charCodeAt(i)); };
+  const o = (el, d) => { if (!el || typeof el!=='object') return; for (const k in el) { const v = el[k]; if (typeof v==='number') f(v); else if (typeof v==='string') s(v); else if (typeof v==='boolean') n(v ? 1 : 2); else if (!d && Array.isArray(v)) { n(v.length); v.forEach(x => o(x, 1)); } } };
+  return {n, f, s, o, get h() { return h; }};
+}
+function geoSig() {
+  const H = sigHasher(GEO_REV), {n, f, s, o} = H;
+  s(state.view); n(state.pv ? 1 : 0);
+  n(state.points.length); state.points.forEach(p => { f(p.x); f(p.y); });
+  n(state.segments.length); state.segments.forEach(g => { n(g.a); n(g.b); s(g.fase); s(g.layer); f(g.thick && !g.thAuto ? g.thick : 0); });
+  n(state.openings.length); state.openings.forEach(op => { n(op.segIdx); f(op.t); f(op.width); s(op.type); f(op.hb ?? -1); s(op.fase); });
+  n(state.ambienti.length); state.ambienti.forEach(a => { n(a.indices.length); a.indices.forEach(i => n(i)); s(a.fase); s(a.category); s(a.name); f(a.h); });
+  n(state.pilastri.length); state.pilastri.forEach(r => o(r));
+  n(state.scale.length); state.scale.forEach(r => o(r));
+  return H.h;
+}
+function geoRefresh() {
+  const sig = geoSig(), arr = [state.points, state.segments, state.openings, state.ambienti];
+  if (sig===GEO.sig && arr.every((x, k) => x===GEO.arr[k])) { EIDX = GEO.idx; GWS = GEO.gws; CUTS = GEO.cuts; return; }
+  EIDX = edgeIndex();
+  refreshGW(); autoWallThickIfChanged(); CUTS = wallCuts(); CUTS.ow = new Map();
+  GEO = {sig, arr, idx:EIDX, gws:GWS, cuts:CUTS, rai:new Map(), hl:new Map()};
+}
+// avviso RAI dell'ambiente: dalla cache nel ridisegno a video, altrimenti calcolato (rilDraw passa altri varchi)
+function geoRai(am) {
+  if (CUTS!==GEO.cuts) return raiWarn(am, CUTS);
+  if (!GEO.rai.has(am)) GEO.rai.set(am, raiWarn(am, CUTS));
+  return GEO.rai.get(am);
+}
+// INDICE DEI LATI (S3): lato (coppia di punti, senza verso) -> muri e ambienti che lo usano. Solo topologia (vale in ogni vista e con i punti spostati
+// da rilDraw); EIDX esiste solo dentro il ridisegno, fuori edgeAmbs/edgeSegs cercano come prima
+function edgeKey(p, q) { return p < q ? p*4194304 + q : q*4194304 + p; }
+function edgeIndex() {
+  const m = new Map(), at = k => { let e = m.get(k); if (!e) m.set(k, e = {segs:[], ambs:[]}); return e; };
+  state.segments.forEach((g, si) => at(edgeKey(g.a, g.b)).segs.push(si));
+  state.ambienti.forEach(a => { const r = a.indices, n = r.length; for (let k=0;k<n;k++) { const e = at(edgeKey(r[k], r[(k+1)%n])); if (e.ambs[e.ambs.length-1]!==a) e.ambs.push(a); } });
+  return {m, segs:state.segments, ambs:state.ambienti, ns:state.segments.length, na:state.ambienti.length};
+}
+function eidx() { const x = EIDX; return x && x.segs===state.segments && x.ambs===state.ambienti && x.ns===state.segments.length && x.na===state.ambienti.length ? x : null; }
+function edgeAmbs(p, q) {                                   // ambienti (anche nascosti) che hanno il lato p-q, nell'ordine di state.ambienti
+  const x = eidx(); if (!x) return state.ambienti.filter(a => ringHasEdge(a, p, q));
+  const e = x.m.get(edgeKey(p, q)); return e ? e.ambs : [];
+}
+function edgeSegs(p, q) {                                   // indici dei muri sul lato p-q, in ordine
+  const x = eidx();
+  if (!x) { const out = []; state.segments.forEach((g, si) => { if ((g.a===p && g.b===q) || (g.a===q && g.b===p)) out.push(si); }); return out; }
+  const e = x.m.get(edgeKey(p, q)); return e ? e.segs : [];
+}
 
 // ═══════════════════════════════════════════════════════════
 //  SELEZIONE MULTIPLA: Shift+clic sul PC, "Selezione multipla" dal menu di un elemento (poi ogni tocco aggiunge
@@ -2351,7 +2495,7 @@ const WALL_FACE_MAX = 1.0;                    // spessore massimo di un muro let
 const FACE_SIN = Math.sin(20*Math.PI/180);   // la faccia opposta di un muro puo' essere inclinata fino a 20 gradi (muri non paralleli)
 // primo "Ambiente N" libero: mai due ambienti con lo stesso nome
 function freeAmbName() { const used = new Set(state.ambienti.map(a => a.name)); let n = 1; while (used.has('Ambiente '+n)) n++; return 'Ambiente '+n; }
-let CUTS = null;                              // varchi e spalle, ricalcolati a ogni disegno
+let CUTS = null;                              // varchi e spalle (2.63: nel ridisegno quelli della cache GEO, ricalcolati quando cambia la geometria)
 function ringHasEdge(a, p, q) { const r = a.indices, n = r.length; for (let k=0;k<n;k++) { const u = r[k], v = r[(k+1)%n]; if ((u===p && v===q) || (u===q && v===p)) return true; } return false; }
 // quota dello spessore generato in automatico (spegnibile per tutto il disegno col pulsante ↔): serve a vedere se l'app ha capito lo spessore
 let THKQ = true;
@@ -2375,47 +2519,90 @@ function drawThickQuotes() {
 }
 // SPESSORE DALLA GRAFICA: il filo interno di un muro (linea che delimita un ambiente) prende lo spessore dalla linea parallela
 // oltre il muro, a meno di 1 m. Vale finche' lo spessore non e' scritto a mano (g.thAuto); se la linea esterna sparisce torna da dare.
-function autoWallThick() {
-  state.segments.forEach((g, si) => {
-    if (hid(g) || (g.thick && !g.thAuto) || GWS.has(g)) return;
-    const A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return;
-    if (Math.hypot(B.x-A.x, B.y-A.y) < 0.3 || !state.ambienti.some(a => live(a) && ringHasEdge(a, g.a, g.b))) return;
-    let d = null;
-    for (const f of [0.5, 0.25, 0.75]) {
-      const P = {x:A.x+(B.x-A.x)*f, y:A.y+(B.y-A.y)*f}, r = oppositeFace(si, P, P);
-      if (r) { d = r.d; g.thN = {x:(r.Q0.x-P.x)/r.d, y:(r.Q0.y-P.y)/r.d}; g.thF = f; break; }                     // verso e punto della quota dello spessore
-    }
-    if (d!==null) { g.thick = Math.round(d*100)/100; g.thAuto = true; }
-    else if (g.thAuto) { delete g.thick; delete g.thAuto; delete g.thN; delete g.thF; }
-  });
-  PARTNER = new Map();                                                    // facce esterne: la linea che non confina con un ambiente e ha, entro 1 m, la faccia che confina
-  state.segments.forEach((g, si) => {
-    if (hid(g) || GWS.has(g) || g.layer==='MURI_EST' || segBorders(g)) return;
-    const A = state.points[g.a], B = state.points[g.b]; if (!A || !B || Math.hypot(B.x-A.x, B.y-A.y) < 0.3) return;
-    const M = {x:(A.x+B.x)/2, y:(A.y+B.y)/2}, r = oppositeFace(si, M, M); if (!r) return;
-    const h = state.segments[r.k]; if (h && !hid(h) && segBorders(h)) PARTNER.set(g, h);
-  });
+// 2.63: only = indici dei muri da ricalcolare (trascinamento, vedi autoWallThickIfChanged); senza, tutti. Ogni muro dipende solo dalla geometria, non dagli altri spessori
+let _awtN = 0;                                                            // 2.63: calcoli completi fatti (anche da fuori del ridisegno)
+function autoWallThick(only) {
+  if (!only) _awtN++;
+  state.segments.forEach((g, si) => { if (!only || only.has(si)) awtWall(g, si); });
+  if (!only) PARTNER = new Map();                                         // facce esterne: la linea che non confina con un ambiente e ha, entro 1 m, la faccia che confina
+  state.segments.forEach((g, si) => { if (!only || only.has(si)) awtPartner(g, si); });
+}
+function awtWall(g, si) {                                                 // 2.63: spessore automatico di un muro
+  if (hid(g) || (g.thick && !g.thAuto) || GWS.has(g)) return;
+  const A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return;
+  if (Math.hypot(B.x-A.x, B.y-A.y) < 0.3 || !segBorders(g)) return;
+  let d = null;
+  for (const f of [0.5, 0.25, 0.75]) {
+    const P = {x:A.x+(B.x-A.x)*f, y:A.y+(B.y-A.y)*f}, r = oppositeFace(si, P, P);
+    if (r) { d = r.d; g.thN = {x:(r.Q0.x-P.x)/r.d, y:(r.Q0.y-P.y)/r.d}; g.thF = f; break; }                     // verso e punto della quota dello spessore
+  }
+  if (d!==null) { g.thick = Math.round(d*100)/100; g.thAuto = true; }
+  else if (g.thAuto) { delete g.thick; delete g.thAuto; delete g.thN; delete g.thF; }
+}
+function awtPartner(g, si) {                                              // 2.63: faccia che confina di una faccia esterna (PARTNER)
+  PARTNER.delete(g);
+  if (hid(g) || GWS.has(g) || g.layer==='MURI_EST' || segBorders(g)) return;
+  const A = state.points[g.a], B = state.points[g.b]; if (!A || !B || Math.hypot(B.x-A.x, B.y-A.y) < 0.3) return;
+  const M = {x:(A.x+B.x)/2, y:(A.y+B.y)/2}, r = oppositeFace(si, M, M); if (!r) return;
+  const h = state.segments[r.k]; if (h && !hid(h) && segBorders(h)) PARTNER.set(g, h);
 }
 // indice della faccia opposta del muro (null se non c'e'): per una faccia che confina con un ambiente, la linea oltre il muro; per una esterna, la faccia che confina
 function wallPartnerIdx(si) {
   const g = state.segments[si], A = g && state.points[g.a], B = g && state.points[g.b]; if (!A || !B || Math.hypot(B.x-A.x, B.y-A.y) < 0.05) return null;
   const M = {x:(A.x+B.x)/2, y:(A.y+B.y)/2}, r = oppositeFace(si, M, M); return r ? r.k : null;
 }
-// lo spessore automatico si ricalcola anche mentre si trascina (il trascinamento non fa commit): basta che cambi la geometria
-let _awtSig = null;
+// lo spessore automatico si ricalcola anche mentre si trascina (il trascinamento non fa commit): basta che cambi la geometria.
+// 2.63: se dall'ultimo calcolo sono cambiate solo le coordinate (stessa vista, stessi muri e ambienti, nessun commit ne' calcolo completo da fuori)
+// si ricalcolano solo i muri che lo spostamento puo' toccare (awtTouched): stesso risultato del calcolo completo, costo lineare. _awtSig = null forza il completo
+let _awtSig = null, _awtTopo = null, _awtXY = null, _awtArr = null, _awtNseen = -1;
 function autoWallThickIfChanged() {
   let h = prog() ? 7 : ril() ? 5 : 3;
   state.points.forEach(p => { h = (Math.imul(h, 31) + Math.round(p.x*1000)*7 + Math.round(p.y*1000)*13)|0; });
   state.segments.forEach(g => { h = (Math.imul(h, 31) + g.a*3 + g.b*5 + (g.thick && !g.thAuto ? 11 : 0) + (g.fase==='nuovo' ? 17 : 0))|0; });
   state.ambienti.forEach(a => { h = (Math.imul(h, 31) + a.indices.length*19 + (a.fase==='demo' ? 23 : 0))|0; a.indices.forEach(i => { h = (Math.imul(h, 31) + i)|0; }); });
   if (h===_awtSig) return;
-  _awtSig = h; autoWallThick();
+  const xy = new Float64Array(2*state.points.length); state.points.forEach((p, i) => { xy[2*i] = p.x; xy[2*i+1] = p.y; });
+  const topo = awtTopo(), arr = [state.points, state.segments, state.ambienti];
+  const inc = _awtSig!==null && topo===_awtTopo && _awtNseen===_awtN && _awtXY && _awtXY.length===xy.length && arr.every((x, k) => x===_awtArr[k]);
+  const only = inc ? awtTouched(_awtXY) : null;
+  _awtSig = h; _awtTopo = topo; _awtXY = xy; _awtArr = arr;
+  autoWallThick(only || undefined);
+  _awtNseen = _awtN;
+}
+// 2.63: tutto cio' da cui dipende lo spessore automatico tranne le coordinate: vista, muri (estremi, fase, contorno, spessore a mano), ambienti (vertici, fase, categoria)
+function awtTopo() {
+  const H = sigHasher(GEO_REV*13 + (prog() ? 7 : ril() ? 5 : 3) + (state.pv ? 1 : 0)), {n, s} = H;
+  state.segments.forEach(g => { n(g.a); n(g.b); s(g.fase); s(g.layer); n(g.thick && !g.thAuto ? 1 : 0); });
+  state.ambienti.forEach(a => { n(a.indices.length); a.indices.forEach(i => n(i)); s(a.fase); s(a.category); });
+  return H.h;
+}
+// 2.63: muri il cui spessore automatico (o faccia esterna) puo' cambiare spostando dei punti: quelli dei punti spostati, quelli sui lati degli ambienti con un vertice
+// spostato e quelli che entrano nel riquadro, allargato di WALL_FACE_MAX, di un muro spostato prima o dopo lo spostamento. null = conviene ricalcolare tutto
+function awtTouched(old) {
+  const P = state.points, S = state.segments, mv = new Set(), only = new Set(), boxes = [], D = WALL_FACE_MAX + 0.05;
+  P.forEach((p, i) => { if (p.x!==old[2*i] || p.y!==old[2*i+1]) mv.add(i); });
+  if (!mv.size) return only;
+  S.forEach((g, si) => {
+    if (!mv.has(g.a) && !mv.has(g.b)) return;
+    only.add(si);
+    const A = P[g.a], B = P[g.b]; if (!A || !B) return;
+    const xs = [A.x, B.x, old[2*g.a], old[2*g.b]], ys = [A.y, B.y, old[2*g.a+1], old[2*g.b+1]];
+    boxes.push([Math.min(...xs)-D, Math.max(...xs)+D, Math.min(...ys)-D, Math.max(...ys)+D]);
+  });
+  state.ambienti.forEach(a => { const r = a.indices, n = r.length; if (!r.some(i => mv.has(i))) return; for (let k=0;k<n;k++) edgeSegs(r[k], r[(k+1)%n]).forEach(si => only.add(si)); });
+  if (boxes.length) S.forEach((g, si) => {
+    if (only.has(si)) return;
+    const A = P[g.a], B = P[g.b]; if (!A || !B) return;
+    const x0 = Math.min(A.x, B.x), x1 = Math.max(A.x, B.x), y0 = Math.min(A.y, B.y), y1 = Math.max(A.y, B.y);
+    if (boxes.some(b => x1 >= b[0] && x0 <= b[1] && y1 >= b[2] && y0 <= b[3])) only.add(si);
+  });
+  return only.size > S.length/2 ? null : only;
 }
 function oppositeFace(si, P0, P1) {
   const g = state.segments[si], A = state.points[g.a], B = state.points[g.b];
   const L = Math.hypot(B.x-A.x, B.y-A.y), ux = (B.x-A.x)/L, uy = (B.y-A.y)/L, nx = -uy, ny = ux;
   const M = {x:(P0.x+P1.x)/2, y:(P0.y+P1.y)/2};
-  const own = state.ambienti.filter(a => ringHasEdge(a, g.a, g.b)).map(a => a.indices.map(i => state.points[i]).filter(Boolean));
+  const own = edgeAmbs(g.a, g.b).map(a => a.indices.map(i => state.points[i]).filter(Boolean));          // 2.63: dall'indice dei lati
   let best = null;
   state.segments.forEach((h,k) => {
     if (k===si) return;
@@ -2453,7 +2640,7 @@ function wallCuts() {
     const nxL = -(B.y-A.y)/L, nyL = (B.x-A.x)/L;
     if (f) off[i] = ((f.Q0.x-P0.x)*nxL + (f.Q0.y-P0.y)*nyL + (f.Q1.x-P1.x)*nxL + (f.Q1.y-P1.y)*nyL)/4;     // a meta' spessore (media delle due spalle)
     else {
-      const own = state.ambienti.filter(a => live(a) && ringHasEdge(a, g.a, g.b)).map(a => a.indices.map(k => state.points[k]).filter(Boolean)).filter(q => q.length>=3);
+      const own = edgeAmbs(g.a, g.b).filter(a => live(a)).map(a => a.indices.map(k => state.points[k]).filter(Boolean)).filter(q => q.length>=3);
       if (own.length) { const M = {x:(P0.x+P1.x)/2+nxL*0.05, y:(P0.y+P1.y)/2+nyL*0.05}; off[i] = own.some(q => inPoly(q, M.x, M.y)) ? -OP_PR/2 : OP_PR/2; }
     }
     if (!f) return;
@@ -2591,12 +2778,12 @@ function segPieces(si, cuts) {
 function drawGrid() {
   const step = state.zoom;
   if (step < 8) return;
-  ctx.strokeStyle='#1e2d4a'; ctx.lineWidth=0.5;
-  for (let x = state.panX % step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
-  for (let y = state.panY % step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.strokeStyle='#1e2d4a'; ctx.lineWidth=0.5; ctx.beginPath();          // 2.63: un solo percorso per tutte le linee della griglia
+  for (let x = state.panX % step; x < W; x += step) { ctx.moveTo(x,0); ctx.lineTo(x,H); }
+  for (let y = state.panY % step; y < H; y += step) { ctx.moveTo(0,y); ctx.lineTo(W,y); }
+  ctx.stroke();
   ctx.strokeStyle='#2a4a7a'; ctx.lineWidth=1;
-  ctx.beginPath(); ctx.moveTo(state.panX,0); ctx.lineTo(state.panX,H); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0,state.panY); ctx.lineTo(W,state.panY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(state.panX,0); ctx.lineTo(state.panX,H); ctx.moveTo(0,state.panY); ctx.lineTo(W,state.panY); ctx.stroke();
 }
 
 function rectPath(r) {
@@ -2803,7 +2990,7 @@ function wallThickMenuAction(only) {
     sm ? 'Ora: '+sm.full+'.' : '',
     mixT || mixS ? 'Dove vedi "diversi" o vuoto, i muri hanno valori differenti: lasciandolo così restano invariati.' : '',
     !compiled && last ? 'Proposti i valori dell\'ultimo muro compilato.' : '',
-    !mixS && !d.thick && d.commType ? 'Spessore proposto: lo standard del tipo (Disegna > Spessori standard).' : '',
+    !mixS && !d.thick && d.commType ? 'Spessore proposto: lo standard del tipo (File > Spessori standard).' : '',
     nd ? 'Tipo proposto dall\'app, da validare: OK lo conferma.' : '',
   ].filter(Boolean).join(' ');
   askDialog('Spessore e tipo muro'+(idxs.length>1 ? ' ('+idxs.length+')' : ''), [
@@ -2893,19 +3080,18 @@ const WALL_STYLE = {
 let GWS = new WeakSet();
 function refreshGW() {
   GWS = new WeakSet();
-  const sk = new Map(), owner = new Map();
-  state.segments.forEach(g => sk.set(g.a < g.b ? g.a+'_'+g.b : g.b+'_'+g.a, g));
+  const ix = eidx() || edgeIndex(), owner = new Map();                     // 2.63: indice dei lati (nel ridisegno quello in cache)
   state.ambienti.forEach(am => {
     if (!live(am)) return;
     const n = am.indices.length, open = ambNoVol(am);
-    for (let k=0; k<n; k++) { const a = am.indices[k], b = am.indices[(k+1)%n], g = sk.get(a < b ? a+'_'+b : b+'_'+a); if (g) (owner.get(g) || owner.set(g, []).get(g)).push(open); }
+    for (let k=0; k<n; k++) { const e = ix.m.get(edgeKey(am.indices[k], am.indices[(k+1)%n])), g = e && e.segs.length ? state.segments[e.segs[e.segs.length-1]] : null; if (g) (owner.get(g) || owner.set(g, []).get(g)).push(open); }      // con muri doppi sullo stesso lato vale l'ultimo, come prima
   });
   owner.forEach((o, g) => { if (o.every(x => x)) GWS.add(g); });
 }
 // la faccia esterna di un muro (linea che non confina con nessun ambiente) e' parte del muro della faccia che confina: ne ha la classe e non conta in proprio.
 // PARTNER: linea esterna -> faccia che confina con l'ambiente; si ricalcola con la geometria (autoWallThick)
 let PARTNER = new Map();
-function segBorders(g) { return state.ambienti.some(a => live(a) && ringHasEdge(a, g.a, g.b)); }
+function segBorders(g) { return edgeAmbs(g.a, g.b).some(a => live(a)); }          // 2.63: dall'indice dei lati
 function wallClass(g) {
   if (GWS.has(g)) return 'grafico';
   const h = PARTNER.get(g);
@@ -2948,7 +3134,6 @@ function toggleView() {
   if (ril()) { state.rilA = null; state.rilF = null; }
   state.view = prog() || ril() ? 'sdf' : 'prog';
   if (prog() && !state.pv && !hasProject()) state.pv = 1;                      // 2.59: un Progetto nuovo e' per perimetri (i progetti gia' avviati restano com'erano)
-  if (prog() && state.loco) { state.loco = false; state.locoF = null; }        // il rilievo in loco si fa sullo stato di fatto
   setTool('select'); state.sel = null;
   updateViewUI(); updateLocoUI();
   commit(prog() ? (state.pv ? 'Progetto: i muri comandano. Demolisci (giallo) e disegna i muri nuovi (rosso); gli ambienti dello stato di fatto restano tratteggiati come riferimento e le aree arancioni sono i perimetri chiusi da far diventare ambienti (tocca per crearli).' : 'Progetto: tocca un muro o un serramento esistente per la demolizione (giallo), disegna le costruzioni (rosso).') : 'Stato di fatto: il rilievo com\'è oggi.', true);
@@ -3232,7 +3417,7 @@ function drawAmbienti() {
     if (+amb.h > 0) { ctx.fillStyle=C.ambH;    ctx.font=prFont(13, 2, true);   haloText('H. '+ambHtxt(amb, ',')+' m'+(amb.volta && !(voltaInfo(amb)||{}).ok ? ' (!)' : ''), c.x, c.y+dy); }      // altezza 0 (terrazzo): la riga sparisce; (!) = volta incompleta
     const volRow = +amb.h > 0 && !ambNoVol(amb);
     if (volRow) { ctx.fillStyle=C.ambVol; ctx.font=prFont(11, 1.8); haloText(num(area*ambHe(amb))+' m³', c.x, c.y+2*dy); }
-    const rw = !PRINT && SHOWRAI ? raiWarn(amb, CUTS) : null;                     // avviso di lavoro: a video, non in uscita
+    const rw = !PRINT && SHOWRAI ? geoRai(amb) : null;                            // avviso di lavoro: a video, non in uscita (2.63: dalla cache della geometria)
     if (rw) { ctx.fillStyle='#ffb347'; ctx.font='bold 11px Calibri, Carlito, Arial, sans-serif'; haloText('⚠ RAI '+rw.txt+' (min 1/8)', c.x, c.y+(volRow ? 3 : 2)*dy); }
   });
 }
@@ -3291,11 +3476,11 @@ const AH_COL = {comp:'#00e5ff', cont:'#d36bff', conf:'#ffffff'};      // bianco:
 function ambHighlight(k) {
   const amb = state.ambienti[k]; if (!amb) return null;
   const idx = amb.indices, n = idx.length, edges = new Set();
-  for (let j=0; j<n; j++) { const a = idx[j], b = idx[(j+1)%n]; state.segments.forEach((g,si) => { if ((g.a===a && g.b===b) || (g.a===b && g.b===a)) edges.add(si); }); }
+  for (let j=0; j<n; j++) { const a = idx[j], b = idx[(j+1)%n]; edgeSegs(a, b).forEach(si => edges.add(si)); }          // 2.63: dall'indice dei lati
   const own = new Set(), others = new Set();
   edges.forEach(si => own.add(si));
   state.ambienti.forEach((o,j) => { if (j===k || hid(o) || (prog() && o.fase==='demo')) return;
-    for (let t=0; t<o.indices.length; t++) { const a = o.indices[t], b = o.indices[(t+1)%o.indices.length]; state.segments.forEach((g,si) => { if ((g.a===a && g.b===b) || (g.a===b && g.b===a)) others.add(si); }); } });
+    for (let t=0; t<o.indices.length; t++) { const a = o.indices[t], b = o.indices[(t+1)%o.indices.length]; edgeSegs(a, b).forEach(si => others.add(si)); } });
   const conf = new Set();
   edges.forEach(si => { if (wallFaces(si, () => true).some(f => others.has(f))) conf.add(si); });
   const pts = idx.map(i => state.points[i]).filter(Boolean), cont = new Set();
@@ -3308,7 +3493,9 @@ function ambHighlight(k) {
 }
 function drawAmbHighlight() {
   if (PRINT || !state.sel || state.sel.kind!=='ambiente') return;
-  const H = ambHighlight(state.sel.idx); if (!H) return;
+  const k = state.sel.idx, hl = CUTS===GEO.cuts ? GEO.hl : null;          // 2.63: evidenziazione dalla cache della geometria
+  if (hl && !hl.has(k)) hl.set(k, ambHighlight(k));
+  const H = hl ? hl.get(k) : ambHighlight(k); if (!H) return;
   const line = (si, col, dash) => {
     const g = state.segments[si], A = state.points[g.a], B = state.points[g.b]; if (!A || !B) return;
     const a = w2s(A.x,A.y), b = w2s(B.x,B.y);
@@ -3361,7 +3548,6 @@ function drawOpenings() {
     const p = openingPos(i); if (!p) return;
     const segLen  = Math.hypot(p.B.x-p.A.x, p.B.y-p.A.y);
     const segLenPx= Math.hypot(p.sb.x-p.sa.x, p.sb.y-p.sa.y);
-    const halfPx  = segLen>0 ? (op.width/segLen)*segLenPx/2 : 10;
     const ang     = Math.atan2(p.sb.y-p.sa.y, p.sb.x-p.sa.x);
     const on      = isSel('opening',i) || !!(state.selOpen && state.selOpen.has(i));
     const col     = faseCol(op) || (PRINT ? (op.type==='P' ? C.door : C.win) : (op.type==='F' ? C.win : op.type==='P' ? C.door : C.pf));
@@ -4494,10 +4680,10 @@ function drawRoomPreview() {
 //  - la PROPOSTA una tantum: creando una Stanza i lati che guardano fuori ricevono il muro esterno standard (linea parallela a spessore standard,
 //    tipo Esterno), e "Spessore e tipo" propone lo spessore standard del tipo se il muro non ne ha; poi sono linee come le altre;
 //  - l'aggancio della stanza nuova a un'altra vicina (tramezza standard, lati a filo), annullabile con un tocco;
-//  - Sposta ambiente (libero), Rilievo in loco (scheda con le misure nette: si sposta un lato solo, il perimetro resta fermo).
+//  - Sposta ambiente (libero).
 //  - "Rifai muri esterni" (menu ambiente, comando esplicito, un passo di Annulla): toglie le facce proposte prima (campo `fo` = numero della stanza, sulle
 //    linee e sui punti creati dalla proposta; mai quelle con serramenti) e le rifa' sul perimetro di adesso. Non e' una rigenerazione automatica.
-//  Campi dell'ambiente: `st` = creato con Stanza (rettangolare o poligonale, o Stanza dei progetti vecchi): solo per queste la scheda In loco;
+//  Campi dell'ambiente: `st` = creato con Stanza (rettangolare o poligonale, o Stanza dei progetti vecchi): 2.63 campo salvato che resta, oggi nessuna funzione lo legge;
 //  `or90` = mantiene gli angoli retti in Imposta misura (acceso alla creazione se gli angoli sono retti, spento nei progetti caricati).
 //  Gli spessori standard (`state.wstd` {ext, int, sc}, facoltativo nel .json) sono solo i valori proposti.
 // ═══════════════════════════════════════════════════════════
@@ -4528,7 +4714,7 @@ function wpRing(a) {
   }
   return {C, ci, S, m, P, n};
 }
-function wpIds() {                                         // numero stabile dell'ambiente (serve alla scheda del Rilievo in loco); una copia incollata ne prende uno nuovo
+function wpIds() {                                         // 2.63: numero stabile dell'ambiente (serve al Rilevato: scheda e altezze); una copia incollata ne prende uno nuovo
   const seen = new Set(); let mx = 0;
   state.ambienti.forEach(a => { if (a.rid > mx) mx = a.rid; });
   state.ambienti.forEach(a => { if (!a.rid || seen.has(a.rid)) a.rid = ++mx; seen.add(a.rid); });
@@ -4560,31 +4746,6 @@ function wpFace(A, ka, B, kb, gmin) {
   const mid = (sp.lo+sp.hi)/2, M = {x:s.p.x + s.ux*mid, y:s.p.y + s.uy*mid};
   const g = wpRay(M, s.nx, s.ny, t); if (g===null || g < gmin || g > WALL_FACE_MAX) return null;
   return {g, lo:sp.lo, hi:sp.hi, M};
-}
-// misura netta al centro del lato: quella del laser appoggiato al muro (fino al primo lato di fronte)
-function wpNet(R, k) {
-  const s = R.S[k], M = {x:(s.p.x+s.q.x)/2, y:(s.p.y+s.q.y)/2}, dx = -s.nx, dy = -s.ny; let best = null;
-  R.S.forEach((t, j) => {
-    if (j===k) return; const den = dx*t.uy - dy*t.ux; if (Math.abs(den) < 1e-9) return;
-    const g = ((t.p.x-M.x)*t.uy - (t.p.y-M.y)*t.ux)/den, al = ((t.p.x-M.x)*dy - (t.p.y-M.y)*dx)/den;
-    if (g > 1e-4 && al > -1e-6 && al < t.L + 1e-6 && (best===null || g < best)) best = g;
-  });
-  return best;
-}
-// sposta il lato k in parallelo di d (positivo = verso fuori): gli estremi scorrono sui lati accanto, che cambiano solo lunghezza.
-// false = non si puo' (un lato si annullerebbe); in quel caso non tocca nulla
-function wpOffset(R, k, d) {
-  if (!d) return true;
-  const m = R.m, n = R.n, s = R.S[k], pv = R.S[(k+m-1)%m], nx = R.S[(k+1)%m];
-  const O = {x:s.p.x + s.nx*d, y:s.p.y + s.ny*d}, u = {x:s.ux, y:s.uy};
-  const N0 = (Math.abs(s.ux*pv.uy - s.uy*pv.ux) > 0.08 && lineX(O, u, pv.p, {x:pv.ux, y:pv.uy})) || {x:s.p.x + s.nx*d, y:s.p.y + s.ny*d};
-  const N1 = (Math.abs(s.ux*nx.uy - s.uy*nx.ux) > 0.08 && lineX(O, u, nx.q, {x:nx.ux, y:nx.uy})) || {x:s.q.x + s.nx*d, y:s.q.y + s.ny*d};
-  const i0 = R.ci[k], i1 = R.ci[(k+1)%m], Vp = R.P[(i0+n-1)%n], Vn = R.P[(i1+1)%n];
-  if ((N1.x-N0.x)*s.ux + (N1.y-N0.y)*s.uy < 0.05) return false;
-  if ((N0.x-Vp.x)*pv.ux + (N0.y-Vp.y)*pv.uy < 0.02 || (Vn.x-N1.x)*nx.ux + (Vn.y-N1.y)*nx.uy < 0.02) return false;
-  for (let j = (i0+1)%n; j!==i1; j = (j+1)%n) { const p = R.P[j]; p.x = wpR4(p.x + s.nx*d); p.y = wpR4(p.y + s.ny*d); }
-  R.P[i0].x = wpR4(N0.x); R.P[i0].y = wpR4(N0.y); R.P[i1].x = wpR4(N1.x); R.P[i1].y = wpR4(N1.y);
-  return true;
 }
 // spessori standard proposti, una volta per tutto il rilievo (valgono per le proposte: non cambiano i muri gia' disegnati)
 function wpStdDialog() {
@@ -4730,7 +4891,7 @@ function finishRoom() {
     {label:'Larghezza (m)', id:'w', value:w0.toFixed(2), type:'number'},
     {label:'Profondità (m)', id:'d', value:h0.toFixed(2), type:'number'},
     {label:'Altezza netta (m)', id:'h', value:lastAmbH().toFixed(2), type:'number'},
-  ]), 'Misure lette dal trascinamento: correggile con quelle rilevate (misure nette, interne). L\'app propone il muro esterno standard ('+Math.round(st.ext*100)+' cm, da Disegna > Spessori standard) sui lati che guardano fuori; poi sono linee normali. Se è entro 1 m da un\'altra stanza si aggancia da sola, con la tramezza standard ('+Math.round(st.int*100)+' cm).', v => {
+  ]), 'Misure lette dal trascinamento: correggile con quelle rilevate (misure nette, interne). L\'app propone il muro esterno standard ('+Math.round(st.ext*100)+' cm, da File > Spessori standard) sui lati che guardano fuori; poi sono linee normali. Se è entro 1 m da un\'altra stanza si aggancia da sola, con la tramezza standard ('+Math.round(st.int*100)+' cm).', v => {
     const w = parseFloat(v.w), d = parseFloat(v.d), hh = parseFloat(v.h);
     if (!(w>0) || !(d>0) || !(hh>0)) { draw(); return; }
     saveHistory();
@@ -4780,7 +4941,7 @@ function polyFinish(P) {
   }, () => draw());
   roomNameUI();
 }
-// nasce l'ambiente (punti suoi), poi l'aggancio come passo a parte, poi la proposta dei muri. `st` = e' una Stanza (scheda Rilievo in loco)
+// nasce l'ambiente (punti suoi), poi l'aggancio come passo a parte, poi la proposta dei muri. `st` = e' una Stanza (2.63: solo campo salvato)
 function wpRoomMake(C, name, hh, msg, dims) {
   const fase = wpFase();
   const ids = C.map(p => newPoint(p.x, p.y));
@@ -4821,154 +4982,15 @@ function moveRoomEnd(idx) {
 function moveRoomStop() { state.moveRoom = null; setTip('Spostamento finito.'); draw(); }
 
 // ═══════════════════════════════════════════════════════════
-//  RILIEVO IN LOCO (2.48, semplificato in 2.58). Stato di lavoro accanto a SdF / Progetto (non si salva), solo sullo stato di fatto:
-//  - scheda della stanza: un campo alla volta (misure nette, altezza), Avanti / Indietro; la misura scritta e' validata (quote dei lati accanto);
-//  - la misura netta sposta UN lato: il lato che guarda fuori (nessun ambiente di fronte entro 1 m) resta fermo e si muove l'altro; con due lati
-//    esterni l'app chiede quale tenere fermo. Gli altri ambienti non si muovono e nessuno spessore viene ricalcolato.
+//  BARRA IN BASSO (#loco-bar) E DISEGNO SOPRA LA PIANTA. 2.63: tolto il Rilievo in loco (non si raggiungeva piu' dalla 2.59);
+//  i nomi loco* restano: la barra oggi serve solo il Rilevato (rilRender, rilFields).
 // ═══════════════════════════════════════════════════════════
-function locoOn() { return !!state.loco && !prog(); }
-// lato di fronte: quello che il laser tocca partendo dal centro del lato k (come wpNet)
-function wpOpp(R, k) {
-  const s = R.S[k], M = {x:(s.p.x+s.q.x)/2, y:(s.p.y+s.q.y)/2}, dx = -s.nx, dy = -s.ny; let best = null, bj = -1;
-  R.S.forEach((t, j) => {
-    if (j===k) return; const den = dx*t.uy - dy*t.ux; if (Math.abs(den) < 1e-9) return;
-    const g = ((t.p.x-M.x)*t.uy - (t.p.y-M.y)*t.ux)/den, al = ((t.p.x-M.x)*dy - (t.p.y-M.y)*dx)/den;
-    if (g > 1e-4 && al > -1e-6 && al < t.L + 1e-6 && (best===null || g < best)) { best = g; bj = j; }
-  });
-  return bj;
-}
-function wpDirName(s) { return Math.abs(s.nx) > Math.abs(s.ny) ? (s.nx > 0 ? 'a destra' : 'a sinistra') : (s.ny > 0 ? 'in alto' : 'in basso'); }
-// lati di perimetro: nessun lato di un altro ambiente di fronte entro 1 m per almeno meta' del lato
-function wpPerim(rooms) {
-  rooms = rooms || wpRooms(); const out = new Map();
-  rooms.forEach(A => out.set(A.rid, A.S.map((s, k) => {
-    let cov = 0;
-    rooms.forEach(B => { if (B===A || (B.a.fase || 'es')!==(A.a.fase || 'es')) return; B.S.forEach((t, kb) => { const f = wpFace(A, k, B, kb, -0.6); if (f) cov += f.hi - f.lo; }); });
-    return cov < 0.5*s.L;
-  })));
-  return out;
-}
-function wpCls(R, k, per) { const p = per && per.get(R.rid); return p && p[k] ? 1 : 0; }      // 1 = lato sul perimetro, 0 = di fronte c'e' un altro ambiente
-// quale lato si muove quando cambia la misura netta dal lato k (keep = lato da tenere fermo, scelto da chi misura)
-function wpLocoSide(R, k, per, keep) {
-  const j = wpOpp(R, k);
-  if (j < 0) return {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
-  const ck = wpCls(R, k, per), cj = wpCls(R, j, per); let mv;
-  if (keep===k || keep===j) mv = keep===k ? j : k;
-  else if (ck && !cj) mv = j;
-  else if (cj && !ck) mv = k;
-  else if (ck && cj) return {j, ask:[k, j]};
-  else mv = j;
-  return {j, mv};
-}
-// misura netta in loco: si sposta un solo lato (wpLocoSide), le stanze vicine non si muovono
-function wpLocoNet(R, k, v, keep) {
-  const r = wpLocoSide(R, k, wpPerim(), keep); if (r.err || r.ask) return r;
-  for (let it = 0; it < 4; it++) {
-    const R1 = wpRing(R.a), m0 = R1 && wpNet(R1, k); if (m0===null || m0===undefined) return it ? r : {err:'Su questo lato non trovo un lato di fronte da cui misurare.'};
-    const d = v - m0; if (Math.abs(d) < 0.00005) break;
-    if (!wpOffset(R1, r.mv, d)) { if (it) break; return {err:'Non si può: con questo valore un lato dell\'ambiente si annullerebbe.'}; }
-  }
-  return r;
-}
-// due lati esterni: chi misura sceglie quale tenere fermo
-function wpAskKeep(R, ks, cb) {
-  const [k, j] = ks;
-  askDialog('Due pareti esterne', [{label:'Quale parete resta ferma?', id:'f', type:'select', value:String(k), options:[
-    {value:String(k), label:'La parete '+wpDirName(R.S[k])+' (da dove misuri)'}, {value:String(j), label:'La parete '+wpDirName(R.S[j])}]}],
-    'Tutte e due le pareti di '+R.a.name+' danno sull\'esterno: si sposta l\'altra, verso l\'interno o l\'esterno, della differenza di misura.', v => cb(+v.f), () => draw());
-}
-// INTERRUTTORE
-function toggleLoco() {
-  hideAllMenus();
-  if (state.loco) { state.loco = false; state.locoF = null; state.moveRoom = null; updateLocoUI(); setTip('Rilievo in loco finito.'); draw(); return; }
-  // avviso prima di entrare (Continua / Annulla, "Non mostrare più" ricordato nel browser)
-  let skip = null; try { skip = localStorage.getItem('app_rilievo_loco_avviso'); } catch (e) {}
-  if (skip!=='0') {
-    const save = () => { const c = $id('dlg_nm'); if (c && c.checked) try { localStorage.setItem('app_rilievo_loco_avviso', '0'); } catch (e) {} };
-    askDialog('Rilievo in loco', [{label:'Non mostrare più', id:'nm', type:'check', value:''}],
-      'Rilievo in loco: tocchi un ambiente e scrivi le misure nette, un campo alla volta. Si sposta un lato solo (quello che non guarda fuori) e gli altri ambienti restano fermi. Per muovere un ambiente usa "Sposta ambiente"; per un muro solo, Imposta misura.',
-      () => { save(); locoEnter(); }, save);
-    dlgButtons('Continua', 'Annulla');
-    return;
-  }
-  locoEnter();
-}
-function locoEnter() {
-  if (prog()) toggleView();                               // il rilievo si fa sullo stato di fatto
-  setTool('select'); state.loco = true; state.locoF = null;
-  updateLocoUI(); draw();
-  const n = wpRooms().filter(R => isStanza(R.a)).length, old = state.ambienti.filter(a => live(a) && !hid(a) && !isStanza(a)).length;
-  if (!n && old) { listDialog('Rilievo in loco', ['Questo progetto non ha Stanze: il rilievo in loco non agisce sugli ambienti che ci sono (non li sposta e non li cambia).', "Con il disegno già preparato non serve: tocca la quota di un muro e scegli «Imposta misura». Per ambienti nuovi usa Disegna > Stanza rettangolare o Stanza poligonale."]); return; }
-  setTip(n ? 'Rilievo in loco: tocca una stanza e scrivi le misure nette, un campo alla volta. Il lato che guarda fuori resta fermo, si sposta quello di fronte; gli altri ambienti non si muovono.'
-    : 'Rilievo in loco da zero: Disegna > Stanza rettangolare o poligonale, poi scrivi le misure nette. Le stanze si agganciano da sole.', 'ok');
-}
-function updateLocoUI() {
-  document.body.classList.toggle('loco', locoOn());
-  const b = $id('btn-loco'); if (b) b.classList.toggle('on', locoOn() || ril());
+function updateLocoUI() {                                  // 2.63: pulsante RIL acceso nel Rilevato, poi la barra in basso
+  const b = $id('btn-loco'); if (b) b.classList.toggle('on', ril());
   locoRender();
 }
-// apertura della scheda dall'ambiente toccato
-function isStanza(a) { return !!a && !!a.st; }      // creata con lo strumento Stanza (rettangolare o poligonale); i progetti vecchi: campo messo dalla migrazione
-function locoOpenAmb(a) { if (!isStanza(a) || locked(a)) return false; wpIds(); if (!wpRooms().some(R => R.a===a)) return false; locoOpen(a.rid); return true; }
-// SCHEDA DELLA STANZA: un campo alla volta (misure nette, altezza), Avanti / Indietro
-function locoRoom() { const f = state.locoF; return f ? wpRooms().find(R => R.rid===f.rid) || null : null; }
-function locoFields(R) {
-  const F = [], seen = new Set();
-  R.S.forEach((s, k) => {
-    const j = wpOpp(R, k); if (j < 0) return; const key = Math.min(k, j)+'-'+Math.max(k, j); if (seen.has(key)) return;
-    const t = R.S[j]; if (Math.abs(s.ux*t.uy - s.uy*t.ux) > 0.087) return;                // solo tra lati paralleli (entro 5 gradi), la misura del laser; i lati inclinati si misurano dalla quota
-    seen.add(key); F.push({t:'net', k, j});
-  });
-  if (R.m===4 && F.length===2 && F.every(f => Math.abs(R.S[f.k].nx) > 0.9994 || Math.abs(R.S[f.k].ny) > 0.9994)) {      // Larghezza/Lunghezza solo se i lati sono dritti entro 2 gradi
-    F.forEach(f => { f.hz = Math.abs(R.S[f.k].nx) > Math.abs(R.S[f.k].ny); f.lab = f.hz ? 'Larghezza' : 'Lunghezza'; });
-    F.sort((p, q) => (q.hz ? 1 : 0) - (p.hz ? 1 : 0));
-  } else F.forEach((f, i) => { f.lab = 'Misura '+(i+1)+' di '+F.length; });
-  F.push({t:'h', lab:'Altezza'});
-  return F;
-}
-function locoOpen(rid, i) {
-  state.locoF = {rid, i:i || 0}; state.sel = null; hideAllMenus();
-  locoRender(); draw(); locoFocus();
-}
 function locoFocus() { const el = $id('lb-in'); if (el && el.offsetParent) try { el.focus({preventScroll:true}); } catch (e) {} }
-function locoVal(R, f) {
-  if (f.t==='net') { const v = wpNet(R, f.k); return v===null ? '' : num(v); }
-  return num(+R.a.h || 0);
-}
-const LOCO_C = '<div class="lb-r"><span class="lb-g" id="lb-hint">Rilievo in loco: tocca una stanza per le misure</span><button id="lb-out" title="Esci dal rilievo in loco">Esci</button></div>';
-const LOCO_R = '<div class="lb-r"><b class="lb-g" id="lb-name"></b><span id="lb-pos"></span><button id="lb-menu" title="Menu dell\'ambiente">⋯</button><button id="lb-x" title="Chiudi la scheda">✖</button></div>'
-  + '<div class="lb-r"><span class="lb-g" id="lb-lab"></span><input id="lb-in" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
-  + '<div class="lb-r"><button class="lb-g" id="lb-prev">‹ Indietro</button><button class="lb-g ok" id="lb-next">Avanti ›</button></div>';
-function locoBind(el) {
-  const on = (id, fn) => { const b = el.querySelector('#'+id); if (!b) return; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', e => { e.preventDefault(); fn(); }); };
-  on('lb-out', toggleLoco);
-  on('lb-x', () => { state.locoF = null; locoRender(); draw(); });
-  on('lb-menu', () => { const R = locoRoom(); if (!R) return; state.sel = {kind:'ambiente', idx:R.k}; const r = el.getBoundingClientRect(); showMenu('amb-context', r.right - 10, r.top - 6, true); draw(); });
-  on('lb-prev', () => locoStep(-1)); on('lb-next', () => locoStep(1));
-  const inp = el.querySelector('#lb-in');
-  if (inp) inp.addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); locoStep(1); } else if (e.key==='Escape') { e.preventDefault(); inp.blur(); } });
-}
-function locoRender() {
-  if (ril()) { rilRender(); return; }                    // 2.59: la barra in basso e' quella del Rilevato
-  const el = $id('loco-bar'); if (!el) return;
-  const root = document.documentElement.style;
-  if (!locoOn() || PRINT || state.moveRoom || state.exp) { if (el.style.display!=='none') { el.style.display = 'none'; root.setProperty('--loco-h', '0px'); } return; }
-  const R = locoRoom(), mode = R ? 'r' : 'c';
-  if (!R && state.locoF) state.locoF = null;
-  if (el.dataset.mode!==mode) { el.dataset.mode = mode; el.innerHTML = mode==='r' ? LOCO_R : LOCO_C; locoBind(el); }
-  if (R) {
-    const F = locoFields(R), f = state.locoF; if (f.i >= F.length) f.i = F.length - 1;
-    const fd = F[f.i], inp = $id('lb-in');
-    setTxt($id('lb-name'), R.a.name); setTxt($id('lb-pos'), (f.i+1)+' di '+F.length);
-    setTxt($id('lb-lab'), fd.lab+' (m)');
-    const ph = locoVal(R, fd); if (inp.placeholder!==ph) inp.placeholder = ph;
-    $id('lb-prev').disabled = f.i===0; setTxt($id('lb-next'), f.i===F.length-1 ? 'Fine ✔' : 'Avanti ›');
-  }
-  if (el.style.display!=='flex') el.style.display = 'flex';
-  root.setProperty('--loco-h', el.offsetHeight+'px');
-  locoKbd();
-}
+function locoRender() { rilRender(); }                     // 2.63: la barra in basso e' solo quella del Rilevato (fuori dal Rilevato si nasconde)
 // tastiera aperta sul telefono: la scheda sta sopra la tastiera (visualViewport)
 function locoKbd() {
   const el = $id('loco-bar'), vv = window.visualViewport; if (!el || !vv) return;
@@ -4976,73 +4998,8 @@ function locoKbd() {
   el.style.bottom = kb > 60 ? kb+'px' : '';
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', () => { try { locoKbd(); } catch (e) {} }); visualViewport.addEventListener('scroll', () => { try { locoKbd(); } catch (e) {} }); }
-function locoStep(dir) {
-  const R = locoRoom(); if (!R) return;
-  const F = locoFields(R), f = state.locoF, inp = $id('lb-in'), txt = inp ? inp.value.trim() : '';
-  const go = () => {
-    if (inp) inp.value = '';
-    f.i += dir; if (f.i < 0) f.i = 0;
-    if (f.i >= F.length) { state.locoF = null; locoRender(); draw(); setTip(R.a.name+': misure finite. Tocca un\'altra stanza.', 'ok'); return; }
-    locoRender(); draw(); locoFocus();
-  };
-  if (dir > 0 && txt) { locoSet(R.rid, F[f.i], txt, go); return; }
-  go();
-}
-// applica il valore scritto nel campo; done() passa al campo dopo
-function locoSet(rid, fd, txt, done) {
-  const v = parseFloat(String(txt).replace(',', '.')), R = wpRooms().find(r => r.rid===rid); if (!R) return;
-  const a = R.a;
-  if (fd.t==='net') {
-    if (!(v >= 0.2 && v <= 100)) { setTip('Misura non valida: scrivi i metri, ad esempio 4,25.', 'warn'); return; }
-    const apply = keep => {
-      const R1 = wpRooms().find(r => r.rid===rid); if (!R1) return;
-      saveHistory();
-      const r = wpLocoNet(R1, fd.k, v, keep);
-      if (r.ask) { state.history.pop(); wpAskKeep(R1, r.ask, kp => apply(kp)); return; }
-      if (r.err) { state.history.pop(); setTip(r.err, 'warn'); draw(); return; }
-      if (!lkEnforce(lkMap(state.history[state.history.length-1]), () => restore(state.history.pop()), () => apply(keep))) return;     // un muro validato non cambia
-      locoValQuotes(a, fd.k, r.j, v);
-      const R2 = wpRing(a);
-      commit(a.name+': '+fd.lab.toLowerCase()+' '+num(v)+' m validata; si è spostata la parete '+wpDirName(R2.S[r.mv])+', le stanze vicine restano ferme.', true);
-      done();
-    };
-    apply(); return;
-  }
-  if (!(v > 0 && v <= 20)) { setTip('Altezza non valida.', 'warn'); return; }
-  saveHistory(); a.h = v; commit(a.name+': altezza '+num(v)+' m.', true); done();
-}
-// la misura validata valida anche le quote delle linee che la misurano (lati accanto lunghi quanto la misura)
-function locoValQuotes(a, k, j, v) {
-  const R = wpRing(a); if (!R) return; const m = R.m;
-  new Set([(k+1)%m, (k+m-1)%m, (j+1)%m, (j+m-1)%m]).forEach(q => {
-    const s = R.S[q]; if (!s || Math.abs(s.L - v) > 0.005) return;
-    const i0 = a.indices[R.ci[q]], i1 = a.indices[R.ci[(q+1)%m]];
-    const si = state.segments.findIndex(g => (g.a===i0 && g.b===i1) || (g.a===i1 && g.b===i0)); if (si < 0) return;
-    lkMark(state.segments[si], s.L, 'loco');
-  });
-}
-function locoDraw() {
-  if (!locoOn()) return;
-  const rooms = wpRooms(), per = wpPerim(rooms);
-  ctx.save(); ctx.lineCap = 'round';
-  rooms.forEach(R => R.S.forEach((s, k) => {                // perimetro (lati che guardano fuori) delle Stanze: azzurro
-    if (!isStanza(R.a) || !wpCls(R, k, per)) return;
-    const a = w2s(s.p.x, s.p.y), b = w2s(s.q.x, s.q.y);
-    ctx.strokeStyle = 'rgba(74,163,255,.85)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  }));
-  const R = locoRoom(), fd = R ? locoFields(R)[state.locoF.i] : null;
-  if (R && fd) {                                           // il campo della scheda: lato giallo e lato di fronte
-    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 6;
-    const line = (s, dash) => { const a = w2s(s.p.x, s.p.y), b = w2s(s.q.x, s.q.y); ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
-    if (fd.t==='net') { line(R.S[fd.k]); line(R.S[fd.j], [10, 6]); }
-    else R.S.forEach(s => line(s));
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
-}
-// il disegno degli ambienti sopra la pianta: il Rilievo in loco e il pulsante verde dello spostamento
-function wpDraw() { try { if (PRINT) return; locoSync(); locoDraw(); rilDrawTop(); } catch (err) { console.error('loco', err); } }
+// il disegno sopra la pianta: il pulsante verde dello spostamento e le quote del Rilevato
+function wpDraw() { try { if (PRINT) return; locoSync(); rilDrawTop(); } catch (err) { console.error('loco', err); } }
 function locoSync() {
   const mb = $id('moveroom-btn'); if (mb) setDisp(mb, state.moveRoom && !PRINT ? 'block' : 'none');
   if (state.moveRoom && !state.ambienti[state.moveRoom.idx]) state.moveRoom = null;
@@ -5083,18 +5040,31 @@ function rilSig() {
   state.ambienti.forEach(a => { h = (Math.imul(h, 31) + a.indices.length*19 + (a.or90 ? 7 : 0) + (a.fase==='ril' ? 3 : a.fase==='nuovo' ? 11 : 0) + (a.rid || 0))|0; a.indices.forEach(i => { h = (Math.imul(h, 31) + i)|0; }); });
   return h+'|'+JSON.stringify(rilQ());
 }
-// Cholesky su matrice piena simmetrica (n x n, per righe): soluzione di A x = b, null se non definita positiva
-function rilChol(A, b, n) {
-  for (let j = 0; j < n; j++) {
-    let s = A[j*n+j]; for (let k = 0; k < j; k++) s -= A[j*n+k]*A[j*n+k];
-    if (!(s > 1e-18)) return null;
-    const d = Math.sqrt(s); A[j*n+j] = d;
-    for (let i = j+1; i < n; i++) { let t = A[i*n+j]; for (let k = 0; k < j; k++) t -= A[i*n+k]*A[j*n+k]; A[i*n+j] = t/d; }
+// 2.63: Cholesky a profilo sulla matrice sparsa simmetrica: della riga i si tengono le colonne da fc[i] alla diagonale, in A da st[i].
+// Stesse operazioni della Cholesky piena, saltando i termini fuori dal profilo (che restano zero). Soluzione di A x = b, null se non definita positiva
+function rilSky(A, b, n, fc, st) {
+  for (let i = 0; i < n; i++) {
+    const fi = fc[i], oi = st[i]-fi;
+    for (let j = fi; j <= i; j++) {
+      const oj = st[j]-fc[j]; let s = A[oi+j];
+      for (let k = Math.max(fi, fc[j]); k < j; k++) s -= A[oi+k]*A[oj+k];
+      if (j < i) A[oi+j] = s/A[oj+j];
+      else { if (!(s > 1e-18)) return null; A[oi+i] = Math.sqrt(s); }
+    }
   }
   const y = new Float64Array(n), x = new Float64Array(n);
-  for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i*n+k]*y[k]; y[i] = s/A[i*n+i]; }
-  for (let i = n-1; i >= 0; i--) { let s = y[i]; for (let k = i+1; k < n; k++) s -= A[k*n+i]*x[k]; x[i] = s/A[i*n+i]; }
+  for (let i = 0; i < n; i++) { const oi = st[i]-fc[i]; let s = b[i]; for (let k = fc[i]; k < i; k++) s -= A[oi+k]*y[k]; y[i] = s/A[oi+i]; }
+  for (let i = n-1; i >= 0; i--) { const oi = st[i]-fc[i]; x[i] = y[i]/A[oi+i]; for (let k = fc[i]; k < i; k++) y[k] -= A[oi+k]*x[i]; }
   return x;
+}
+// 2.63: ordine dei punti che stringe il profilo (Cuthill-McKee inverso): adj = vicini di ogni punto, act = punti da ordinare
+function rilRcm(adj, act) {
+  const deg = k => adj[k].length, seen = new Uint8Array(adj.length), ord = [];
+  act.slice().sort((p, q) => deg(p) - deg(q)).forEach(s => {
+    if (seen[s]) return; seen[s] = 1; ord.push(s);
+    for (let h = ord.length-1; h < ord.length; h++) adj[ord[h]].filter(v => !seen[v]).sort((p, q) => deg(p) - deg(q)).forEach(v => { seen[v] = 1; ord.push(v); });
+  });
+  return ord.reverse();
 }
 var _rilC = null;
 // il rilevato calcolato: {pos (x,y per punto incluso, null = coincide col preparatorio), inc (indice punto -> posto), lab (etichetta -> indice),
@@ -5112,8 +5082,8 @@ function rilSolve() {
   _rilC = out;
   if (!Q.length) return out;                                    // nessuna quota: il rilevato coincide col preparatorio
   if (ids.length > RIL_MAXPT) { out.err = 'Disegno troppo grande per il calcolo del rilevato (oltre '+RIL_MAXPT+' punti).'; return out; }
-  const n = 2*ids.length, NL = new Float64Array(n*n), BL = new Float64Array(n);
-  const row = (c, r, w) => { const w2 = w*w; c.forEach(([i, a]) => { BL[i] += w2*a*r; c.forEach(([j, b]) => { NL[i*n+j] += w2*a*b; }); }); };
+  const n = 2*ids.length, rows = [];
+  const row = (c, r, w) => { rows.push({c, r, w2:w*w}); };          // 2.63: le righe si raccolgono, la matrice (sparsa) si fa dopo
   const ix = i => 2*inc.get(i), ek = (a, b) => a < b ? a+'_'+b : b+'_'+a, E = new Map();
   rooms.forEach(a => { const m = a.indices.length, o = or90(a); for (let k = 0; k < m; k++) { const u = a.indices[k], v = a.indices[(k+1)%m]; if (u===v) continue; const key = ek(u, v), e = E.get(key) || {a:u, b:v, rooms:[], o:false}; e.rooms.push(a); e.o = e.o || o; E.set(key, e); } });
   segs.forEach(g => { const key = ek(g.a, g.b); if (!E.has(key)) E.set(key, {a:g.a, b:g.b, rooms:[], o:true}); });
@@ -5123,11 +5093,12 @@ function rilSolve() {
     const ux = (B.x-A.x)/len, uy = (B.y-A.y)/len, ia = ix(e.a), ib = ix(e.b);
     row([[ib, uy], [ib+1, -ux], [ia, -uy], [ia+1, ux]], 0, e.o ? 30 : 4);            // direzione del muro disegnato (angoli retti tenuti negli ambienti ortogonali)
     row([[ib, ux], [ib+1, uy], [ia, -ux], [ia+1, -uy]], len, 1);                       // lunghezza disegnata, debole: la cambiano le quote
-    if (len >= 0.05) L.push({e, A, B, len, ux, uy, ia, ib});
+    if (len >= 0.05) L.push({e, A, B, len, ux, uy, ia, ib, x0:Math.min(A.x, B.x), x1:Math.max(A.x, B.x), y0:Math.min(A.y, B.y), y1:Math.max(A.y, B.y)});
   });
   // facce affacciate (muro tra due ambienti, muro esterno): lo spessore disegnato tiene uniti gli ambienti
   for (let i = 0; i < L.length; i++) for (let j = i+1; j < L.length; j++) {
-    const s = L[i], t = L[j];
+    const s = L[i], t = L[j], fm = WALL_FACE_MAX + 1e-6;
+    if (t.x0 > s.x1 + fm || t.x1 < s.x0 - fm || t.y0 > s.y1 + fm || t.y1 < s.y0 - fm) continue;     // 2.63: riquadri lontani piu' dello spessore massimo: non sono facce affacciate
     if (s.e.a===t.e.a || s.e.a===t.e.b || s.e.b===t.e.a || s.e.b===t.e.b) continue;
     if (Math.abs(s.ux*t.uy - s.uy*t.ux) > 0.087 || s.e.rooms.some(r => t.e.rooms.includes(r))) continue;
     const nx = -s.uy, ny = s.ux, d1 = (t.A.x-s.A.x)*nx + (t.A.y-s.A.y)*ny, d2 = (t.B.x-s.A.x)*nx + (t.B.y-s.A.y)*ny;
@@ -5140,6 +5111,23 @@ function rilSolve() {
   }
   let ref = 0; ids.forEach((i, k) => { if (P[i].x + P[i].y < P[ids[ref]].x + P[ids[ref]].y) ref = k; });
   ids.forEach((i, k) => { const w = k===ref ? 10 : 0.001; row([[2*k, 1]], P[i].x, w); row([[2*k+1, 1]], P[i].y, w); });
+  // 2.63: si calcolano solo i punti legati (da righe in catena) a una quota: gli altri restano come disegnati, perche' sul disegno le loro righe valgono zero
+  const np = ids.length, par = new Int32Array(np).map((_, k) => k), adj = ids.map(() => new Set());
+  const top = k => { while (par[k]!==k) k = par[k] = par[par[k]]; return k; };
+  const link = (p, q) => { if (p===q) return; adj[p].add(q); adj[q].add(p); p = top(p); q = top(q); if (p!==q) par[p] = q; };
+  rows.forEach(o => o.c.forEach(([u]) => o.c.forEach(([v]) => link(u>>1, v>>1))));
+  Q.forEach(q => link(inc.get(q.a), inc.get(q.b)));
+  const qr = new Set(Q.map(q => top(inc.get(q.a)))), act = [];
+  for (let k = 0; k < np; k++) if (qr.has(top(k))) act.push(k);
+  // 2.63: sistema ridotto ai punti attivi, ordinati per stringere il profilo; per ogni riga la prima colonna non nulla (fc) e l'inizio in memoria (st)
+  const ord = rilRcm(adj.map(s => [...s]), act), pos = new Int32Array(np).fill(-1); ord.forEach((k, j) => { pos[k] = j; });
+  const nn = 2*ord.length, fc = new Int32Array(nn), st = new Int32Array(nn+1);
+  ord.forEach((k, j) => { let f = j; adj[k].forEach(h => { if (pos[h] < f) f = pos[h]; }); fc[2*j] = fc[2*j+1] = 2*f; });
+  for (let i = 0; i < nn; i++) st[i+1] = st[i] + i - fc[i] + 1;
+  const at = u => { const p = pos[u>>1]; return p < 0 ? -1 : 2*p + (u&1); };
+  const add = (N, B, c, r, w2) => c.forEach(([u, a]) => { const i = at(u); if (i < 0) return; B[i] += w2*a*r; c.forEach(([v, b]) => { const j = at(v); if (j >= 0 && j <= i) N[st[i]-fc[i]+j] += w2*a*b; }); });
+  const NL = new Float64Array(st[nn]), BL = new Float64Array(nn);
+  rows.forEach(o => add(NL, BL, o.c, o.r, o.w2));
   let X = new Float64Array(n); ids.forEach((i, k) => { X[2*k] = P[i].x; X[2*k+1] = P[i].y; });
   const WQ = 100*100;
   for (let it = 0; it < 12; it++) {
@@ -5147,11 +5135,11 @@ function rilSolve() {
     Q.forEach(q => {
       const a = ix(q.a), b = ix(q.b), dx = X[a]-X[b], dy = X[a+1]-X[b+1], d = Math.hypot(dx, dy) || 1e-9, gx = dx/d, gy = dy/d;
       const c = [[a, gx], [a+1, gy], [b, -gx], [b+1, -gy]], r = c.reduce((s, [i, v]) => s + v*X[i], 0) - (d - q.v);
-      c.forEach(([i, u]) => { B[i] += WQ*u*r; c.forEach(([j, v]) => { N[i*n+j] += WQ*u*v; }); });
+      add(N, B, c, r, WQ);
     });
-    const Xn = rilChol(N, B, n); if (!Xn) { out.err = 'Il calcolo del rilevato non converge: controlla le quote.'; return out; }
-    let mx = 0; for (let k = 0; k < n; k++) mx = Math.max(mx, Math.abs(Xn[k]-X[k]));
-    X = Xn; if (mx < 1e-7) break;
+    const Xn = rilSky(N, B, nn, fc, st); if (!Xn) { out.err = 'Il calcolo del rilevato non converge: controlla le quote.'; return out; }
+    let mx = 0; ord.forEach((k, j) => { for (let e = 0; e < 2; e++) { const v = Xn[2*j+e]; mx = Math.max(mx, Math.abs(v-X[2*k+e])); X[2*k+e] = v; } });
+    if (mx < 1e-7) break;
   }
   out.pos = X;
   Q.forEach(q => { const a = ix(q.a), b = ix(q.b); out.res.set(q.qi, Math.hypot(X[a]-X[b], X[a+1]-X[b+1]) - q.v); });
@@ -5188,7 +5176,7 @@ function rilDraw() {
   const RH = state.ril && state.ril.h;
   if (RH) state.ambienti.forEach(a => { const v = rilPrep(a) && a.rid ? RH[a.rid] : 0; if (v > 0) { hs.push([a, a.h]); a.h = v; } });
   try { _wfKey = null; withView('sdf', () => { refreshGW(); CUTS = wallCuts(); drawWallFill(); drawAmbienti(); drawSegments(); drawOpenings(); }); }
-  finally { save.forEach(([p, x, y]) => { p.x = x; p.y = y; }); hs.forEach(([a, h]) => { a.h = h; }); _wfKey = null; refreshGW(); CUTS = wallCuts(); }
+  finally { save.forEach(([p, x, y]) => { p.x = x; p.y = y; }); hs.forEach(([a, h]) => { a.h = h; }); _wfKey = null; GWS = GEO.gws; CUTS = GEO.cuts; }      // 2.63: quelli della cache (rilDraw si chiama solo dal ridisegno)
 }
 var _rilHits = [];
 // sopra a tutto: quote (disegno -> rilevato, rosso oltre 5 cm, scarto dei minimi quadrati), punto di partenza della quota, titolo del disegno applicato
@@ -5274,7 +5262,7 @@ function rilSetQ(la, lb, m) {
   if (k >= 0) R.q[k] = q; else R.q.push(q);
   commit('Quota '+la+' - '+lb+' = '+num(m)+' m rilevata'+rilResTxt()+'.', true);
 }
-// SCHEDA DELL'AMBIENTE nel Rilevato (stessa barra del Rilievo in loco): le sue quote una alla volta, poi l'altezza
+// SCHEDA DELL'AMBIENTE nel Rilevato (2.63: barra in basso #loco-bar): le sue quote una alla volta, poi l'altezza
 function rilFields() {
   const f = state.rilF; if (!f || !ril()) return null;
   const room = state.ambienti.find(a => a.rid===f.rid && rilPrep(a)); if (!room) { state.rilF = null; return null; }
@@ -5343,7 +5331,7 @@ function rilToggle() {
   hideAllMenus();
   if (ril()) { toggleView(); return; }                             // dal Rilevato si torna allo Stato di fatto
   const go = () => {
-    assignFase(); state.view = 'ril'; state.loco = false; state.locoF = null; state.rilA = null; state.rilF = null; state.sel = null;
+    assignFase(); state.view = 'ril'; state.rilA = null; state.rilF = null; state.sel = null;
     setTool('select'); updateViewUI(); updateLocoUI();
     commit('Rilevato: tocca due punti per una quota rilevata (anche lontani), oppure un ambiente per le sue misure. La grafica non cambia: il preparatorio resta tratteggiato, il rilevato si ricalcola dalle quote.', true);
   };
@@ -5398,6 +5386,7 @@ function rilCopy(C) {
     const c = cp(a); c.indices = a.indices.map(i => pm.get(i)); c.fase = 'ril'; c.rid = ++mr; rm.set(a.rid, c.rid);
     if (RH && RH[a.rid] > 0) c.h = RH[a.rid];
     if (c.volta && Array.isArray(c.volta.pt)) c.volta.pt = c.volta.pt.map(l => lm.get(l) || l);
+    if (c.qd) c.qd = Object.fromEntries(Object.entries(c.qd).map(([k, v]) => [k[0]==='p' && lm.get(k.slice(1)) ? 'p'+lm.get(k.slice(1)) : k, v]));      // 2.63: quote nette spostate sui punti copiati
     state.ambienti.push(c); _rnObj.set(c, c.name); na++;                 // la copia tiene i nomi dello Stato di fatto (niente rinumerazione)
   }
   [...pm.values()].forEach(i => { const p = P[i]; if (p.fo!==undefined) { if (rm.has(p.fo)) p.fo = rm.get(p.fo); else delete p.fo; } });
@@ -5745,7 +5734,6 @@ function selxShow(list, sx, sy, cx, cy) {
 }
 function selxPick(c, sx, sy, cx, cy) {
   if (c[0]==='thick') { thickQuoteDialog(c[1]); return; }
-  if (c[0]==='ambiente' && locoOn() && locoOpenAmb(state.ambienti[c[1]])) return;
   state.sel = {kind:c[0], idx:c[1]};
   if (c[0]==='segment') state.sel.t = segmentT(c[1], sx, sy);
   if (c[0]==='ambiente') setTip(ambHighlightTip(c[1]));
@@ -5902,7 +5890,6 @@ function toggleOpPanel() {
   opPanelUpdate(true); draw();
 }
 function opPanelUpdate(force) {
-  const btn = $id('oppanel-btn'); if (btn) btn.classList.toggle('on', OPPANEL);
   let pn = $id('oppanel');
   if (!OPPANEL) { if (pn) pn.style.display = 'none'; document.body.classList.remove('opstrip'); return; }
   if (!pn) { pn = document.createElement('div'); pn.id = 'oppanel'; document.body.appendChild(pn); }
@@ -6487,11 +6474,8 @@ function showMenu(id, x, y, above, avoid) {
   }
   const m = document.getElementById(id), isCtx = m.classList.contains('ctx');
   if (id==='group-view') updateViewMenu();
-  if (id==='group-edit') {
-    const n = state.misure.length, d = document.getElementById('ed-delmis'); d.style.display = n ? '' : 'none'; d.firstChild.textContent = '🗑 Cancella le quote temporanee ('+n+')';
-    const nc = state.costr.length, dc = document.getElementById('ed-delcostr'); dc.style.display = nc ? '' : 'none'; dc.firstChild.textContent = '🗑 Cancella le linee di costruzione ('+nc+')';
-    const dt = document.getElementById('ed-deltemp'); dt.style.display = n+nc ? '' : 'none'; dt.firstChild.textContent = '🗑 Cancella disegni temporanei ('+(n+nc)+')';
-    if (!n || !nc) { d.style.display = 'none'; dc.style.display = 'none'; }        // un tipo solo: basta la voce che li toglie tutti
+  if (id==='group-edit') {                                                         // 2.63: una sola voce per quote temporanee e linee di costruzione
+    const n = state.misure.length + state.costr.length, dt = document.getElementById('ed-deltemp'); dt.style.display = n ? '' : 'none'; dt.firstChild.textContent = '🗑 Cancella disegni temporanei ('+n+')';
   }
   if (m.classList.contains('smart')) smartZone(m, id);
   m.querySelectorAll('.menu-grp').forEach(g => {                                                     // gruppi chiusi; spariscono se nessuna voce e' disponibile
@@ -6581,8 +6565,8 @@ let QINT = true, SHOWPTS = true, SHOWMIS = true, SHOWQOP = true, SHOWQAMB = true
 try { QINT = localStorage.getItem('app_rilievo_qint')!=='0'; SHOWPTS = localStorage.getItem('app_rilievo_pts')!=='0'; SHOWMIS = localStorage.getItem('app_rilievo_mis')!=='0';
       SHOWQOP = localStorage.getItem('app_rilievo_qop')!=='0'; SHOWQAMB = localStorage.getItem('app_rilievo_qamb')!=='0'; } catch (err) {}
 function toggleVista(k) {
-  const T = {qint:['Quote interne dei muri', 'app_rilievo_qint'], pts:['Punti', 'app_rilievo_pts'], mis:['Quote temporanee', 'app_rilievo_mis'], rai:['Avvisi RAI', 'app_rilievo_rai'], costr:['Linee di costruzione', 'app_rilievo_costr'],
-             qop:['Quote dei serramenti', 'app_rilievo_qop'], qamb:['Quote nette degli ambienti', 'app_rilievo_qamb']}[k];
+  const T = {qint:['Lunghezze dei muri', 'app_rilievo_qint'], pts:['Punti', 'app_rilievo_pts'], mis:['Quote temporanee', 'app_rilievo_mis'], rai:['Avvisi RAI', 'app_rilievo_rai'], costr:['Linee di costruzione', 'app_rilievo_costr'],
+             qop:['Quote dei serramenti', 'app_rilievo_qop'], qamb:['Misure nette delle stanze', 'app_rilievo_qamb']}[k];      // 2.63: stessi nomi della Vista
   if (k==='qint') QINT = !QINT; else if (k==='pts') SHOWPTS = !SHOWPTS; else if (k==='rai') SHOWRAI = !SHOWRAI; else if (k==='costr') SHOWCOSTR = !SHOWCOSTR; else if (k==='qop') SHOWQOP = !SHOWQOP; else if (k==='qamb') SHOWQAMB = !SHOWQAMB; else SHOWMIS = !SHOWMIS;
   const on = k==='qint' ? QINT : k==='pts' ? SHOWPTS : k==='rai' ? SHOWRAI : k==='costr' ? SHOWCOSTR : k==='qop' ? SHOWQOP : k==='qamb' ? SHOWQAMB : SHOWMIS;
   try { localStorage.setItem(T[1], on ? '1' : '0'); } catch (err) {}
@@ -6605,22 +6589,21 @@ function selectByType(t) {
   setTip(ids.length+(t==='P' ? ' porte selezionate' : ' finestre e porte-finestre selezionate')+': le azioni sono nella barra vicino alla selezione.');
   draw();
 }
-// linee di costruzione e quote temporanee in un colpo, dopo una conferma; Annulla le riporta
+// linee di costruzione e quote temporanee, dopo una conferma; Annulla le riporta
+// 2.63: unica voce del menu Modifica: nella finestra una casella per tipo (solo i tipi presenti), tutte accese
 function deleteAllTemp() {
   hideAllMenus();
   const n = state.misure.length, nc = state.costr.length; if (!n && !nc) { setTip('Nessun disegno temporaneo da cancellare.'); return; }
-  const parts = [nc ? nc+(nc===1 ? ' linea di costruzione' : ' linee di costruzione') : '', n ? n+(n===1 ? ' quota temporanea' : ' quote temporanee') : ''].filter(Boolean).join(' e ');
-  askDialog('Cancella disegni temporanei', [], 'Tolgo '+parts+'. Muri, ambienti e quote dei muri restano. Con Annulla tornano.', () => {
-    saveHistory(); state.misure = []; state.costr = []; state.sel = null; state.cPick = null;
+  const fields = [];
+  if (n) fields.push({label:n+(n===1 ? ' quota temporanea (Misura)' : ' quote temporanee (Misura)'), id:'mis', type:'check', value:'1'});
+  if (nc) fields.push({label:nc+(nc===1 ? ' linea di costruzione' : ' linee di costruzione'), id:'costr', type:'check', value:'1'});
+  askDialog('Cancella disegni temporanei', fields, 'Togli la spunta a quello che vuoi tenere. Muri, ambienti e quote dei muri restano. Con Annulla tornano.', v => {
+    const dm = !!n && !!v.mis, dc = !!nc && !!v.costr;
+    if (!dm && !dc) { setTip('Nessuna casella spuntata: non ho cancellato niente.'); draw(); return; }
+    const parts = [dc ? nc+(nc===1 ? ' linea di costruzione' : ' linee di costruzione') : '', dm ? n+(n===1 ? ' quota temporanea' : ' quote temporanee') : ''].filter(Boolean).join(' e ');
+    saveHistory(); if (dm) state.misure = []; if (dc) { state.costr = []; state.cPick = null; } state.sel = null;
     commit('Cancellati: '+parts+'.', true);
   }, () => draw());
-}
-function deleteAllMisure() {
-  hideAllMenus();
-  if (!state.misure.length) return;
-  const n = state.misure.length;
-  saveHistory(); state.misure = []; state.sel = null;
-  commit(n+(n===1 ? ' quota temporanea cancellata.' : ' quote temporanee cancellate.'), true);
 }
 
 // ── LINEE DI COSTRUZIONE: linee, cerchi e quadrati di appoggio (come i tratti di costruzione di un CAD). Non sono muri: non entrano in
@@ -6727,13 +6710,6 @@ function costrAdd(e) {
   saveHistory(); state.costr.push(e); state.cPick = null; state.cPrev = null; clearAssist();
   if (!SHOWCOSTR) { SHOWCOSTR = true; try { localStorage.setItem('app_rilievo_costr', '1'); } catch (err) {} }
   commit('Costruzione aggiunta. Toccala per cancellarla; il suo punti si agganciano con la calamita. Esc per finire.', true);
-}
-function deleteAllCostr() {
-  hideAllMenus();
-  if (!state.costr.length) return;
-  const n = state.costr.length;
-  saveHistory(); state.costr = []; state.sel = null;
-  commit(n+(n===1 ? ' linea di costruzione cancellata.' : ' linee di costruzione cancellate.'), true);
 }
 
 // LUNGHEZZA CON LA TASTIERA: mentre si traccia un muro o una costruzione, scrivere un numero apre la lunghezza; la direzione e' quella del cursore
@@ -7162,7 +7138,6 @@ function handleClick(sx, sy, clientX, clientY, shift) {
     if (objs.length===1 && objs[0][0]==='thick') { thickQuoteDialog(objs[0][1]); return; }     // la quota verde dello spessore: toccandola si scrive lo spessore
     if (pvOn() && !objs.length) { const pf = pvFaceAt(s2w(sx, sy)); if (pf) { pvAsk(pf); return; } }     // 2.59: perimetro chiuso senza ambiente = proposta
     const pick = cands.find(c => c[0]!=='thick') || null;
-    if (pick && pick[0]==='ambiente' && locoOn() && locoOpenAmb(state.ambienti[pick[1]])) return;     // in loco: la scheda della stanza (solo le Stanze)
     if (pick) {
       state.sel = {kind:pick[0], idx:pick[1]};
       if (pick[0]==='segment') state.sel.t = segmentT(pick[1], sx, sy);
@@ -7366,6 +7341,8 @@ function handleDoubleClick(sx, sy) {
 // ═══════════════════════════════════════════════════════════
 //  EVENTI PUNTATORE (mouse, touch e penna con un solo codice)
 // ═══════════════════════════════════════════════════════════
+// 2.63: raggi di presa dal tipo di questo tocco (dito o penna = larghi, mouse = stretti), su tutta la pagina e prima di ogni altro gestore
+window.addEventListener('pointerdown', e => { if (e.pointerType) setCoarse(e.pointerType!=='mouse'); }, true);
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType==='mouse' && e.button>2) return;
   state.panGesture = false;
@@ -7450,7 +7427,7 @@ canvas.addEventListener('pointerdown', e => {
       const gq = hitQuota(sx,sy);
       if (gq!==null) { const q=quotaInfo(gq); state.drag={kind:'quota', idx:gq, c0:{x:q.cx,y:q.cy}, p0:{x:sx,y:sy}}; return; }
       const aq = hitAmbQuota(sx,sy);                                                      // 2.60: quota netta dell'ambiente, spostabile
-      if (aq) { const cw = s2w(aq.g.cx, aq.g.cy), cur = (state.ambienti[aq.k].qd && state.ambienti[aq.k].qd[aq.key]) || {x:0,y:0}; state.drag={kind:'ambq', idx:aq.k, key:aq.key, c0:{x:aq.g.cx,y:aq.g.cy}, p0:{x:sx,y:sy}, base:{x:cw.x-cur.x, y:cw.y-cur.y}}; return; }
+      if (aq) { const q = aq.q; state.drag={kind:'ambq', idx:aq.k, key:q.key, okey:q.okey, n:q.n, u:q.u, d0:q.s, t0:q.t, p0:s2w(sx,sy)}; return; }      // 2.63: si parte dalla distanza e dallo scorrimento attuali
       const al = hitAmbLabel(sx,sy);
       if (al!==null) { const c=ambLabelPos(state.ambienti[al]); state.drag={kind:'ambl', idx:al, c0:c, p0:{x:sx,y:sy}}; return; }
       const qi = hitPilastro(sx,sy);
@@ -7572,9 +7549,14 @@ canvas.addEventListener('pointermove', e => {
       const c0 = openingCenterW(d.idx);
       if (c0) { const c = s2w(d.c0.x+sx-d.p0.x, d.c0.y+sy-d.p0.y); state.openings[d.idx].qo = {x:c.x-c0.x, y:c.y-c0.y}; }
     }
-    if (d.kind==='ambq') {                                                           // 2.60: scostamento della quota netta rispetto al suo posto (metri)
-      const c = s2w(d.c0.x+sx-d.p0.x, d.c0.y+sy-d.p0.y), am = state.ambienti[d.idx];
-      if (am) { if (!am.qd) am.qd = {}; am.qd[d.key] = {x:Math.round((c.x-d.base.x)*1000)/1000, y:Math.round((c.y-d.base.y)*1000)/1000}; }
+    if (d.kind==='ambq') {                                                           // 2.60: spostamento a mano della quota netta (metri)
+      const am = state.ambienti[d.idx];                                              // 2.63 (D14): linea in perpendicolare senza limiti, testo lungo la linea; chiave dal punto
+      if (am) {
+        const mx = w.x-d.p0.x, my = w.y-d.p0.y, r3 = v => Math.round(v*1000)/1000;
+        if (!am.qd) am.qd = {}; am.qd[d.key] = {d:r3(d.d0 + mx*d.n.x + my*d.n.y), t:r3(d.t0 + mx*d.u.x + my*d.u.y)};
+        if (d.okey!==d.key) delete am.qd[d.okey];                                    // la vecchia chiave per posizione (2.60-2.62) non serve piu'
+        const q = ambQuotes(am).find(x => x.key===d.key); if (q) am.qd[d.key].t = r3(q.t);      // il testo resta sulla linea o poco oltre
+      }
     }
     if (d.kind==='ambl') {
       const cw = ambCenter(state.ambienti[d.idx]);
@@ -7673,6 +7655,7 @@ function endPointer(e) {
 function dragSnap() { if (!state.dragSnap) state.dragSnap = snapshot(); }
 function dragEnd(keep, noLk) {                          // noLk: Sposta ambiente (traslazione rigida) non cambia lunghezze e non si controlla
   const snap = state.dragSnap; state.dragSnap = null;
+  if (keep && snap) { _awtSig = null; geoDirty(); }     // 2.63: al rilascio di un trascinamento vero spessori automatici di tutti i muri e cache rifatta (pizzico e base: niente)
   if (keep && snap) {
     const before = noLk ? null : lkMap(snap);
     if (before && before.size && lkBroken(before).length) {          // un muro validato cambierebbe: lo spostamento non si fa (o si rifa dopo lo sblocco)
@@ -7809,7 +7792,7 @@ function centerView() {
 }
 function updateZoomLabel(){ document.getElementById('sb-zoom').textContent = 'Zoom: '+Math.round(state.zoom*100/150)+'%'; }
 function updateCoords(p){
-  if (COARSE) return;                        // su telefono la barra non la mostra
+  if (TELEFONO) return;                      // 2.63: su telefono la barra non la mostra (come il CSS pointer:coarse)
   const w = s2w(p.x,p.y);
   document.getElementById('sb-coords').textContent = 'X:'+w.x.toFixed(2)+' Y:'+w.y.toFixed(2);
 }
@@ -7901,7 +7884,7 @@ const MIGRATIONS = [
     let nr = 0, nl = 0, no = 0;
     (o.ambienti||[]).forEach(a => {
       if (!a) return;
-      if (Array.isArray(a.wt)) { a.st = 1; nr++; }                // erano le Stanze (anche rese parametriche): restano Stanze, per la scheda In loco
+      if (Array.isArray(a.wt)) { a.st = 1; nr++; }                // erano le Stanze (anche rese parametriche): restano Stanze (campo st, 2.63: solo salvato)
       ['wt', 'wsg', 'wpx', 'ext', 'lk', 'sp'].forEach(k => { if (k in a) delete a[k]; });
       if (a.no90) delete a.or90;                                   // "non ortogonale" dei progetti 2.49-2.54: angoli liberi
       else if (a.or90!==true && roomOrtho(a, o.points)) { a.or90 = true; no++; }     // ambienti con tutti gli angoli retti: ortogonalita' mantenuta (si spegne dal menu)
@@ -7913,7 +7896,7 @@ const MIGRATIONS = [
     (o.openings||[]).forEach(op => { if (op && op.ow) delete op.ow; });
     delete o.wlinks;
     const out = [];
-    if (nr || nl) out.push("Muri: non sono più generati dall'ambiente. Le linee dei muri esterni e delle tramezze restano com'erano, ora sono linee normali che si modificano come tutte le altre; nessuna misura è cambiata. Gli ambienti creati con Stanza restano Stanze (scheda Rilievo in loco).");
+    if (nr || nl) out.push("Muri: non sono più generati dall'ambiente. Le linee dei muri esterni e delle tramezze restano com'erano, ora sono linee normali che si modificano come tutte le altre; nessuna misura è cambiata. Gli ambienti creati con Stanza restano Stanze.");
     if (no) out.push("«Mantieni ortogonalità» si è acceso da solo su "+no+(no===1 ? " ambiente" : " ambienti")+" con tutti gli angoli retti: i vicini scorrono ad angolo retto. Si spegne dal menu dell'ambiente o del punto.");
     if (nv) out.push(nv+(nv===1 ? " quota già convalidata è ora bloccata" : " quote già convalidate sono ora bloccate")+": la lunghezza non cambia con nessuna operazione; per cambiarla scegli «Sblocca e modifica». L'elenco è in File > Misure validate.");
     return out;
@@ -7925,6 +7908,7 @@ function migrate(o) {
   MIGRATIONS.forEach(m => { if (m.fmt > from) notes.push(...m.run(o)); });
   o.fmt = DATA_FMT;
   const extra = dropGlass(o);                        // campi tolti senza cambio di formato: valgono per ogni progetto
+  (o.ambienti || []).forEach(a => ambQdMigrate(a, o.points || []));      // 2.63: quote nette spostate: chiave dal punto invece che dalla posizione, vettori -> {d, t}
   if (from >= DATA_FMT) return extra;
   return ['Il progetto era stato salvato con la versione '+(o.app || '2.02 o precedente')+' e ora è aggiornato a questa.'].concat(notes, extra);
 }
@@ -7934,7 +7918,8 @@ function dropGlass(o) {
   (o.openings||[]).forEach(op => { if (op && 'glass' in op) { if (op.glass) was.push(op.label || '?'); delete op.glass; } });
   return was.length ? [(was.length===1 ? 'La porta '+was[0]+' era a vetro ed è diventata una porta normale' : 'Le porte '+was.join(', ')+' erano a vetro e sono diventate porte normali')+': la porta a vetro non c\'è più. Se è vetrata, inseriscila come porta-finestra.'] : [];
 }
-function snapshot(inline) {
+function snapshot(inline) { return JSON.parse(JSON.stringify(snapData(inline))); }      // copia indipendente (Annulla, file)
+function snapData(inline) {                                          // 2.63: i dati da salvare, ancora legati allo stato: la bozza li serializza una volta sola
   const o = {fmt:DATA_FMT, meta:state.meta || {}};
   if (state.wstd) o.wstd = state.wstd;                               // spessori standard dei muri (facoltativo)
   if (state.ril) o.ril = state.ril;                                  // 2.59: quote del Rilevato e disegno applicato (facoltativo)
@@ -7946,7 +7931,7 @@ function snapshot(inline) {
     photoStore.set(p.photo.pid, p.photo.data);
     return inline ? p : Object.assign({}, p, {photo:{pid:p.photo.pid, note:p.photo.note}});
   });
-  return JSON.parse(JSON.stringify(o));
+  return o;
 }
 function photosIn(points) {                          // dopo un ripristino: dati presi dal deposito, o nuovo riferimento per le foto lette da file
   points.forEach(p => {
@@ -7966,6 +7951,7 @@ function restore(o) {
   photosIn(state.points);
   state.sel=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null; state.pending=null; state.cand=null; state.circles=[];
   state.multi=false; state.moveSel=false;
+  geoDirty();                                                         // 2.63: oggetti nuovi, la cache della geometria si rifa'
 }
 function saveHistory() {
   state.history.push(snapshot()); state.redo = [];
@@ -7987,7 +7973,7 @@ function undo() {
 function commit(msg, keepTool){
   if (_wfRef && state.history[state.history.length-1]===_wfRef) { try { wfFollow(_wfRef); } catch (err) { console.error('segui muri esterni', err); } }
   _wfRef = null;
-  assignFase(); roomRenum(); autoWallThick();
+  geoDirty(); assignFase(); roomRenum(); autoWallThick();          // 2.63: geoDirty = la cache della geometria si rifa' al prossimo disegno
   if (state.wallOrigin!==null && !state.points[state.wallOrigin]) state.wallOrigin = null;    // vertice sparito (annulla, cancella tutto): niente muro appeso
   if (!keepTool && state.tool!=='select' && state.tool!=='point' && !(state.tool==='wall' && state.wallOrigin!==null)) setTool('select');
   updateStatus(); draw(); persist(); if (msg) setTip(msg, 'ok'); DIRTY = true; fileFlag();
@@ -7998,7 +7984,7 @@ function persist() {
   clearTimeout(_persistTimer);
   _persistTimer = setTimeout(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot(true)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapData(true)));          // 2.63: una sola serializzazione (stesso testo di prima)
       flagSaved('bozza nel browser ' + new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}));
     } catch (err) {
       flagSaved('⚠ spazio esaurito - usa Salva progetto', true); setTip('La bozza nel browser è piena e non si aggiorna più: salva subito il progetto su file.', 'warn');
@@ -8025,8 +8011,8 @@ let startNotes = [];          // note di aggiornamento del rilievo ritrovato nel
 // ═══════════════════════════════════════════════════════════
 //  SALVA / APRI PROGETTO
 // ═══════════════════════════════════════════════════════════
-// Tutte le esportazioni passano da download(). Se il browser sa condividere file (telefono/tablet) compare una
-// finestra con Condividi / Salva / Annulla; altrimenti (desktop) salvataggio diretto come prima della 2.53.
+// Tutte le esportazioni passano da download(). Su telefono/tablet (TELEFONO) che sa condividere file compare una
+// finestra con Condividi / Salva / Annulla; sul computer salvataggio diretto come prima della 2.53, anche se il browser sa condividere.
 // Piu' file generati nello stesso momento (es. tabelle JPG a piu' pagine) = una sola finestra e una sola condivisione.
 // 2.54: Chrome su Android condivide solo alcuni tipi (pdf, immagini, txt...). JSON/DXF/CSV rifiutati = stesso contenuto come
 // text/plain con nome "<nome>.txt" (Salva resta .json/.dxf). done() = file davvero condiviso o salvato (Annulla non lo chiama).
@@ -8034,7 +8020,7 @@ const TXT_OK = /\.(json|dxf|csv)$/i;
 let _shareQ = null, _shareTxt = false;          // _shareTxt: il telefono ha gia' rifiutato un formato di testo in questa sessione
 function download(name, content, mime, done) {
   const blob = new Blob([content], {type: mime});
-  const file = shareFile(name, blob, mime);
+  const file = TELEFONO ? shareFile(name, blob, mime) : null;          // 2.63: sul computer niente finestra, il file si salva subito
   if (!file) { saveBlob(name, blob); if (done) done(); return; }
   if (!_shareQ) { _shareQ = []; setTimeout(() => { const q = _shareQ; _shareQ = null; shareDialog(q); }, 0); }
   _shareQ.push({name, blob, file, done});
@@ -8280,7 +8266,7 @@ function segHitsRect(ax, ay, bx, by, r) {     // Liang-Barsky: il segmento tocca
   return true;
 }
 function layoutPrint() {
-  const placed = [], pad = prU(1.5), L = {q:{}, op:{}, amb:new Map()};
+  const placed = [], pad = prU(1.5), L = {q:{}, op:{}, amb:new Map(), aq:new Map()};
   // linee che un testo non deve coprire: muri (gia' interrotti dai varchi), spalle e simboli dei serramenti
   const lines = [];
   state.segments.forEach((g,i) => {
@@ -8309,10 +8295,17 @@ function layoutPrint() {
     const cx = p1.x+(p1.x-p0.x)/l*prU(16), cy = p1.y+(p1.y-p0.y)/l*prU(16), w = ctx.measureText(Math.round(g.thick*100)+' cm').width/2, h = 1.7*PX_MM*0.6;
     placed.push({x0:Math.min(p0.x, cx-w), x1:Math.max(p0.x, cx+w), y0:Math.min(p0.y, cy-h), y1:Math.max(p0.y, cy+h)});
   }); }
-  if (xqOn('qamb', SHOWQAMB)) state.ambienti.forEach(am => {                // 2.60: quote nette degli ambienti: ferme, il blocco dell'ambiente e gli altri testi le evitano
+  const aqAuto = [], aqTmp = [];             // 2.63 (D13): quote nette spostate a mano ferme (tutti le evitano); le altre si collocano per ultime (in fondo)
+  if (xqOn('qamb', SHOWQAMB)) state.ambienti.forEach(am => {
     if (!live(am)) return;
-    ambQuotes(am).forEach(q => { const g = ambQuoteGeom(q); if (!g) return; placed.push(ambQuoteTextBox(g)); lines.push({ax:g.a.x, ay:g.a.y, bx:g.b.x, by:g.b.y, own:-3, inf:1}); });
+    ambQuotes(am, null).forEach(q => {
+      const g = ambQuoteGeom(q); if (!g) return;
+      const b = ambQuoteTextBox(g), ln = {ax:g.a.x, ay:g.a.y, bx:g.b.x, by:g.b.y, own:-3, inf:1};
+      if (q.hand) { placed.push(b); lines.push(ln); } else { aqAuto.push({am, q}); aqTmp.push({b, ln}); }
+    });
   });
+  const aqTmpOk = b => !aqTmp.some(o => (b.x0 < o.b.x1+pad && b.x1+pad > o.b.x0 && b.y0 < o.b.y1+pad && b.y1+pad > o.b.y0) ||      // il blocco dell'ambiente evita le quote nette al loro posto (come prima)
+                                        segHitsRect(o.ln.ax, o.ln.ay, o.ln.bx, o.ln.by, {x0:b.x0-1, x1:b.x1+1, y0:b.y0-1, y1:b.y1+1}));
   const opText = i => { if (opAxisOn()) { const g = opAxisInfo(i); return g ? opAxisBox(g) : null; } const q = openingQuotaPos(i); ctx.font = prFont(11, 2, true); const w = ctx.measureText(state.openings[i].label).width, h = 2*PX_MM;
                         return {x0:q.x-w/2, x1:q.x+w/2, y0:q.y-prU(7)-h/2, y1:q.y-prU(7)+h/2}; };
   const opOn = xqOn('op', true);
@@ -8332,7 +8325,7 @@ function layoutPrint() {
     const steps = [[0,0]]; [0.6, 1.2, 1.8, 2.5, 3.2].forEach(k => [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([u,v]) => steps.push([u*k,v*k])));
     for (const [u,v] of steps) {             // ambiente piu' piccolo del suo testo: il blocco esce, la linea di richiamo lo collega
       const cc = {x:c.x+u*bw, y:c.y+v*bh}, b = ambBlockBox(am, cc);
-      if (free(b, null)) { placed.push(b); if (u||v) { L.amb.set(am, cc); leaderLine(am, cc, b); } return; }
+      if (free(b, null) && aqTmpOk(b)) { placed.push(b); if (u||v) { L.amb.set(am, cc); leaderLine(am, cc, b); } return; }
     }
     placed.push(b0);                           // nessun posto libero vicino: resta dov'era
   });
@@ -8356,7 +8349,7 @@ function layoutPrint() {
     const p = openingPos(i); if (!p) return;
     if (opAxisOn()) {                                    // 2.62: asse: i testi restano alla faccia del muro, altrimenti scorrono verso l'esterno a passi (PLAY.op[i] = {sh} in px)
       for (let m = 0; m <= 8; m++) {
-        const ov = {sh:m*opAxK().st}, g = opAxisInfo(i, ov); if (!g) return;
+        const ov = {sh:m*qSty('ax').st}, g = opAxisInfo(i, ov); if (!g) return;
         const bx = opAxisBox(g);
         if (free(bx, null)) { placed.push(bx); if (m) L.op[i] = ov; return; }
       }
@@ -8373,6 +8366,24 @@ function layoutPrint() {
       if (free(b, null) && leadOk) { placed.push(b); if (k) L.op[i] = {x:qx, y:qy}; return; }
     }
   });
+  // 2.63 (D13): quote nette non spostate a mano: al loro posto se testo e linea non toccano altri testi, blocchi, assi dei serramenti o altre quote nette;
+  // altrimenti piu' dentro l'ambiente a passi di mezza riga, fino a meta' della profondita' (PLAY.aq = Map ambiente -> {chiave: metri in piu'})
+  if (aqAuto.length) {
+    const k = qSty('amb'), st = (k.th + k.tg)/2/state.zoom;
+    const hits = (b, p) => b.x0 < p.x1+pad && b.x1+pad > p.x0 && b.y0 < p.y1+pad && b.y1+pad > p.y0;
+    const aqFree = (b, g) => !placed.some(p => hits(b, p) || segHitsRect(g.a.x, g.a.y, g.b.x, g.b.y, p)) &&
+                             !lines.some(l => (l.own===-2 || l.own===-3) && segHitsRect(l.ax, l.ay, l.bx, l.by, {x0:b.x0-l.inf, x1:b.x1+l.inf, y0:b.y0-l.inf, y1:b.y1+l.inf}));
+    aqAuto.forEach(({am, q}) => {
+      let pick = null;
+      for (let m = 0; m <= 24 && (!m || q.s + m*st <= q.dep/2); m++) {
+        const qq = m ? ambQuotes(am, {[q.key]:m*st}).find(x => x.key===q.key) : q, g = qq && ambQuoteGeom(qq); if (!g) break;
+        const b = ambQuoteTextBox(g);
+        if (aqFree(b, g)) { pick = {g, b}; if (m) { const ex = L.aq.get(am) || {}; ex[q.key] = m*st; L.aq.set(am, ex); } break; }
+      }
+      if (!pick) { const g = ambQuoteGeom(q); if (!g) return; pick = {g, b:ambQuoteTextBox(g)}; }           // nessun posto libero: resta al suo posto
+      placed.push(pick.b); lines.push({ax:pick.g.a.x, ay:pick.g.a.y, bx:pick.g.b.x, by:pick.g.b.y, own:-3, inf:1});
+    });
+  }
   return L;
 }
 
@@ -8429,7 +8440,7 @@ function quoteFields() {
     {label:'Spessori dei muri', id:'q_thk', type:'check', value:''},                                  // 2.60: le quote sui muri partono spente (restano selezionabili)
     {label:'Lunghezze dei muri', id:'q_qint', type:'check', value:''},
     {label:'Anche le quote non verificate (grigie, tra parentesi)', id:'q_nonver', type:'check', value:QINT ? '1' : ''},
-    {label:'Quote nette degli ambienti (larghezza e profondità)', id:'q_qamb', type:'check', value:SHOWQAMB ? '1' : '', on:live2(state.ambienti)},
+    {label:'Misure nette delle stanze (larghezza e profondità)', id:'q_qamb', type:'check', value:SHOWQAMB ? '1' : '', on:live2(state.ambienti)},
     {label:'Serramenti: nome, asse di quota e misure', id:'q_op', type:'check', value:'1', on:live2(state.openings)},
     {label:'Ambienti: superficie, altezza e volume', id:'q_amb', type:'check', value:'1', on:live2(state.ambienti)},
     {label:'Pilastri: misure', id:'q_pil', type:'check', value:'1', on:live2(state.pilastri)},
@@ -8480,8 +8491,14 @@ function makePdf(pages) {
 // kind: 'jpg' | 'pdf' | 'full' (PDF col disegno e dietro le tabelle scelte in E.tables)
 // confronto: una tabella identica tra stato di fatto e progetto si stampa una volta sola ("invariato"), le altre una per vista
 // gruppi di tabelle del confronto: {v: vista, ids, titleFn}. Una tabella identica nei due stati va una volta sola ("invariato")
+// 2.63: vista dell'export con muri grafici, spessori automatici e facce esterne (PARTNER) di quella vista; all'uscita tornano quelli della vista corrente
+function withViewGeom(v, fn) {
+  if (v===state.view) return fn();
+  try { return withView(v, () => { refreshGW(); autoWallThick(); return fn(); }); }
+  finally { refreshGW(); _awtSig = null; autoWallThickIfChanged(); }
+}
 function tableGroups(ids) {
-  const dat = v => withView(v, () => { const o = {}; TABLES.forEach(t => { if (ids.includes(t.id) && t.id!=='lav' && t.id!=='var') o[t.id] = JSON.stringify(t.data()); }); return o; });
+  const dat = v => withViewGeom(v, () => { const o = {}; TABLES.forEach(t => { if (ids.includes(t.id) && t.id!=='lav' && t.id!=='var') o[t.id] = JSON.stringify(t.data()); }); return o; });
   const a = dat('sdf'), b = dat('prog'), same = Object.keys(a).filter(k => a[k]!=='null' && a[k]===b[k]), diff = ids.filter(k => !same.includes(k)), G = [];
   if (ids.includes('var')) G.push({v:'prog', ids:['var']});
   if (same.length) G.push({v:'sdf', ids:same, titleFn:t => 'Rilievo - '+t.title+' (invariato tra stato di fatto e progetto)'});
@@ -8491,7 +8508,7 @@ function tableGroups(ids) {
 }
 function bothTables(ids) {
   const pages = [];
-  tableGroups(ids).forEach(g => withView(g.v, () => tablePages(g.ids, g.titleFn)).forEach(p => pages.push(p)));
+  tableGroups(ids).forEach(g => withViewGeom(g.v, () => tablePages(g.ids, g.titleFn)).forEach(p => pages.push(p)));
   return pages;
 }
 // "Dati per ordine" acceso solo mentre si generano le tabelle
@@ -8511,9 +8528,9 @@ function expGo() {
   // confronto (E.both): tavola dello stato di fatto, tavola del progetto, tabelle di entrambi; le quantita' una volta sola
   E.wm = !!state.underlay && $id('exp-wm').checked;
   const kind = E.kind, ids = E.tables || [], views = E.both ? ['sdf','prog'] : [state.view];
-  const plans = views.map(v => withView(v, () => renderExport(E, den, o)));
+  const plans = views.map(v => withViewGeom(v, () => renderExport(E, den, o)));
   if (kind==='docx') { expCancel(); docxExport(E, den, plans, views); return; }
-  const tabs = withOrd(E.ord, () => (E.both ? bothTables(ids) : tablePages(ids)).concat(E.abaco ? withView(E.both ? 'prog' : state.view, abacoPages) : []));
+  const tabs = withOrd(E.ord, () => (E.both ? bothTables(ids) : tablePages(ids)).concat(E.abaco ? withViewGeom(E.both ? 'prog' : state.view, abacoPages) : []));
   numberPages(tabs);
   expCancel();
   const base = stamp()+'_rilievo_1-'+den+(hasProject() && !E.both ? (prog() ? '_progetto' : '_stato_di_fatto') : '');
@@ -8573,6 +8590,16 @@ function dxfWriter(layers) {
     arc(layer, cx, cy, r, a0, a1, lt) {
       ent('ARC', layer, lt); g(100,'AcDbCircle'); g(10,n(cx)); g(20,n(cy)); g(30,'0.0'); g(40,n(r)); g(100,'AcDbArc'); g(50,n(a0)); g(51,n(a1));
       grow(cx-r, cy-r); grow(cx+r, cy+r);
+    },
+    // 2.63: puntino pieno = HATCH SOLID con contorno circolare (polilinea di due mezzi archi, bulge 1), centro x,y e raggio r
+    dot(layer, x, y, r) {
+      ent('HATCH', layer); g(100,'AcDbHatch');
+      g(10,'0.0'); g(20,'0.0'); g(30,'0.0'); g(210,'0.0'); g(220,'0.0'); g(230,'1.0');
+      g(2,'SOLID'); g(70,1); g(71,0); g(91,1);
+      g(92,3); g(72,1); g(73,1); g(93,2);                                     // contorno esterno a polilinea, con bulge, chiuso, 2 vertici
+      g(10,n(x-r)); g(20,n(y)); g(42,'1.0'); g(10,n(x+r)); g(20,n(y)); g(42,'1.0');
+      g(97,0); g(75,0); g(76,1); g(98,1); g(10,n(x)); g(20,n(y));
+      grow(x-r, y-r); grow(x+r, y+r);
     },
     // blocco: fn disegna le entita' in coordinate locali (layer '0': prendono il layer dell'inserimento). Definito una volta per nome.
     defBlock(name, fn) {
@@ -8677,7 +8704,7 @@ function exportDXFRun() {
   // layer: [nome, colore]; colore negativo = spento all'apertura (QUOTE_CORTE: quote che non stanno nel loro muro)
   const LAYERS = [['MURI',5],['MURI_EST',6],['MURI_COM',3],['MURI_NONRISC',30],['MURI_ND',200],['MURI_GRAFICI',8],['QUOTE',2],['QUOTE_CORTE',-2],['SERRAMENTI',5],
                   ['PORTE',4],['AMBIENTI',4],['AMBIENTI_TESTO',7],['VOLTE',5],['ARCHI',6],['PILASTRI',8],['SCALE',6],['SCALE_TESTO',8],['QUOTE_SPESSORI',3],['QUOTE_SERRAMENTI',2],['QUOTE_AMBIENTI',3],['ETICHETTE',1],['MATITA',30],['DEMOLIZIONI',2],['COSTRUZIONI',1]];
-  const D = dxfWriter(LAYERS), {line, poly, mtext, rect} = D;
+  const D = dxfWriter(LAYERS), {line, poly, mtext, rect, dot} = D;
   const CW = 0.7;                                   // larghezza media di un carattere in altezze di testo (stima degli ingombri, larga: i CAD sostituiscono il carattere)
   const readable = (ux, uy) => (ux < -1e-9 || (Math.abs(ux) < 1e-9 && uy < 0)) ? {x:-ux, y:-uy} : {x:ux, y:uy};   // testo lungo il muro, mai capovolto
 
@@ -8738,13 +8765,13 @@ function exportDXFRun() {
     const pts = a.indices.map(i=>state.points[i]).filter(Boolean);
     if (pts.length<3 || !live(a)) return;
     poly('AMBIENTI', pts, true);
-    if (xqOn('qamb', SHOWQAMB)) ambQuotes(a).forEach(q => {                    // 2.60: quote nette dentro l'ambiente (layer QUOTE_AMBIENTI): linea, tick obliqui, testo sopra
-      const L = Math.hypot(q.b.x-q.a.x, q.b.y-q.a.y); if (L < 1e-6) return;
-      const d = readable((q.b.x-q.a.x)/L, (q.b.y-q.a.y)/L), up = {x:-d.y, y:d.x}, c = {x:(q.a.x+q.b.x)/2, y:(q.a.y+q.b.y)/2}, hw = L/2, tk = 0.03, P = (u, v) => ({x:c.x+d.x*u+up.x*v, y:c.y+d.y*u+up.y*v});
-      const e0 = P(-hw, 0), e1 = P(hw, 0); line('QUOTE_AMBIENTI', e0.x, e0.y, e1.x, e1.y);
-      [-hw, hw].forEach(u => { const t0 = P(u-0.05, -0.05), t1 = P(u+0.05, 0.05); line('QUOTE_AMBIENTI', t0.x, t0.y, t1.x, t1.y); });          // 2.62: tick a 45 gradi da 5 cm
-      const tp = P(0, 0.065); txt(0, 'QUOTE_AMBIENTI', tp.x, tp.y, 0.09, L.toFixed(2), {dir:d});
-    });
+    if (xqOn('qamb', SHOWQAMB)) { const k = qSty('amb', 1); ambQuotes(a).forEach(q => {    // 2.63: quote nette (layer QUOTE_AMBIENTI): geometria di ambQuotes come a video, misure DXF di qSty
+      if (q.L < 1e-6) return;
+      line('QUOTE_AMBIENTI', q.a.x, q.a.y, q.b.x, q.b.y);
+      dot('QUOTE_AMBIENTI', q.a.x, q.a.y, k.dot); dot('QUOTE_AMBIENTI', q.b.x, q.b.y, k.dot);                // puntini pieni (HATCH) sulla faccia dei muri
+      q.ld.forEach(([V, P]) => line('QUOTE_AMBIENTI', V.x, V.y, P.x, P.y));                                  // richiami dal vertice (D1)
+      const tv = k.tg + k.fs/2; txt(0, 'QUOTE_AMBIENTI', q.c.x+q.up.x*tv, q.c.y+q.up.y*tv, k.fs, q.L.toFixed(2), {dir:q.d});      // testo sopra la linea
+    }); }
     const cc = ambCenter(a), cx = cc.x+(a.lo?a.lo.x:0), cy = cc.y+(a.lo?a.lo.y:0), net = ambNet(a);
     const rows = !xqOn('amb', true) ? [a.name] : [a.name, 'Sup. netta: '+net.toFixed(2)+' mq'].concat(+a.h > 0 ? ['Altezza: '+ambHtxt(a)+' m'] : [], ambNoVol(a) || !(+a.h > 0) ? [] : ['Volume: '+(net*ambHe(a)).toFixed(2)+' mc']);
     voltaLines(a).forEach(([p, q]) => line('VOLTE', p.x, p.y, q.x, q.y, 'TRATTEGGIATA'));
@@ -8781,17 +8808,17 @@ function exportDXFRun() {
     let info = op.label+' '+(+op.width).toFixed(2)+'x'+(+H).toFixed(2);
     if (op.type==='F') info += ' dav. '+(+st).toFixed(2);
     if (xqOn('op', true) && opAxisOn()) {                                                                // 2.62: asse = mezzeria perpendicolare al muro (layer QUOTE_SERRAMENTI): linea, larghezza e altezza lungo l'asse, nome in fondo, davanzale dopo il nome
-      const oi = state.openings.indexOf(op), ow = opOutW(oi, cuts), QL = 'QUOTE_SERRAMENTI', hA = 0.11;
-      if (ow) {
-        const cs = {x:mx-uy*yo, y:my+ux*yo}, dd = readable(ow.x, ow.y), upv = {x:-dd.y, y:dd.x}, ht = opHalfThick(oi, cuts);
-        const P = (s2, v) => ({x:cs.x+ow.x*s2+upv.x*v, y:cs.y+ow.y*s2+upv.y*v});                           // s2 = lungo l'asse verso l'esterno, v = a sinistra del testo
-        const wT = (+op.width).toFixed(2), hT = (+H).toFixed(2), tw = Math.max(wT.length, hT.length)*hA*CW, a0 = ht + 0.06 + Math.max(0, +op.qa || 0), a1 = a0 + tw + 0.06, nA = a1 + 0.08;
-        const l0 = P(-(ht + 0.05), 0), l1 = P(a1, 0); line(QL, l0.x, l0.y, l1.x, l1.y);
-        const tW = P(a0 + tw/2, hA*0.5 + 0.04), tH = P(a0 + tw/2, -(hA*0.5 + 0.04)), nl = op.label.length*hA*CW, tn = P(nA + nl/2, 0);
-        txt(0, QL, tW.x, tW.y, hA, wT, {dir:dd});
-        txt(0, QL, tH.x, tH.y, hA, hT, {dir:dd});
-        txt(0, SL, tn.x, tn.y, hA, op.label, {dir:dd});
-        if (op.type==='F') { const dv = 'dav. '+(+st).toFixed(2), td = P(nA + nl + 0.08 + dv.length*hA*CW/2, 0); txt(0, SL, td.x, td.y, hA, dv, {dir:dd}); }       // davanzale: sulla stessa linea, dopo il nome
+      const oi = state.openings.indexOf(op), k = qSty('ax', 1), QL = 'QUOTE_SERRAMENTI';                    // 2.63: geometria di opAxisGeo come a video, misure DXF di qSty
+      const wT = (+op.width).toFixed(2), hT = (+H).toFixed(2), tw = Math.max(wT.length, hT.length)*k.fs*CW, nl = op.label.length*k.fs*CW;
+      const G = opAxisGeo(oi, cuts, k, tw, nl, Math.max(0, +op.qa || 0));
+      if (G) {
+        const P = (s2, v) => ({x:G.O.x+G.u.x*s2+G.up.x*v, y:G.O.y+G.u.y*s2+G.up.y*v}), tv = k.gap + k.fs/2;   // s2 = lungo l'asse verso l'esterno, v = a sinistra del testo
+        const l0 = P(G.l0, 0), l1 = P(G.a1, 0); line(QL, l0.x, l0.y, l1.x, l1.y);
+        const tW = P(G.xc, tv), tH = P(G.xc, -tv), tn = P(G.nA + nl/2, 0);
+        txt(0, QL, tW.x, tW.y, k.fs, wT, {dir:G.r});
+        txt(0, QL, tH.x, tH.y, k.fs, hT, {dir:G.r});
+        txt(0, SL, tn.x, tn.y, k.fs, op.label, {dir:G.r});
+        if (op.type==='F') { const dv = 'dav. '+(+st).toFixed(2), td = P(G.nA + nl + k.gn + dv.length*k.fs*CW/2, 0); txt(0, SL, td.x, td.y, k.fs, dv, {dir:G.r}); }       // davanzale: sulla stessa linea, dopo il nome
       }
     } else if (xqOn('op', true)) txt(op.qo ? 0 : 2, SL, mx+d.y*hS*1.2, my-d.x*hS*1.2, hS, info, {dir:d}, around([0,0.8,-0.8,1.6,-1.6], [0.1,-0.1,0.2,-0.2,0.3,-0.3]));
   });
@@ -9081,7 +9108,7 @@ function downloadCSV(name, rows) {
 function quantitaData() {
   const r3 = v => Math.round(v*1000)/1000, m = state.meta || {};
   const out = {formato:'quantita_v1', data:new Date().toISOString().slice(0, 10), progetto:m.oggetto || m.committente || m.indirizzo || '', app:typeof APP_VERSION==='string' && !APP_VERSION.startsWith('__') ? APP_VERSION : '', ambienti:[], muri:[], totali_muri:{}};
-  withView('prog', () => {
+  withViewGeom('prog', () => {                                                                             // 2.63: con spessori automatici e classi delle facce esterne del Progetto
     refreshGW();
     const cuts = wallCuts(), pl = i => state.points[i] ? state.points[i].label : '?';
     state.ambienti.forEach(a => {
@@ -9107,8 +9134,7 @@ function quantitaData() {
       });
       out.totali_muri[fase] = {n, lunghezza:r3(tot), per_spessore:[...sp.entries()].sort((x, y) => x[0]-y[0]).map(([k, v]) => ({spessore:k/100, lunghezza:r3(v)}))};
     });
-  });
-  refreshGW();                                                                                             // GWS torna quello della vista corrente
+  });                                                                                                      // all'uscita GWS e spessori tornano quelli della vista corrente
   return out;
 }
 function quantitaCSV(q) {
@@ -9613,7 +9639,7 @@ function docxExport(E, den, plans, views) {
   if (ids.length) {
     body.push(dxP(dxRun('Tabelle'), {style:'Heading1', pb:true}));
     const groups = E.both ? withOrd(E.ord, () => tableGroups(ids)) : [{v:state.view, ids}];
-    groups.forEach(g => withView(g.v, () => withOrd(E.ord, () => TABLES.filter(t => g.ids.includes(t.id)).forEach(t => {
+    groups.forEach(g => withViewGeom(g.v, () => withOrd(E.ord, () => TABLES.filter(t => g.ids.includes(t.id)).forEach(t => {
       const d = t.data(); if (!d) return;
       body.push(dxP(dxRun((g.titleFn || tableTitle)(t)), {style:'Heading2'}));
       body.push(dxTable(tableView(d, true)));
@@ -9622,7 +9648,7 @@ function docxExport(E, den, plans, views) {
     }))));
   }
   if (E.abaco) {
-    const A = withView(E.both ? 'prog' : state.view, abacoItems);
+    const A = withViewGeom(E.both ? 'prog' : state.view, abacoItems);
     if (A) {
       body.push(dxP(dxRun('Abaco serramenti'), {style:'Heading1', pb:true}));
       body.push(dxP(dxRun('Scala 1:'+A.den+'. Misure in metri: vano murario (larghezza x altezza). Serramenti uguali in un disegno solo, con la quantità.'), {style:'Caption'}));
@@ -10583,8 +10609,8 @@ async function impLoadImage(f) {
 // immagini con il loro riquadro, barra di scala del catasto. Poi si decide: pagina a immagine (catastale, scansione) =
 // ricalco a pixel come prima; pagina vettoriale = linee esatte al motore del DXF, nessun limite di risoluzione.
 const PT_M = 0.0254/72;                                  // 1 pt di carta in metri
-const VEC_CAP = COARSE ? 800000 : 3000000;               // linee lette al massimo (telefono / computer): ~400 MB di memoria per milione
-const VEC_SEL_MAX = COARSE ? 60000 : 150000;             // linee della selezione al motore al massimo
+const VEC_CAP = TELEFONO ? 800000 : 3000000;             // linee lette al massimo (telefono / computer): ~400 MB di memoria per milione
+const VEC_SEL_MAX = TELEFONO ? 60000 : 150000;           // linee della selezione al motore al massimo
 const THIN_WALL = 0.08, LOWRES_PX = 2.7;                 // una tramezza da 8 cm deve fare circa 3 pixel (10% di margine: le catastali a 2,7 cm/px restano buone)
 const fmtN = v => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 let _busyT = null, _busy0 = 0;
@@ -11069,7 +11095,7 @@ async function impConfirmVec() {
     const t1 = performance.now(), P = dxfPlan(segs, arcs, vsrc.opt), tPlan = performance.now()-t1;
     // base: il solo riquadro ridisegnato dal PDF, circa mezzo centimetro per pixel (meno se la memoria non basta)
     busy('Disegno la base del riquadro...'); await pause(30);
-    let mppU = 0.005; const MAXPX = COARSE ? 4e6 : 9e6;
+    let mppU = 0.005; const MAXPX = TELEFONO ? 4e6 : 9e6;      // 2.63: memoria del dispositivo, non tipo del tocco
     while ((wm/mppU)*(hm/mppU) > MAXPX) mppU *= 1.25;
     const w = Math.max(1, Math.ceil(wm/mppU)), h = Math.max(1, Math.ceil(hm/mppU)), s = k/mppU, t2 = performance.now();
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -11098,7 +11124,7 @@ async function impConfirmPdfRaster(sp, k, nat) {
   busy('Nella selezione c\'è un\'immagine: la preparo per il ricalco a pixel...'); await pause(30);
   try {
     const wm = (sp.x1-sp.x0)*k, hm = (sp.y1-sp.y0)*k;
-    let mpp = Math.max(0.005, nat ? nat*k : 0.01); const MAXPX = COARSE ? 6e6 : 16e6;
+    let mpp = Math.max(0.005, nat ? nat*k : 0.01); const MAXPX = TELEFONO ? 6e6 : 16e6;      // 2.63: memoria del dispositivo
     while ((wm/mpp)*(hm/mpp) > MAXPX) mpp *= 1.2;
     const w = Math.max(1, Math.ceil(wm/mpp)), h = Math.max(1, Math.ceil(hm/mpp)), s = k/mpp;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -11290,7 +11316,6 @@ function impSelChanged() {
   $id('imp-thr').value = imp.thr;
   impUpdateBar(); impPrevSchedule();
 }
-function impInkChange(v) { imp.ink = v; impSelChanged(); }
 function impThrChange(v) { imp.thr = v; impPrevSchedule(); }
 let _impPrevT = null;
 function impPrevSchedule() { clearTimeout(_impPrevT); _impPrevT = setTimeout(impPrevRun, 60); }
@@ -11467,7 +11492,7 @@ function dxfPlan(raw, arcs, opt) {
   arcs = arcs || []; opt = opt || {};
   const OFF = new Set(opt.off || []);                    // porte dedotte che l'utente ha scartato: il varco resta aperto
   const dkey = (x, y) => Math.round(x*20)+'_'+Math.round(y*20), offDoors = [];
-  const EPS = 0.0015, SN = 0.001;
+  const EPS = 0.0015;
   const S = raw.map(s => ({ax:s[0], ay:s[1], bx:s[2], by:s[3]})).filter(s => Math.hypot(s.bx-s.ax, s.by-s.ay) > 0.002);
   const n = S.length, ts = S.map(() => []);
   // 1. spezza ogni linea dove ne incontra un'altra (incroci, T, estremi appoggiati)
@@ -11662,7 +11687,7 @@ function dxfPlan(raw, arcs, opt) {
       const skip = new Set([j.a, j.b]);
       const ha = ray([nodes[j.a].x, nodes[j.a].y], j.f, skip), hb = ray([nodes[j.b].x, nodes[j.b].y], j.f, skip);
       if (!ha || !hb || ha.t < 0.45 || ha.t > 1.5 || Math.abs(ha.t-hb.t) > 0.03 || ha.perp > 0.06 || hb.perp > 0.06) return;
-      const A0 = nodes[j.a], B0 = nodes[j.b], hx = A0.x+j.f[0]*ha.t, hy = A0.y+j.f[1]*ha.t;
+      const A0 = nodes[j.a], hx = A0.x+j.f[0]*ha.t, hy = A0.y+j.f[1]*ha.t;
       if (j.deep < 1.5*j.l) {                                 // testa tozza (pilastro, cassetta, colonna di scarico) davanti alla faccia di un muro che prosegue dritta da tutte e due le parti: e' una rientranza della stanza, non una porta (2.45)
         const run = (h, sgn) => {                             // quanto prosegue dritta la faccia colpita oltre il punto, nel verso sgn del lato dello stipite
           const E = nodes[h.e.a], F2 = nodes[h.e.b], ex = (nodes[j.b].x-nodes[j.a].x)/j.l*sgn, ey = (nodes[j.b].y-nodes[j.a].y)/j.l*sgn;
@@ -11863,7 +11888,7 @@ function dxfPlan(raw, arcs, opt) {
       cands.push({ux, uy, u0, u1, v0, v1, o0, o1, n:g.length, g, A, B, both:isRoom(A) && isRoom(B), sg:isIn(A) ? -1 : 1, th:[v1-v0]});
     });
     // strisce singole in fila sullo stesso muro: finestra, pilastrino, finestra... (i pezzi di muro tra due finestre sono strisce anche loro)
-    const singles = cands.filter(c => c.n===1 && !c.both), stacks = cands.filter(c => c.n >= 2 && !c.both);
+    const stacks = cands.filter(c => c.n >= 2 && !c.both);
     const drop = new Set(), doubt = new Set();
     {
       const rows = [];
@@ -12185,7 +12210,7 @@ function wallsOpen() {
   _wrAuto = false; $id('walls-panel').classList.add('show'); wallsSchedule();
 }
 function wallsClose() { wallsReviewEnd(); $id('walls-panel').classList.remove('show'); state.wallsPrev=null; draw(); }
-function wallsAuto() { if (COARSE && !_wrAuto && !_wr && $id('walls-panel').classList.contains('show') && wallsUnc().length) { _wrAuto = true; wallsReview(0); } }
+function wallsAuto() { if (TELEFONO && !_wrAuto && !_wr && $id('walls-panel').classList.contains('show') && wallsUnc().length) { _wrAuto = true; wallsReview(0); } }      // 2.63: revisione uno alla volta sul telefono (dispositivo, non tipo del tocco)
 function wallsSchedule() {
   $id('walls-count').textContent = 'Elaboro...';
   clearTimeout(_wallsTimer); _wallsTimer = setTimeout(wallsRun, 200);
@@ -12248,7 +12273,6 @@ function wallsRun() {
   const lev = ROOM_LEVELS[+$id('w-lev').value] || ROOM_LEVELS[3];
   const o = Object.assign({ doorM: +$id('w-door').value/100, jogM: lev.simplM*1.2 }, lev);
   ['door','lev'].forEach(k => $id('w-'+k+'-v').textContent = $id('w-'+k).value);
-  const t = performance.now();
   const r = roomsExtract(u.mask, u.w, u.h, u.mpp, o);
   const nodes = r.nodes.map(n => ({x:u.x + n.x*u.mpp, y:u.y - n.y*u.mpp}));
   // finestre e porte: sul lato (ambiente o contorno) piu vicino e parallelo, come per il DXF
@@ -12510,7 +12534,7 @@ function clipCopy(pts0, segs0, ops0, ambs0) {
   const strip = (o, ks) => { const c = JSON.parse(JSON.stringify(o)); ks.forEach(k => delete c[k]); return c; };
   CLIP = {
     ox:x0, oy:y0,
-    pts:P.map(i => ({dx:state.points[i].x-x0, dy:state.points[i].y-y0})),
+    pts:P.map(i => ({dx:state.points[i].x-x0, dy:state.points[i].y-y0, lb:state.points[i].label})),      // 2.63: lb = nome del punto, per le quote nette spostate
     segs:S.map(i => { const g = strip(state.segments[i], ['fase','ok','okLen','qo']); g.a = pm.get(g.a); g.b = pm.get(g.b); return g; }),
     ops:[...ops].filter(i => sm.has(state.openings[i].segIdx)).map(i => { const o = strip(state.openings[i], ['fase','label']); o.segIdx = sm.get(o.segIdx); return o; }),
     ambs:[...ambs].filter(k => state.ambienti[k].indices.every(i => pm.has(i))).map(k => { const a = strip(state.ambienti[k], ['fase']); a.indices = a.indices.map(i => pm.get(i)); return a; }),
@@ -12712,6 +12736,11 @@ function placePaste(ax, ay) {
     const c = JSON.parse(JSON.stringify(a));
     c.indices = a.indices.map(i => pn[i]); c.color = AMB_COLORS[state.ambienti.length % AMB_COLORS.length];
     c.name = rnBase(c.name) || c.name;                               // numerazione come per un ambiente nuovo (roomRenum)
+    if (c.qd) {                                                      // 2.63: quote nette spostate: chiavi 'p'+nome portate sui punti incollati (le altre 'p' cadono)
+      const lm = new Map(CLIP.pts.map((p, k) => [p.lb, state.points[pn[k]].label]));
+      c.qd = Object.fromEntries(Object.entries(c.qd).filter(([k]) => k[0]!=='p' || lm.get(k.slice(1))).map(([k, v]) => [k[0]==='p' ? 'p'+lm.get(k.slice(1)) : k, v]));
+      if (!Object.keys(c.qd).length) delete c.qd;
+    }
     state.ambienti.push(c);
   });
   setTool('select');
@@ -12973,7 +13002,7 @@ function zoomToPts(P) {
 }
 function verifyItems() {
   refreshGW();
-  const cuts = wallCuts(), out = [], m = state.meta || {};
+  const cuts = wallCuts(), out = [];
   const dub = [], nv = [];
   state.segments.forEach((g,i) => {
     const A = state.points[g.a], B = state.points[g.b]; if (!A || !B || hid(g)) return;
@@ -13188,8 +13217,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.62';
-const APP_NOTE = ["Asse dei serramenti rifatto: e' la mezzeria della finestra, della porta-finestra o della porta, una linea sottile perpendicolare al muro che parte appena dentro l'ambiente, attraversa il muro e sporge verso l'esterno. Lungo l'asse due testi, larghezza (es. 1,00) da un lato e altezza (es. 1,50) dall'altro, sempre leggibili: muro verticale = asse orizzontale, larghezza sopra e altezza sotto; muro orizzontale = asse verticale con testo ruotato, larghezza a sinistra e altezza a destra; muro obliquo = l'asse ruota con il muro", "Il nome (es. F14) sta sulla stessa linea, all'estremo esterno, staccato dai testi. Il lato esterno e' quello senza ambiente (se incerto, quello con piu' spazio libero). I testi si trascinano lungo l'asse (mai dentro il muro). Spegnibile da Vista, esce in PDF/JPG (senza sovrapposizioni) e nel DXF (layer QUOTE_SERRAMENTI); nel DXF torna il davanzale (\"dav.\") accanto al nome. I file delle versioni precedenti si aprono come prima", "Quote nette degli ambienti: tick a 45 gradi piu' grandi e marcati (a video, in PDF/JPG e nel DXF); nuova voce \"Riporta le quote nette al loro posto\" nel menu dell'ambiente, quando ne hai spostata una", "I lati degli ambienti sotto i 30 cm non hanno la quota netta e ora si segnalano: avviso in basso nella barra di stato e nella frase che compare toccando l'ambiente", "Nuovo File > Esporta quantita' (JSON e CSV): per ogni ambiente e fase (esistente, demolito, nuovo) nome, destinazione d'uso, altezza, superficie di pavimento e soffitto, perimetro, pareti nette e serramenti (etichetta, tipo, larghezza, altezza, davanzale); totali per fase dei metri di muri demoliti e nuovi con spessore e lunghezza. E' il file che leggera' l'app per il computo", "Percorso guidato: il passo 5 ora porta al Rilevato (quote rilevate, scarti, Applica al disegno)"];
+const APP_VERSION = '2.63';
+const APP_NOTE = ["Quote nette degli ambienti: agli estremi un puntino pieno al posto del tick (5 px a video, 1 mm in stampa, cerchio pieno da 5 cm nel DXF sul layer QUOTE_AMBIENTI), centrato dove la linea di quota incontra la faccia del muro.", "Negli ambienti non rettangolari i puntini stanno sulle facce dei muri accanto; il numero è sempre la lunghezza del lato della stanza, da spigolo a spigolo. A un angolo rientrante, accanto a un risalto corto o a un angolo quasi piatto (oltre 150 gradi) il puntino va sul prolungamento della faccia o in perpendicolare allo spigolo, con un richiamo sottile dall'angolo.", "Le quote nette partono tutte a 20 cm dalla faccia del muro. In PDF, JPG e Word, se una quota netta tocca un'altra quota netta, l'asse di un serramento, il blocco del nome dell'ambiente o un altro testo, l'app la sposta da sola verso l'interno dell'ambiente; quelle spostate a mano restano dove le hai messe.", "Quote nette spostabili a mano liberamente: avanti e indietro in perpendicolare al lato, anche fuori dalla stanza, con i puntini sempre sulla faccia dei muri o sul loro prolungamento; il testo scorre lungo la linea. Restano sul loro lato anche dopo Spezza, cancellazione di un punto, Sposta ambiente, copia nel Rilevato e Copia/Incolla dell'ambiente. I progetti già salvati si aprono con le quote dove erano, anche quelle portate fuori dalla stanza.", "Quote nette e asse dei serramenti disegnati da un'unica geometria per video, stampa e DXF. L'aspetto dell'asse non cambia.", "Rilevato più veloce: dopo ogni quota il calcolo riguarda solo i punti legati alle quote. Stesso risultato, con 300 punti da 266 a 29 millesimi di secondo.", "Spostando e ingrandendo la vista il disegno è circa il 40% più veloce, anche su telefono: non si ricalcolano più varchi dei serramenti, muri grafici, avviso RAI ed evidenziazione dell'ambiente. Trascinando un punto lo spessore automatico si ricalcola solo sui muri vicini (al rilascio su tutti); nei rilievi grandi il trascinamento resta però quasi uguale, perché il tempo lo prende il disegno dei muri campiti. Bozza nel browser salvata con metà del lavoro.", "Esporta quantità e tavole di confronto (PDF, Word): nella parte del Progetto spessori automatici e tipo dei muri esterni sono quelli del Progetto anche se esporti stando nello Stato di fatto.", "Sul computer i file esportati si salvano subito, senza la finestra Condividi / Salva / Annulla, che resta su telefono e tablet.", "Presa decisa dal tocco: su un portatile con schermo touch il dito prende punti, muri e quote con i raggi larghi, il mouse con quelli stretti; vale anche per un telefono usato col mouse.", "Menu più chiari: in Vista \"Lunghezze dei muri\" e \"Misure nette delle stanze\" (stesso nome nelle quote da esportare); in Modifica una sola voce \"Cancella disegni temporanei\", con una casella per quote temporanee e linee di costruzione; descrizioni di Stanza poligonale (con i muri) e Ambiente da punti (senza muri, su punti esistenti); \"Spessori standard\" passa nel menu File, sotto Dati del rilievo.", "Tolto il codice del vecchio Rilievo in loco, non più raggiungibile dalla 2.59: la barra in basso del Rilevato resta com'era, i progetti vecchi si aprono come prima.", "Pulizia del codice: tolte funzioni, variabili e regole grafiche non più usate. Prima di pubblicare, controllo automatico del codice."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
