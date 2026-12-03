@@ -226,8 +226,6 @@
     #imp-text { position:absolute; left:0; right:0; top:46px; padding:4px 10px; font-size:12px; color:#ffe066; background:rgba(22,33,62,.88); pointer-events:none; z-index:2; display:none; }
     #imp-text #imp-hint { color:#b9c8dd; }
     #imp-ctl { display:none; pointer-events:auto; gap:10px; align-items:center; flex-wrap:wrap; margin-top:5px; color:#ddd; }
-    #imp-ctl select { background:#0f3460; color:#eee; border:1px solid #1a5a9a; border-radius:6px; padding:5px 8px; font-size:13px; max-width:100%; }
-    #imp-ctl input[type=range] { width:130px; accent-color:#e94560; vertical-align:middle; }
     #imp-vec .vcol { display:inline-flex; align-items:center; gap:4px; margin:2px 10px 2px 0; cursor:pointer; white-space:nowrap; }
     #imp-vec .vcol input { width:18px; height:18px; margin:0; }
     #imp-vec .vcol i { display:inline-block; width:14px; height:14px; border:1px solid #888; border-radius:3px; }
@@ -554,9 +552,7 @@
   </div>
   <div id="imp-text"><span id="imp-info"></span> <span id="imp-hint"></span>
     <div id="imp-ctl">
-      <select id="imp-ink" style="display:none"><option value="photo">Foto di un foglio di carta</option></select>
       <label><input type="checkbox" id="imp-prev" checked onchange="impPrevSchedule()"> Mostra tratti</label>
-      <span id="imp-thr-wrap">Soglia <input type="range" id="imp-thr" min="10" max="250" value="140" oninput="impThrChange(+this.value)"></span>
       <div id="imp-vec" style="display:none;width:100%"></div>
     </div>
   </div>
@@ -609,7 +605,7 @@
 <button id="fit-btn" title="Centra vista: tutto il disegno nello schermo" onclick="centerView()">⌂</button>
 <button id="help-btn" title="Guida: cosa devi fare oggi?" onclick="guideMenu()">?</button>
 <button id="redo-btn" title="Ripeti: rifà quello che hai appena annullato (Ctrl+Y)" onclick="redo()" style="display:none">↪</button>
-<button id="paste-btn" title="Incolla (compare dopo una copia)" onclick="pasteBtnTap()" style="display:none">⎗</button>
+<button id="paste-btn" title="Fine incolla" onclick="pasteBtnTap()" style="display:none">⎗</button>
 </div>
 <div id="leg-box"></div>
 <div id="guide-card"></div>
@@ -732,7 +728,7 @@ const state = {
   pastePop:false, popAt:null,   // dopo una copia: il pulsante Incolla compare vicino alla selezione
   dragSnap:null,          // stato prima di un trascinamento, per l'Annulla
   drag:null,              // {kind,idx,...} trascinamento generico
-  hoverScala:null, stairResize:null, exp:null,   // exp = selezione della zona da esportare
+  stairResize:null, exp:null,   // exp = selezione della zona da esportare
   voltaPick:null,         // Volta sul disegno: {k, pts:[etichette]} ambiente scelto e punti d'imposta toccati finora
   arcoFrom:null,          // Arco: primo lato d'imposta toccato (indice del muro)
   measA:null, measPrev:null,   // Misura: primo punto {x,y} e anteprima del secondo (con Ortho e angoli guidati)
@@ -996,11 +992,11 @@ function voltaDialog(k) {
   fields.push({label:'Quota in chiave (m, dal pavimento)', id:'zc', type:'number', value:num(zc0), sec:'volta'});
   const hint = (prop ? 'Botte: due linee d\'imposta (le pareti lungo cui poggia la volta), ognuna con i due punti estremi e la quota in quei punti. Punti proposti dall\'app, cambiali se serve: l\'asse in chiave corre tra le due linee.' : 'Botte: scegli i quattro punti d\'imposta (due per ogni parete su cui poggia la volta).')+(n !== 4 ? ' La crociera vuole un ambiente a quattro lati.' : '');
   askDialog('Volta di '+am.name, fields, hint, v => {
+    if (v.vt === 'crociera' && n !== 4) { setTip('La crociera vuole un ambiente a quattro lati.'); return; }      // 2.65: prima di saveHistory, niente passo di Annulla a vuoto
     saveHistory();
     if (!v.vt) { delete am.volta; commit('Volta tolta da '+am.name+': soffitto piano.'); return; }
     const zc = parseFloat(v.zc);
     if (v.vt === 'crociera') {
-      if (n !== 4) { setTip('La crociera vuole un ambiente a quattro lati.'); return; }
       am.volta = {tipo:'crociera', n, z:[0, 1, 2, 3].map(j => parseFloat(v['c'+j])), zc};
     } else {
       am.volta = {tipo:'botte', pt:[v.p0, v.p1, v.p2, v.p3], z:[v.b0, v.b1, v.b2, v.b3].map(parseFloat), zc};
@@ -1708,7 +1704,7 @@ function stairSet(s, a0, a1, c0, c1) {
 function stairGroup(s) { return s.grp ? state.scale.filter(q => q.grp===s.grp && !hid(q)) : [s]; }
 function stairTotals(s) {
   const G = stairGroup(s), R = G.filter(q => q.tipo!=='P');
-  return {G, R, lands:G.length-R.length, steps:R.reduce((a,q) => a+q.n, 0)};
+  return {G, R};
 }
 function nextSid() { return Math.max(0, ...state.scale.map(q => q.sid||0)) + 1; }
 // il pianerottolo agganciato (from = rampa bassa, to = rampa alta, per sid) e' sempre derivato dalle rampe: se cambi lunghezza o larghezza di
@@ -2825,10 +2821,10 @@ function drawPilastri() {
 }
 
 function drawScale() {
-  const sel = state.sel && state.sel.kind==='scala' ? state.scale[state.sel.idx] : null, hv = state.hoverScala!=null ? state.scale[state.hoverScala] : null;
+  const sel = state.sel && state.sel.kind==='scala' ? state.scale[state.sel.idx] : null;
   const same = (a, q) => a && (a===q || (a.grp && a.grp===q.grp));                  // i pezzi della stessa scala si evidenziano insieme
   const LV = stairLevels();
-  state.scale.forEach(s => !hid(s) && drawStair(s, PRINT ? '' : same(sel,s) ? 'sel' : (same(hv,s) ? 'hover' : ''), LV.get(s)));
+  state.scale.forEach(s => !hid(s) && drawStair(s, !PRINT && same(sel,s) ? 'sel' : '', LV.get(s)));
   stairArrows().forEach(drawStairArrow);
   const done = new Set();                                                               // una sola etichetta per scala, sul pianerottolo se c'e'
   state.scale.forEach(s => {
@@ -2867,7 +2863,6 @@ function segMenuAction(action) {
   hideAllMenus();
   const s = state.sel; if (!s || s.kind!=='segment' || !state.segments[s.idx]) return;
   if (action==='split')  { splitSegment(s.idx, s.t); return; }
-  if (action==='copy')   { clipCopy(new Set(), new Set([s.idx]), new Set(), new Set()); return; }
   if (action==='copy')   { clipCopy(new Set(), new Set([s.idx]), new Set(), new Set()); return; }
   if (action==='inherit') { inheritStart('segment', s.idx); return; }
   if (action==='twflip') { twinFlip(s.idx); return; }
@@ -3353,7 +3348,6 @@ function ambMenuAction(action) {
   if (action==='volta') { voltaDialog(s.idx); return; }
   if (action==='vgraf') { voltaGraf(s.idx); return; }
   if (action==='novolta') { const a = state.ambienti[s.idx]; if (!a || !a.volta) return; saveHistory(); delete a.volta; state.sel = null; commit('Volta tolta da '+a.name+': soffitto piano.'); return; }
-  if (action==='copy') { const H = ambHighlight(s.idx); clipCopy(new Set(), H ? H.edges : new Set(), new Set(), new Set([s.idx])); return; }
   if (action==='copy') { const H = ambHighlight(s.idx); clipCopy(new Set(), H ? H.edges : new Set(), new Set(), new Set([s.idx])); return; }
   if (action==='inherit') { inheritStart('ambiente', s.idx); return; }
   if (action==='zona') { zoneChangeAsk(s.idx); return; }   // 2.64
@@ -4045,13 +4039,13 @@ function updateWallPreview(sx, sy) {
   draw();
 }
 
-function finishWall(noSplit) {
+function finishWall() {
   const O = state.points[state.wallOrigin], P = state.wallPreview;
   if (!O || !P) return;
   let target = state.wallSnapPoint;
   if (target===null && Math.hypot(P.x-O.x, P.y-O.y) < 0.02) return;
   const Pt = target!==null && state.points[target] ? state.points[target] : P;
-  const npc = noSplit ? null : splitCand(O, Pt);       // se dopo il muro la linea attraversa un ambiente senza dividerlo, si propone dopo "Spezza e crea ambiente"
+  const npc = splitCand(O, Pt);       // se dopo il muro la linea attraversa un ambiente senza dividerlo, si propone dopo "Spezza e crea ambiente"
   saveHistory(); state.history[state.history.length-1].wo = state.wallOrigin;   // Annulla riparte da questo vertice
   const swapped = twinRemoveFor(state.wallOrigin, P, target);                    // seconda faccia disegnata a mano: la automatica sparisce prima
   if (swapped) { state.wallOrigin = swapped.o; target = swapped.t; }             // i punti tolti spostano gli indici
@@ -4351,7 +4345,7 @@ function twinRemoveFor(o, P, t) {
   for (const W of state.segments) {
     if (!W.tw || W.twR!=='w' || !live(W) || locked(W)) continue;
     const F = state.segments.find(g => g.tw===W.tw && g.twR==='f' && live(g)); if (!F) continue;
-    const ends = [F.a, F.b, W.a, W.b]; if (ends.includes(o) && [F.a, F.b].includes(o) || (t!=null && [F.a, F.b].includes(t))) continue;     // partire dalla prima faccia non e' una seconda faccia
+    if ([F.a, F.b].includes(o) || (t!=null && [F.a, F.b].includes(t))) continue;     // partire dalla prima faccia non e' una seconda faccia
     const Fa = Pt(F.a), Fb = Pt(F.b), lf = Math.hypot(Fb.x-Fa.x, Fb.y-Fa.y); if (lf < 1e-6) continue;
     if (Math.abs(ux*(Fb.y-Fa.y)/lf - uy*(Fb.x-Fa.x)/lf) > WELD_SIN) continue;
     const s0 = (Fa.x-O.x)*ux + (Fa.y-O.y)*uy, s1 = (Fb.x-O.x)*ux + (Fb.y-O.y)*uy;
@@ -4373,7 +4367,7 @@ function twinRemoveFor(o, P, t) {
       const piece = state.segments.find(g => g.a===w || g.b===w);
       if (piece) { const ng = {...piece, a, b:w}; delete ng.tw; delete ng.twR; delete ng.ok; delete ng.qo; state.segments.push(ng); }
     });
-    const gone = mergeLooseJoints() || new Set(), sh = i => i - [...gone].filter(g => g < i).length;
+    const gone = mergeLooseJoints(), sh = i => i - [...gone].filter(g => g < i).length;
     return {tw:id, o:sh(oo), t:tt!=null ? sh(tt) : null, msg:'La seconda linea disegnata sostituisce quella automatica.'};
   }
   return null;
@@ -5002,8 +4996,7 @@ function moveRoomStop() { state.moveRoom = null; setTip('Spostamento finito.'); 
 //  BARRA IN BASSO (#loco-bar) E DISEGNO SOPRA LA PIANTA. 2.63: tolto il Rilievo in loco (non si raggiungeva piu' dalla 2.59);
 //  i nomi loco* restano: la barra oggi serve solo il Rilevato (rilRender, rilFields).
 // ═══════════════════════════════════════════════════════════
-function updateLocoUI() {                                  // 2.63: pulsante RIL acceso nel Rilevato, poi la barra in basso
-  const b = $id('btn-loco'); if (b) b.classList.toggle('on', ril());
+function updateLocoUI() {                                  // la barra in basso del Rilevato (il pulsante RIL lo accende updateViewUI)
   locoRender();
 }
 function locoFocus() { const el = $id('lb-in'); if (el && el.offsetParent) try { el.focus({preventScroll:true}); } catch (e) {} }
@@ -5505,7 +5498,7 @@ var _pvC = null;
 // facce chiuse del grafo dei muri vivi del Progetto (senza i muri esterni MURI_EST), coperte o no da un ambiente del progetto; provenienza e vecchi ambienti
 function pvData() {
   if (!prog()) return withView('prog', pvData);
-  const sig = pvSig(); if (_pvC && _pvC.sig===sig) return _pvC;
+  const sig = pvSig(); if (_pvC && _pvC.sig===sig && _pvC.rev===GEO_REV && _pvC.amb===state.ambienti) return _pvC;      // 2.65: anche GEO_REV e l'elenco degli ambienti (nomi, altezze, scale e pilastri non stanno nella firma)
   const P = state.points, adj = new Map(), add = (u, v) => { if (!adj.has(u)) adj.set(u, []); const l = adj.get(u); if (!l.includes(v)) l.push(v); };
   state.segments.forEach(g => { if (!live(g) || g.layer==='MURI_EST' || g.a===g.b || !P[g.a] || !P[g.b]) return; add(g.a, g.b); add(g.b, g.a); });
   adj.forEach((l, i) => { const O = P[i]; l.sort((p, q) => Math.atan2(P[p].y-O.y, P[p].x-O.x) - Math.atan2(P[q].y-O.y, P[q].x-O.x)); });
@@ -5538,7 +5531,7 @@ function pvData() {
   const rooms = proj.map(a => ({a, area:ambNet(a), from:fromOf(pvPoly(a))}));
   const lost = olds.map(o => { const ar = Math.abs(shoelace(pvPoly(o))); let c = 0; proj.forEach(a => { c += pvOverlap(pvPoly(o), pvPoly(a)); }); return {a:o, area:ambNetBase(o), c, ar}; }).filter(x => x.ar > 0 && x.c < 0.5*x.ar);
   const walls = f => { const seen = new Set(); let n = 0, m = 0; state.segments.forEach((g, i) => { if (g.fase!==f || seen.has(i) || GWS.has(g) || !P[g.a] || !P[g.b]) return; const fs = wallFaces(i, h => h.fase===f); fs.forEach(k => seen.add(k)); n++; m += Math.max(...fs.map(k => { const h = state.segments[k]; return Math.hypot(P[h.b].x-P[h.a].x, P[h.b].y-P[h.a].y); })); }); return {n, m}; };
-  _pvC = {sig, faces, rooms, lost, demo:walls('demo'), nuovo:walls('nuovo')};
+  _pvC = {sig, rev:GEO_REV, amb:state.ambienti, faces, rooms, lost, demo:walls('demo'), nuovo:walls('nuovo')};
   return _pvC;
 }
 function pvFromTxt(from, area) {
@@ -5957,6 +5950,9 @@ function nextOpeningLabel(type) {
   return type + String(m+1).padStart(2,'0');
 }
 
+// 2.65: solo la finestra ha il sottofinestra; la porta-finestra non ha nemmeno i pannelli ciechi (decisione 2.47). Dati rimasti da file vecchi,
+// da una copia o da Eredita si azzerano qui (lo chiamano migrate, insertOpening, Modifica misure, inheritTap)
+function opNoSill(op) { if (!op || op.type==='F') return; if (op.h0) op.h0 = 0; if (op.type==='PF' && op.energy && op.energy.pannelli) op.energy.pannelli = 0; }
 function insertOpening(segIdx, t, tpl) {            // tpl = serramento copiato (Incolla serramento): ne prende misure e dati
   const type = tpl ? tpl.type : state.openingType; if (!type) return;
   const len = segLength(segIdx), g = state.segments[segIdx];
@@ -5971,6 +5967,7 @@ function insertOpening(segIdx, t, tpl) {            // tpl = serramento copiato 
   const label = nextOpeningLabel(type);
   state.openings.push(Object.assign(tpl ? JSON.parse(JSON.stringify(tpl)) : {hb:D.hb, h0:D.h0, spessore:0}, { type, segIdx, t:Math.min(Math.max(t, hw), 1-hw), width, label }));
   delete state.openings[state.openings.length-1].glass;          // copia fatta con una versione prima della 2.47
+  opNoSill(state.openings[state.openings.length-1]);
   state.sel = {kind:'opening', idx:state.openings.length-1};
   const cl = classifyByOpening(state.openings.length-1);
   if (tpl) { commit(label+' incollato'+(width < tpl.width ? ' e ristretto a '+width.toFixed(2)+' m: il muro è più corto' : '')+'. Tocca un altro muro, Esc per finire.'+cl, true); return; }
@@ -6042,7 +6039,7 @@ function openingMenuAction(action) {
   if (action==='copy')   { clipCopyOpening(i); return; }
   if (action==='table')  { opTableOpen(); return; }
   if (action==='demo')   { setDemo([], [i], [], op.fase!=='demo'); return; }
-  if (action==='delete') { saveHistory(); state.openings.splice(i,1); state.sel=null; commit('Serramento eliminato.'); return; }
+  if (action==='delete') { if (locked(op)) { lockTip(); return; } saveHistory(); state.openings.splice(i,1); state.sel=null; commit('Serramento eliminato.'); return; }      // 2.65: anche da tastiera (Canc) il rilievo esistente non si cancella nel Progetto
   if (action==='editall') {
     const same = state.openings.filter(o => o.type===op.type);
     askDialog('Modifica tutti i '+op.type+' ('+same.length+')', [
@@ -6172,6 +6169,7 @@ function openingMenuAction(action) {
       const hb = parseFloat(v.hb); op.hb = isFinite(hb) && hb>0 ? hb : null;
       const h0 = parseFloat(v.h0);
       op.h0 = op.type!=='F' ? 0 : isFinite(h0) ? h0 : (op.h0 || OPENING_DEF.F.h0);
+      opNoSill(op);                                                // 2.65: da finestra a porta-finestra anche i pannelli ciechi vanno a zero (come nella Tabella serramenti)
       op.spessore = parseFloat(v.sp)||0;
       if (op.type==='P' && v.scorr==='s') op.scorr = 1; else delete op.scorr;
       if (op.type!=='P') {
@@ -6755,7 +6753,7 @@ function lengthDialog(first) {
   const el = document.getElementById('dlg_l'); if (el) { el.value = first || ''; try { el.setSelectionRange(el.value.length, el.value.length); } catch (err) {} }
 }
 
-// ── MISURA: quote temporanee tra due punti qualsiasi// ── MISURA: quote temporanee tra due punti qualsiasi ────────────────────────────────────────────────────────────
+// ── MISURA: quote temporanee tra due punti qualsiasi ────────────────────────────────────────────────────────────
 // Il punto puo' essere uno esistente, un angolo della base o un punto libero; dal secondo punto valgono Ortho, angoli guidati e allineamenti
 // come nel muro (calamita 🧲). La misura resta sul disegno finche' non si nasconde (Vista) o si cancella (Modifica o toccandola).
 function measureTarget(sx, sy, O) {
@@ -7375,6 +7373,7 @@ canvas.addEventListener('pointerdown', e => {
     if (state.selBox && state.selBox.keep) Object.assign(state, state.selBox.keep);   // il primo dito non era un riquadro: la selezione resta
     state.pinchUsed=true; clearAssist();
     state.isPanning=false; state.drag=null; state.rectDraw=null; state.roomDraw=null; state.stairResize=null;
+    state.openingDrag=null; state.openingResize=null; state.doorTap=false;      // 2.65: anche il serramento preso dal primo dito si lascia (come in pointercancel)
     state.pencilCurrent=null; state.selBox=null;
     const p=[...state.pointers.values()];
     state.pinchDist = Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y);
@@ -7476,10 +7475,6 @@ canvas.addEventListener('pointermove', e => {
     if (state.tool==='spiral' && state.spiralC) { const p=evtPos(e); state.spiralPrev = s2w(p.x,p.y); draw(); }
     if (['cline', 'ccircle', 'csquare'].includes(state.tool) && state.cPick) { const p=evtPos(e); state.cPrev = measureTarget(p.x, p.y, state.cPick); draw(); }
     if (state.tool==='paste' && state.paste) { const p=evtPos(e), pi=hitPoint(p.x,p.y); state.paste.at = pi!==null ? {x:state.points[pi].x, y:state.points[pi].y} : s2w(p.x,p.y); draw(); }
-    if (e.pointerType==='mouse' && state.tool==='select') {         // col mouse sopra la scala compare la sua etichetta
-      const q = evtPos(e), h = hitScala(q.x,q.y);
-      if (h!==state.hoverScala) { state.hoverScala = h; draw(); }
-    }
     updateCoords(evtPos(e));
     return;
   }
@@ -7612,7 +7607,7 @@ function endPointer(e) {
   state.pinchMid=null;
   state.pinchDist = null;
   // fine di uno zoom a due dita: non e' un clic, la selezione resta com'e'
-  if (state.pinchUsed) { state.pinchUsed=false; state.drag=null; state.selBox=null; dragEnd(true); endPan(); draw(); return; }
+  if (state.pinchUsed) { state.pinchUsed=false; state.drag=null; state.openingDrag=null; state.openingResize=null; state.doorTap=false; state.selBox=null; dragEnd(true); endPan(); draw(); return; }
   if (state.exp) { state.exp.drag=null; endPan(); draw(); return; }
   if (state.handMode) { endPan(); draw(); return; }
   if (state.panGesture) { state.panGesture = false; endPan(); draw(); return; }          // spostamento con rotella, tasto destro o Alt: nessun clic, nessun punto
@@ -7622,7 +7617,7 @@ function endPointer(e) {
   if (state.doorTap) { state.doorTap = false; draw(); return; }                // il tocco era su una freccia della porta: non e' un clic sul disegno
 
   if (state.pencilCurrent) {
-    if (state.pencilCurrent.pts.length>1) { saveHistory(); state.pencilLines.push(state.pencilCurrent); persist(); state.pencilCurrent=null; setTool('select'); }
+    if (state.pencilCurrent.pts.length>1) { saveHistory(); state.pencilLines.push(state.pencilCurrent); persist(); DIRTY = true; fileFlag(); state.pencilCurrent=null; setTool('select'); }
     state.pencilCurrent=null; draw(); return;
   }
   if (state.rectDraw) {
@@ -7688,6 +7683,7 @@ function dragEnd(keep, noLk) {                          // noLk: Sposta ambiente
       return;
     }
     state.redo = []; state.history.push(snap); if (state.history.length>60) state.history.shift();
+    DIRTY = true; fileFlag();                                    // 2.65: anche un trascinamento e' una modifica da salvare su file (prima lo segnava solo commit)
     try { wfFollow(snap); } catch (err) { console.error('segui muri esterni', err); }      // 2.59: i muri esterni proposti seguono la stanza
   }
 }
@@ -7929,6 +7925,7 @@ function migrate(o) {
   MIGRATIONS.forEach(m => { if (m.fmt > from) notes.push(...m.run(o)); });
   o.fmt = DATA_FMT;
   const extra = dropGlass(o);                        // campi tolti senza cambio di formato: valgono per ogni progetto
+  (o.openings || []).forEach(opNoSill);              // 2.65: porte e porte-finestre senza sottofinestra, porte-finestre senza pannelli ciechi (dati rimasti da versioni vecchie)
   (o.ambienti || []).forEach(a => ambQdMigrate(a, o.points || []));      // 2.63: quote nette spostate: chiave dal punto invece che dalla posizione, vettori -> {d, t}
   if (from >= DATA_FMT) return extra;
   return ['Il progetto era stato salvato con la versione '+(o.app || '2.02 o precedente')+' e ora è aggiornato a questa.'].concat(notes, extra);
@@ -8011,6 +8008,7 @@ let _persistTimer=null;
 function persist() {
   clearTimeout(_persistTimer);
   _persistTimer = setTimeout(() => {
+    _persistTimer = null;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(snapData(true)));          // 2.63: una sola serializzazione (stesso testo di prima)
       flagSaved('bozza nel browser ' + new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}));
@@ -8143,7 +8141,7 @@ document.getElementById('file-json').addEventListener('change', e => {
 // ═══════════════════════════════════════════════════════════
 //  EXPORT PDF / JPG: zona scelta a video, A4 in scala (1:50, 1:100, 1:200), fondo bianco, colori scuri
 // ═══════════════════════════════════════════════════════════
-function a4u() { const f = footMM(); return { port:{w:190, h:277-f}, land:{w:277, h:190-f} }; }      // area utile in mm: margini 10, piede 18 + le righe del cartiglio compilate      // area utile in mm: margini 10, piede di pagina 18
+function a4u() { const f = footMM(); return { port:{w:190, h:277-f}, land:{w:277, h:190-f} }; }      // area utile in mm: margini 10, piede 18 + le righe del cartiglio compilate
 
 // ingombro di tutto il disegno (punti, etichette, matita, pilastri, scale): per Centra vista e per la zona di export
 function drawingBounds() {
@@ -8256,12 +8254,12 @@ function renderExport(E, den, orient) {
   const Wl = pw/k, Hl = ph/k, zl = (1000/den)*mm/k, footL = footMM()*mm/k, areaH = Hl-footL;
   const cxw = (E.x0+E.x1)/2, cyw = (E.y0+E.y1)/2;
   const sv = { ctx, W, H, panX:state.panX, panY:state.panY, zoom:state.zoom, C, PRINT,
-               sel:state.sel, selSeg:state.selSeg, selSet:state.selSet, selOpen:state.selOpen, selPen:state.selPen, hov:state.hoverScala };
+               sel:state.sel, selSeg:state.selSeg, selSet:state.selSet, selOpen:state.selOpen, selPen:state.selPen };
   try {
     ctx = c2; W = Wl; H = Hl; C = COL_PRINT; PRINT = true;
     state.zoom = zl;
     state.panX = Wl/2 - cxw*zl; state.panY = areaH/2 + cyw*zl;
-    state.sel = null; state.selSeg = null; state.selSet = null; state.selOpen = null; state.selPen = null; state.hoverScala = null;
+    state.sel = null; state.selSeg = null; state.selSet = null; state.selOpen = null; state.selPen = null;
     const a = w2s(E.x0,E.y0), b = w2s(E.x1,E.y1);
     CUTS = wallCuts(); PLAY = layoutPrint();
     ctx.save(); ctx.beginPath(); ctx.rect(a.x, a.y, b.x-a.x, b.y-a.y); ctx.clip();
@@ -8277,7 +8275,7 @@ function renderExport(E, den, orient) {
     PLAY = null; XQ = xqOld;
     ctx = sv.ctx; W = sv.W; H = sv.H; C = sv.C; PRINT = sv.PRINT;
     state.panX = sv.panX; state.panY = sv.panY; state.zoom = sv.zoom;
-    state.sel = sv.sel; state.selSeg = sv.selSeg; state.selSet = sv.selSet; state.selOpen = sv.selOpen; state.selPen = sv.selPen; state.hoverScala = sv.hov;
+    state.sel = sv.sel; state.selSeg = sv.selSeg; state.selSet = sv.selSet; state.selOpen = sv.selOpen; state.selPen = sv.selPen;
   }
   return cv;
 }
@@ -8645,7 +8643,6 @@ function dxfWriter(layers) {
       grow(x,y);
     },
     rect(layer, x0, y0, x1, y1) { W.poly(layer, [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}], true); },
-    ext:X,
     finish() {
       const E = B.splice(0);                          // le entita' scritte fin qui
       if (!isFinite(X.x0)) { X.x0 = X.y0 = 0; X.x1 = X.y1 = 10; }
@@ -9084,7 +9081,7 @@ function openingsTable() {
     ['Spessore profilo (mm)', (o, e) => e.spTelaio ?? '', true],
     ['Oscurante', (o, e) => X.osc[e.oscurante]||''],
     ['Vetri', (o, e, gl) => gl ? gl.n : '', true],               // numero dei vetri: solo nel CSV
-    ['Pannelli', (o, e) => e.pannelli || ''],
+    ['Pannelli', (o, e) => o.type==='PF' ? '' : e.pannelli || ''],
     ['Larghezza specchiatura (m)', (o, e, gl) => gl ? f(gl.L, 3) : '', true],
     ['Altezza specchiatura (m)', (o, e, gl) => gl ? f(gl.H, 3) : '', true],
     ['Bucatura (m²)', (o, e, gl, ar) => f(ar.bucatura)],
@@ -9163,7 +9160,7 @@ function quantitaData() {
       out.ambienti.push({fase:f, nome:a.name, du:a.du || pvDuOf(a.name), altezza:r3(+a.h || 0), altezza_calcolo:r3(+ambHe(a) || 0), sup_pavimento:r3(net), sup_soffitto:r3(net),
         nota_soffitto:a.volta ? 'Volta '+a.volta.tipo+': superficie in pianta, sviluppo della volta non calcolato' : '', perimetro:r3(per),
         pareti_lorde:pw ? r3(pw.lorde) : null, pareti_nette:pw ? r3(pw.nette) : null,
-        serramenti:ops.map(o => ({etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.h0 ?? OPENING_DEF[o.type].h0)}))});
+        serramenti:ops.map(o => ({etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.type==='F' ? (o.h0 ?? OPENING_DEF.F.h0) : 0)}))});      // 2.65: il davanzale e' solo della finestra
       if (sz) out.ambienti[out.ambienti.length-1].zona = zoneName(ambZona(a));                            // 2.64
     });
     ['demo', 'nuovo'].forEach(fase => {                                                                    // stesse regole della tabella Demolizioni e costruzioni: le due facce di un muro contano una volta
@@ -10431,34 +10428,13 @@ var BASE_ADD = false, BASE_TOK = 0;   // 2.64: BASE_ADD = la prossima base impor
 state.wallsPrev = null;  // {nodes:[{x,y}], segs:[[a,b]]}  proposta muri in coordinate mondo
 
 const $id = id => document.getElementById(id);
-const DARK_THRESH = 140;
 
-// luminosita' di un pixel e soglia automatica (Otsu) sull'istogramma: separa fondo e tratti quando i tratti sono chiari
-function lumOf(d,i) { return (d[i]*299 + d[i+1]*587 + d[i+2]*114)/1000; }
-function otsuLum(d, n) {
-  const hist = new Float64Array(256); for (let i=0;i<n;i++) hist[Math.round(lumOf(d,i*4))]++;
-  let sum=0; for (let t=0;t<256;t++) sum += t*hist[t];
-  let wB=0, sB=0, best=-1, thr=128;
-  for (let t=0;t<256;t++) {
-    wB += hist[t]; if (!wB) continue;
-    const wF = n-wB; if (!wF) break;
-    sB += t*hist[t];
-    const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF);
-    if (v>best) { best=v; thr=t; }
-  }
-  return thr;
-}
-// maschera dei tratti: 1 = tratto. 'dark' scuro non blu (cornice/scala del catasto), 'light' piu' chiaro della soglia, 'photo' scuro rispetto ai dintorni
-function inkMask(d, w, h, mpp, ink, thr) {
-  if (ink==='photo') {                                   // il blu e' la cornice del catasto e si scarta; ma se il disegno e' quasi tutto a linee blu o viola (tavole a colori) vale anche il blu (2.45)
-    const m0 = adaptiveDark(d, w, h, mpp), m1 = adaptiveDark(d, w, h, mpp, true); let n0 = 0, n1 = 0;
-    for (let i=0;i<w*h;i++) { n0 += m0[i]; n1 += m1[i]; }
-    return n1-n0 >= 0.35*n1 && n1-n0 > 0.002*w*h ? m1 : m0;      // almeno un terzo dei tratti e' blu: non e' la cornice, e' il disegno
-  }
-  const m = new Uint8Array(w*h), n = w*h;
-  if (ink==='light') { for (let i=0;i<n;i++) m[i] = lumOf(d,i*4) > thr ? 1 : 0; return m; }
-  for (let i=0;i<n;i++) { const r=d[i*4], g=d[i*4+1], b=d[i*4+2]; m[i] = ((r+g+b)/3 < thr && (b-Math.max(r,g)) < 60) ? 1 : 0; }
-  return m;
+// maschera dei tratti: 1 = tratto, scuro rispetto ai dintorni (foto di un foglio di carta). 2.65: tolte le letture 'dark' e 'light' con la soglia, spente dal 261106
+function inkMask(d, w, h, mpp) {
+  // il blu e' la cornice del catasto e si scarta; ma se il disegno e' quasi tutto a linee blu o viola (tavole a colori) vale anche il blu (2.45)
+  const m0 = adaptiveDark(d, w, h, mpp), m1 = adaptiveDark(d, w, h, mpp, true); let n0 = 0, n1 = 0;
+  for (let i=0;i<w*h;i++) { n0 += m0[i]; n1 += m1[i]; }
+  return n1-n0 >= 0.35*n1 && n1-n0 > 0.002*w*h ? m1 : m0;      // almeno un terzo dei tratti e' blu: non e' la cornice, e' il disegno
 }
 
 function buildUnderlayView(u) {
@@ -10579,14 +10555,14 @@ function baseRemove() {                                   // 2.64: toglie la bas
 
 // ── import: file -> immagine sorgente ──────────────────────
 const imp = { src:null, mpp:null, v:{s:1,ox:0,oy:0}, sel:null, mode:'rect', calib:[], quad:[], drag:null, note:'', photo:false,
-              ink:null, thr:140, prev:null, ptrs:new Map(), pinch:null, tap:null, loupe:null, quotes:null, quotesBusy:false, quotesSrc:null };
+              prev:null, ptrs:new Map(), pinch:null, tap:null, loupe:null, quotes:null, quotesBusy:false, quotesSrc:null };
 const impCv = $id('imp-canvas'), impCtx = impCv.getContext('2d');
 
 function importPlan() { hideAllMenus(); BASE_ADD = false; const i=$id('file-plan'); i.value=''; i.click(); }      // 2.64: BASE_ADD lo rimette baseAddNew
 $id('file-plan').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   try {
-    imp.mpp=null; imp.sel=null; imp.calib=[]; imp.quad=[]; imp.mode='rect'; imp.note=''; imp.ink=null; impPdfReset();
+    imp.mpp=null; imp.sel=null; imp.calib=[]; imp.quad=[]; imp.mode='rect'; imp.note=''; impPdfReset();
     imp.photo = !(/\.pdf$/i.test(f.name) || f.type==='application/pdf');
     if (!imp.photo) { if (await impLoadPdf(f)===false) return; } else await impLoadImage(f);
     impOpen();
@@ -10598,7 +10574,7 @@ function photoPlan() { hideAllMenus(); BASE_ADD = false; const i=$id('file-plan-
 $id('file-plan-cam').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   try {
-    imp.mpp=null; imp.sel=null; imp.calib=[]; imp.quad=[]; imp.note=''; imp.photo=true; imp.ink='photo'; impPdfReset();
+    imp.mpp=null; imp.sel=null; imp.calib=[]; imp.quad=[]; imp.note=''; imp.photo=true; impPdfReset();
     await impLoadImage(f);
     imp.note = 'Tocca i 4 angoli del foglio per raddrizzarlo (oppure salta e usa Calibra scala).';
     impOpen(); impSetMode('quad');
@@ -11136,7 +11112,7 @@ function impVecCol(el) { imp.vcol[el.dataset.k] = el.checked; impPrevSchedule();
 function impVecPrev() {
   const sp = impSelPt(); imp.prev = null;
   if (!sp) { impVecCtl(null); return; }
-  const r = vecPick(imp.vec, sp, imp.vcol, imp.vfilt); imp.vpick = r;
+  const r = vecPick(imp.vec, sp, imp.vcol, imp.vfilt);
   impVecCtl(r);
   if (!$id('imp-prev').checked) return;
   const k = imp.pxPerPt, w = Math.round((sp.x1-sp.x0)*k), h = Math.round((sp.y1-sp.y0)*k), z = Math.min(2, 1800/Math.max(w, h));
@@ -11213,7 +11189,7 @@ async function impConfirmPdfRaster(sp, k, nat) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const cx = cv.getContext('2d', {willReadFrequently:true}); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
     await imp.page.render({canvasContext:cx, viewport:imp.page.getViewport({scale:s, offsetX:-sp.x0*s, offsetY:-sp.y0*s})}).promise;
-    const d = cx.getImageData(0, 0, w, h).data, mask = inkMask(d, w, h, mpp, imp.ink || 'photo', imp.thr);
+    const d = cx.getImageData(0, 0, w, h).data, mask = inkMask(d, w, h, mpp);
     const u = {mask, w, h, mpp, x:0, y:hm, alpha:0.6, visible:true};
     buildUnderlayView(u); u.color = cv; u.showColor = false;
     const eff = Math.max(mpp, nat*k); u.effPx = THIN_WALL/eff; u.lowRes = u.effPx < LOWRES_PX; if (nat > 0 && nat*k >= mpp*0.98) u.dpiNow = 72/nat;
@@ -11234,20 +11210,17 @@ function lowResMsg(px, u) {
 }
 
 // ── finestra di selezione ───────────────────────────────────
-// imp.ink = come leggere i tratti: 'dark' tratti scuri su fondo chiaro (catasto), 'light' tratti chiari su fondo scuro, 'photo' foto di carta
-// 261106: unica lettura dei tratti, 'Foto di un foglio di carta' (dark/light davano risultati scarsi)
-function impAutoInk() { return 'photo'; }
+// 261106: unica lettura dei tratti, quella della foto di un foglio di carta (inkMask); 2.65: tolto il codice delle letture dark/light e della soglia
 function impOpen() {
   $id('imp-overlay').classList.add('show');
-  if (!imp.ink) imp.ink = impAutoInk();
   imp.prev = null; imp.ptrs.clear(); imp.pinch = null; imp.drag = null; imp.tap = null; imp.loupe = null;
   impResize(); impFit(); impUpdateBar(); impDraw();
 }
-function impClose() { $id('imp-overlay').classList.remove('show'); imp.src=null; imp.prev=null; imp.ink=null; impPdfReset(); }
+function impClose() { $id('imp-overlay').classList.remove('show'); imp.src=null; imp.prev=null; impPdfReset(); }
 // dati del PDF aperto (2.44): documento, pagina, linee lette; si liberano chiudendo la finestra
 function impPdfReset() {
   if (imp.doc) { try { imp.doc.destroy(); } catch (e) {} }
-  imp.doc = null; imp.page = null; imp.vec = null; imp.vpick = null; imp.vgrid = null; imp.pdf = false; imp.ratio = null; imp.ratioSrc = ''; imp.pxPerPt = null; imp.rasterPtPx = 0; imp.pages = 1; imp.pageN = 1;
+  imp.doc = null; imp.page = null; imp.vec = null; imp.vgrid = null; imp.pdf = false; imp.ratio = null; imp.ratioSrc = ''; imp.pxPerPt = null; imp.rasterPtPx = 0; imp.pages = 1; imp.pageN = 1;
 }
 function impResize() { $id('imp-overlay').classList.toggle('bottom', window.innerHeight > window.innerWidth); const r=impCv.getBoundingClientRect(); impCv.width=Math.round(r.width); impCv.height=Math.round(r.height); impDraw(); }
 function impFit() {
@@ -11280,9 +11253,7 @@ function impFindQuotes() {
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   const cx = c.getContext('2d', {willReadFrequently:true}); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(src,0,0,w,h);
   const d = cx.getImageData(0,0,w,h).data;
-  let m;
-  if (imp.ink==='light') { const t = otsuLum(d,w*h); m = new Uint8Array(w*h); for (let i=0;i<w*h;i++) m[i] = lumOf(d,i*4) > t ? 1 : 0; }
-  else m = adaptiveDark(d, w, h, 0.01, true);                 // anche i tratti blu del catasto
+  const m = adaptiveDark(d, w, h, 0.01, true);                // anche i tratti blu del catasto
   const out = [];
   quoteScan(m, w, h, false, out);
   const t = new Uint8Array(w*h); for (let y=0;y<h;y++) for (let x=0;x<w;x++) t[x*h+y] = m[y*w+x];
@@ -11373,7 +11344,6 @@ function impUpdateBar() {
         : 'Trascina i punti per regolarli, poi tocca Conferma.'+dist);
   const ctl = !!imp.sel && !(imp.drag && imp.drag.kind==='rect');
   $id('imp-ctl').style.display = ctl ? 'flex' : 'none';
-  if (ctl) { $id('imp-ink').value = imp.ink; $id('imp-thr-wrap').style.display = imp.ink==='photo' || imp.vec ? 'none' : ''; }
   $id('imp-vec').style.display = imp.vec ? '' : 'none';
   $id('imp-text').style.display = (($id('imp-info').textContent + $id('imp-hint').textContent).trim()) || ctl ? 'block' : 'none';
 }
@@ -11389,17 +11359,7 @@ function impCrop(maxSide) {
   const cx=c.getContext('2d', {willReadFrequently:true}); cx.fillStyle='#fff'; cx.fillRect(0,0,pw,ph); cx.drawImage(imp.src,x0,y0,w,h,0,0,pw,ph);
   return {x0,y0,w,h,k,pw,ph,d:cx.getImageData(0,0,pw,ph).data};
 }
-function impDefaultThr(c) {
-  if (imp.ink==='light') return c ? otsuLum(c.d, c.pw*c.ph) : 90;
-  return DARK_THRESH;
-}
-function impSelChanged() {
-  if (imp.vec) { impUpdateBar(); impPrevSchedule(); return; }          // PDF vettoriale: niente soglia, si scelgono i colori delle linee
-  imp.thr = impDefaultThr(impCrop(600));
-  $id('imp-thr').value = imp.thr;
-  impUpdateBar(); impPrevSchedule();
-}
-function impThrChange(v) { imp.thr = v; impPrevSchedule(); }
+function impSelChanged() { impUpdateBar(); impPrevSchedule(); }
 let _impPrevT = null;
 function impPrevSchedule() { clearTimeout(_impPrevT); _impPrevT = setTimeout(impPrevRun, 60); }
 function impPrevRun() {
@@ -11407,7 +11367,7 @@ function impPrevRun() {
   if (imp.vec) { impVecPrev(); impDraw(); return; }
   const c = $id('imp-prev').checked ? impCrop(1100) : null;
   if (c) {
-    const m = inkMask(c.d, c.pw, c.ph, (imp.mpp||0.01)/c.k, imp.ink, imp.thr);
+    const m = inkMask(c.d, c.pw, c.ph, (imp.mpp||0.01)/c.k);
     const o = document.createElement('canvas'); o.width=c.pw; o.height=c.ph;
     const ox = o.getContext('2d'), im = ox.createImageData(c.pw,c.ph), d = im.data;
     for (let i=0;i<m.length;i++) if (m[i]) { const k=i*4; d[k]=255; d[k+1]=120; d[k+2]=0; d[k+3]=235; }
@@ -12267,7 +12227,7 @@ function impConfirm() {
   if (!imp.mpp) { alert('Scala non impostata: usa "Scala".'); return; }
   const c = impCrop(Infinity);
   if (!c) { alert('Seleziona con un trascinamento l\'area dell\'appartamento.'); return; }
-  const mask = inkMask(c.d, c.pw, c.ph, imp.mpp, imp.ink, imp.thr);
+  const mask = inkMask(c.d, c.pw, c.ph, imp.mpp);
   const u = {mask, w:c.pw, h:c.ph, mpp:imp.mpp, x:0, y:c.ph*imp.mpp, alpha:0.6, visible:true};
   // risoluzione vera: il pixel dell'immagine originale del PDF (la pagina disegnata piu' grande non aggiunge dettaglio)
   const eff = Math.max(imp.mpp, imp.rasterPtPx && imp.pxPerPt ? imp.rasterPtPx*imp.pxPerPt*imp.mpp : 0);
@@ -12277,7 +12237,7 @@ function impConfirm() {
   if (c.pw*c.ph <= 16e6) {                                // la base si vede anche com'era, a colori: tratti sottili, testi, nomi
     const col = document.createElement('canvas'); col.width=c.pw; col.height=c.ph;
     const cx = col.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,c.pw,c.ph); cx.drawImage(imp.src, c.x0, c.y0, c.w, c.h, 0, 0, c.pw, c.ph);
-    u.color = col; u.showColor = imp.ink==='light';
+    u.color = col; u.showColor = false;
   }
   baseAdd(u); state.wallsPrev = null; state.moveBase = false;      // 2.64: tra le basi
   impClose(); refreshBasePanel(); fitUnderlay();
@@ -13063,7 +13023,7 @@ function annBase(r, i, zona, url, n) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const cx = c.getContext('2d', {willReadFrequently:true}); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(src, 0, 0, w, h);
   const d = cx.getImageData(0, 0, w, h).data, mpp = r.mpp ? r.mpp/k : annMppGuess(d, w, h, n);
-  const u = {mask:inkMask(d, w, h, mpp, 'photo', DARK_THRESH), w, h, mpp, x:0, y:h*mpp, alpha:0.6, visible:true, color:c, showColor:true, zona, ann:{n:i+1, url:/^data:/i.test(url) ? '' : url}};
+  const u = {mask:inkMask(d, w, h, mpp), w, h, mpp, x:0, y:h*mpp, alpha:0.6, visible:true, color:c, showColor:true, zona, ann:{n:i+1, url:/^data:/i.test(url) ? '' : url}};
   if (r.mpp) u.scalaOk = true;
   buildUnderlayView(u);
   baseAdd(u, 'next');
@@ -13165,9 +13125,10 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 // chiusura o scheda in secondo piano (su Android puo' essere chiusa senza avviso): si salva subito, senza aspettare i 400 ms
 function persistNow() {
-  clearTimeout(_persistTimer);
-  if (!state.points.length) return;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot(true))); } catch (err) {}
+  const pending = _persistTimer!==null;                 // 2.65: un salvataggio in attesa (anche di un disegno appena svuotato) non si perde
+  clearTimeout(_persistTimer); _persistTimer = null;
+  if (!state.points.length && !pending) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapData(true))); } catch (err) {}      // una sola serializzazione, come persist
 }
 window.addEventListener('beforeunload', e => { persistNow(); if (DIRTY && state.underlay) { e.preventDefault(); e.returnValue = ''; } });      // base caricata e file non salvato: il browser chiede conferma
 document.addEventListener('visibilitychange', () => { if (document.visibilityState==='hidden') persistNow(); });
@@ -13215,6 +13176,7 @@ function inheritTap(sx, sy) {
     el.width = p.width; el.hb = p.hb; el.h0 = p.h0; el.spessore = p.spessore;
     el.t = clampOpeningT(el, el.t);
     if (p.energy) el.energy = Object.assign(p.energy, {note:el.energy && el.energy.note, t:Date.now()}); else delete el.energy;
+    opNoSill(el);
   }
   commit('Proprietà applicate. Tocca un altro, oppure il vuoto per finire.', true);
   return true;
@@ -13223,7 +13185,7 @@ function inheritTap(sx, sy) {
 // ═══════════════════════════════════════════════════════════
 //  COPIA E INCOLLA di muri, serramenti e ambienti (con i loro punti): serve a fare varianti di progetto, anche da un
 //  rilievo a un altro (la copia resta nel browser). Si copia dal menu dell'elemento, dalla barra della selezione o con
-//  Ctrl+C; si incolla dal menu Disegna o con Ctrl+V. Quello che si incolla e' nuovo (nel Progetto) e resta selezionato.
+//  Ctrl+C; si incolla dal menu Modifica o con Ctrl+V. Quello che si incolla e' nuovo (nel Progetto) e resta selezionato.
 // ═══════════════════════════════════════════════════════════
 const CLIP_KEY = 'app_rilievo_clip';
 let CLIP = null;
@@ -13271,10 +13233,7 @@ function startPaste() {
   if (CLIP.op) { setTool('pasteOp'); setTip(TIPS.pasteOp); draw(); return; }
   setTool('paste'); state.paste = {at:null}; setTip(TIPS.paste); draw();
 }
-function pasteBtnTap() {
-  if (state.tool==='paste' || state.tool==='pasteOp') { setTool('select'); setTip('Incolla finito.'); return; }
-  startPaste();
-}
+function pasteBtnTap() { setTool('select'); setTip('Incolla finito.'); }      // il pulsante si vede solo mentre si incolla (drawLayers): chiude l'incolla
 function pasteInPlace() { hideAllMenus(); if (!clipLoad()) { setTip('Niente da incollare: copia prima muri, serramenti o un ambiente.'); return; } if (CLIP.op) { startPaste(); return; } placePaste(CLIP.ox, CLIP.oy); }
 // TABELLA SERRAMENTI: tutte le bucature in una schermata, una riga per serramento. Ogni cella cambiata si applica subito
 // (un passo di Annulla per cella). Il tipo cambiato da' un numero nuovo; i dati energetici si aprono dalla riga.
@@ -13437,7 +13396,12 @@ function placePaste(ax, ay) {
   if (!CLIP) return;
   saveHistory();
   const pn = CLIP.pts.map(p => newPoint(ax+p.dx, ay+p.dy)), sn = [], on = [];
-  CLIP.segs.forEach(g => { state.segments.push({...JSON.parse(JSON.stringify(g)), a:pn[g.a], b:pn[g.b]}); sn.push(state.segments.length-1); });
+  const twm = new Map();                                             // 2.65: i muri incollati non restano legati alla stanza (fo), al registro delle misure (vr) e alla tramezza (tw) di partenza
+  CLIP.segs.forEach(g => {
+    const c = {...JSON.parse(JSON.stringify(g)), a:pn[g.a], b:pn[g.b]}; delete c.fo; delete c.vr;
+    if (c.tw) { if (!twm.has(c.tw)) twm.set(c.tw, Date.now()+twm.size); c.tw = twm.get(c.tw); }
+    state.segments.push(c); sn.push(state.segments.length-1);
+  });
   CLIP.ops.forEach(o => { const c = JSON.parse(JSON.stringify(o)); delete c.glass; c.segIdx = sn[o.segIdx]; c.label = nextOpeningLabel(c.type); state.openings.push(c); on.push(state.openings.length-1); });
   CLIP.ambs.forEach(a => {
     const c = JSON.parse(JSON.stringify(a));
@@ -13467,10 +13431,6 @@ function drawPastePreview() {
   CLIP.pts.forEach(p => { const q = W(p); ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI*2); ctx.fill(); });
   ctx.restore();
 }
-
-// ═══════════════════════════════════════════════════════════
-//  LEGENDA dei colori dei muri: il pulsante compare solo con almeno un muro classificato, il riquadro e' chiuso di default
-// ═══════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════
 //  PROVA 261110: funzioni nuove dell'analisi di miglioramento
@@ -13738,7 +13698,6 @@ function verifyItems() {
 }
 function verifyGo(it) {
   closeDialog(); _dlgFields = null; _dlgOk = null; _dlgCancel = null;
-  if (it.go) { it.go(); return; }
   setTool('select'); let P = [];
   if (it.segs) { state.selSeg = new Set(it.segs); it.segs.forEach(i => { const g = state.segments[i]; P.push(state.points[g.a], state.points[g.b]); }); }
   if (it.ops)  { state.selOpen = new Set(it.ops); it.ops.forEach(i => { const c = openingCenterW(i); if (c) P.push(c); }); }
@@ -13926,8 +13885,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.64';
-const APP_NOTE = ["File > Importa annuncio (solo sul computer). Si apre il file del segnalibro \"Cattura annuncio\"; con più annunci si sceglie dall'elenco. Le planimetrie diventano basi affiancate al disegno, una zona per planimetria, e su quella attiva parte il ricalco proposto. Una planimetria che il sito non lascia leggere si carica a mano. Lo stesso annuncio importato due volte chiede conferma.", "Scheda immobile salvata nel progetto (File > Scheda immobile): dati dell'annuncio consultabili e modificabili, foto come link. Si apre anche sul telefono.", "Più basi nello stesso progetto. Nel pannello Base si sceglie la base attiva; \"Altra planimetria accanto\" aggiunge una base con la sua zona.", "Zone (File > Zone, Cambio zona dal menu dell'ambiente, anche per gli ambienti uniti dallo stesso muro). Con più zone, tabelle e superficie commerciale sono per zona, c'è il riassunto zone e negli export (PDF, JPG, Word, DXF, CSV, quantità) si sceglie tutto o una zona. Un muro tra due zone conta metà spessore a ciascuna e la nota del metodo mostra il conto; i nomi si numerano per zona; gli elementi fuori dagli ambienti vanno nella zona dell'ambiente più vicino. Con una zona sola non cambia niente.", "Scala della planimetria d'annuncio: dal PDF quando c'è, poi proposta dai m² dell'annuncio dopo il ricalco (con più planimetrie la parte di ciascuna), poi \"Correggi con una misura\" (due punti e il valore scritto sulla pianta). Base e disegno cambiano scala insieme, le basi accanto si spostano per non sovrapporsi, le misure validate chiedono conferma e Annulla riporta tutto com'era.", "Esporta quantità (quantita_v1): blocco facoltativo \"immobile\" e la zona di ogni ambiente e muro; nell'export di una zona i muri tra due zone sono segnalati."];
+const APP_VERSION = '2.65';
+const APP_NOTE = ["Porta-finestra e porta: mai sottofinestra, e la porta-finestra mai pannelli ciechi. Valori rimasti da progetti vecchi, da una copia o da \"Eredita\" si azzerano da soli all'apertura e non compaiono più in Esporta quantità e nella tabella dei serramenti.", "Nel Progetto il tasto Canc non cancella più un serramento del rilievo esistente (come già dal menu).", "Zoom con due dita: il serramento toccato dal primo dito non si sposta più.", "Dopo aver trascinato un punto o tracciato una linea a matita il progetto risulta da salvare (prima solo dopo le altre modifiche).", "La bozza si salva anche se l'app va in secondo piano subito dopo una modifica, compreso un disegno appena svuotato.", "Muri incollati: non restano più legati alla stanza, alla tramezza e alle misure validate dei muri copiati.", "Progetto: l'elenco degli ambienti si aggiorna subito dopo Annulla e dopo il cambio di nome, altezza, scale e pilastri.", "Volta a crociera in un ambiente che non ha quattro lati: l'avviso non lascia più un passo di Annulla a vuoto.", "\"Novità della versione\": aprendo l'app dal file sul computer il titolo dice \"Versione locale\".", "Pulizia del codice non più usato (letture del ricalco a tratti scuri e chiari con la soglia, spente da tempo; righe doppie): nessun cambiamento visibile."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
@@ -13942,7 +13901,7 @@ function listDialog(title, items, extra) {
   if (extra && extra.items.length) { const h = document.createElement('b'); h.textContent = extra.title; h.style.cssText = 'display:block;margin:6px 0 4px;font-size:13px'; box.appendChild(h); ul(extra.items); }
 }
 function showNews(title, extra) {
-  listDialog(title || 'Novità della versione '+APP_VERSION, APP_NOTE.length ? APP_NOTE : ['Nessuna nota per questa versione.'], extra);
+  listDialog(title || (IS_LOCAL ? 'Versione locale' : 'Novità della versione '+APP_VERSION), APP_NOTE.length ? APP_NOTE : ['Nessuna nota per questa versione.'], extra);
 }
 // all'apertura dopo un aggiornamento mostra una volta le novita'; il rilievo ritrovato nel browser, se aggiornato, porta le sue note
 {
