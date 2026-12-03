@@ -404,6 +404,7 @@
     <div class="menu-item" id="fm-import-dxf" onclick="importDxf()">📥 Importa DXF<small class="md">Planimetria da CAD: scegli l'unità, ambienti, porte, finestre e pilastri li trova l'app</small></div>
     <div class="menu-item" id="fm-import" onclick="importPlan()">🗺 Importa planimetria (PDF/JPG)<small class="md">La catastale come base su cui ricalcare</small></div>
     <div class="menu-item" id="fm-photo" onclick="photoPlan()">📷 Fotografa planimetria<small class="md">Il foglio di carta: lo raddrizzi e lo metti in scala</small></div>
+    <div class="menu-item" id="fm-ann" onclick="importAnnuncio()">🏷 Importa annuncio (JSON)<small class="md">Il file del segnalibro "Cattura annuncio": scheda immobile e planimetrie come basi, una zona per planimetria</small></div>
   </div></div>
   <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Esporta</div><div class="grp-b">
     <div class="menu-item" id="fm-full" onclick="exportTablesMenu('full')">📑 Esporta rilievo completo (PDF)<small class="md">Un solo PDF: disegno in scala e tabelle</small></div>
@@ -416,6 +417,8 @@
   </div></div>
   <div class="menu-item" id="fm-path" onclick="pathToggle()"><span class="ck">☐</span> Percorso guidato<small class="md">Barra con i passi del rilievo, dalla base alla restituzione: facoltativa, si spegne quando vuoi</small></div>
   <div class="menu-item" id="fm-meta" onclick="metaDialog()">🏷 Dati del rilievo<small class="md">Indirizzo, catasto, committente e tecnico: vanno nel cartiglio e nel nome dei file</small></div>
+  <div class="menu-item" id="fm-imm" style="display:none" onclick="schedaImmobile()">🏠 Scheda immobile<small class="md">Dati dell'annuncio importato: si consultano e si correggono; foto come link</small></div>
+  <div class="menu-item" id="fm-zone" onclick="zoneDialog()">▦ Zone<small class="md">Piani o appartamenti: crea, rinomina, elimina; con più zone tabelle ed export per zona</small></div>
   <div class="menu-item" id="fm-wstd" onclick="wpStdDialog()">▥ Spessori standard<small class="md">Muri esterni, tramezze e vano scala proposti dall'app, una volta per tutto il rilievo</small></div>
   <div class="menu-item" id="fm-verify" onclick="verifyOpen()">✅ Verifica rilievo<small class="md">Cosa manca prima di esportare</small></div>
   <div class="menu-item" id="fm-vtable" onclick="lkTableOpen()">🔒 Misure validate<small class="md">Tabella delle misure inserite e bloccate, con data e origine; si esporta in CSV</small></div>
@@ -506,6 +509,7 @@
   <div class="menu-item" data-clip style="display:none" onclick="startPaste()">⎗ Incolla<small class="md">Quello che hai copiato: poi tocca dove posarlo</small></div>
   <div class="menu-item" onclick="ambMenuAction('inherit')">🖌 Eredita proprietà<small class="md">Copia categoria e altezza su altri ambienti</small></div>
   <div class="menu-item" data-lock onclick="ambMenuAction('merge')">⊕ Unisci con un altro ambiente<small class="md">Tocca l'altro: diventano uno, se hanno un lato in comune</small></div>
+  <div class="menu-item" id="am-zona" style="display:none" onclick="ambMenuAction('zona')">⇄ Cambio zona<small class="md">Sposta l'ambiente in un'altra zona: muri e serramenti lo seguono</small></div>
   <div class="menu-grp"><div class="menu-item grp-h danger" onclick="toggleGrp(this)">Elimina</div><div class="grp-b">
     <div class="menu-item danger" data-lock onclick="ambMenuAction('delete')">🗑 Elimina solo l'ambiente<small class="md">Le linee restano</small></div>
     <div class="menu-item danger" data-lock onclick="ambMenuAction('deleteall')">🗑 Elimina ambiente e sue linee<small class="md">Anche i muri che non servono ad altri ambienti</small></div>
@@ -569,6 +573,10 @@
   <div class="row"><button class="ok" id="base-ricalca" onclick="wallsOpen()">🏠 Ricalca ambienti</button>
     <button onclick="fitUnderlay()">Adatta</button><button onclick="baseRemove()">🗑</button></div>
   <div class="row"><button id="base-move" onclick="toggleMoveBase()">✥ Sposta base (trascina, poi ritocca per finire)</button></div>
+  <div class="row" id="base-pick-row" style="display:none"><span>Base attiva</span><select id="base-pick" onchange="basePick(+this.value)"></select></div>
+  <div class="row"><button id="base-m2" style="display:none" onclick="baseScaleM2()">📐 Scala dai m² dell'annuncio</button>
+    <button id="base-fix" onclick="baseScaleFix()">📏 Correggi con una misura</button></div>
+  <div class="row"><button onclick="baseAddNew()">➕ Altra planimetria accanto (nuova zona)</button></div>
 </div>
 <div id="walls-panel" class="side-panel">
   <h4>Ricalco per ambienti</h4>
@@ -647,6 +655,8 @@
 <input type="file" id="file-dxf" accept=".dxf,.txt,text/plain" style="display:none">
 <input type="file" id="file-plan-cam" accept="image/*" capture="environment" style="display:none">
 <input type="file" id="file-json"  accept=".json,.txt,application/json,text/plain" style="display:none">
+<input type="file" id="file-ann"  accept=".json,.txt,application/json,text/plain" style="display:none">
+<input type="file" id="file-ann-img" accept=".pdf,application/pdf,image/*" style="display:none">
 
 <script>
 // ═══════════════════════════════════════════════════════════
@@ -692,7 +702,7 @@ const state = {
   // --- entita' del rilievo
   points:      [],   // {x,y,label,note,photo}
   segments:    [],   // {a,b,layer,commType,thick}  indici in points[]; commType/thick = tipo e spessore muro per la superficie commerciale
-  ambienti:    [],   // {indices,name,h,color,lo,category}   superficie e volume: sempre ricalcolati (ambNet); category = voce di COMM_CAT (le categorie all'aperto non hanno volume)
+  ambienti:    [],   // {indices,name,h,color,lo,category,zona}   2.64: zona = id in state.zone (facoltativo); superficie e volume: sempre ricalcolati (ambNet); category = voce di COMM_CAT (le categorie all'aperto non hanno volume)
   openings:    [],   // {type,segIdx,t,width,hb,h0,spessore,label,energy}  hb = altezza bucatura, spessore = profondita' nicchia, energy = scheda energetica facoltativa
   pilastri:    [],   // {x,y,w,h,label,ancora}
   scale:       [],   // {x,y,w,h,ax,sgn,n,pedata,alzata,label}  ax = asse di salita, sgn = verso, n gradini
@@ -701,6 +711,8 @@ const state = {
   tratti:      [],   // {a:'P69', b:'P66', fase}  linee tratteggiate tra due punti (archi, riferimenti), per etichetta del punto
   misure:      [],   // {ax,ay,bx,by,tmp}  quote temporanee di lavoro (Misura): non escono in PDF/JPG/DXF
   history:     [], redo: [], meta: {},
+  zone:        null, // 2.64: [{id,nome}] zone del rilievo; null = solo la zona 1
+  immobile:    null, // 2.64: scheda immobile dall'annuncio (facoltativa)
 
   // --- vista
   panX:0, panY:0, zoom:150,
@@ -3117,8 +3129,9 @@ function prog() { return state.view==='prog'; }
 // calcolati. La fase 'ril' e' nascosta nello Stato di fatto e nel Progetto. Progetto per perimetri (state.pv): gli ambienti dello Stato di fatto sono solo
 // riferimento (nascosti al disegno normale, fuori da tabelle ed elaborati: li mostra pvDraw)
 function pvAmbRef(el) { return prog() && !!state.pv && !!el.indices && el.fase!=='nuovo'; }
-function hid(el) { return !!el && (ril() ? el.fase!=='ril' : (el.fase==='ril' || (el.fase==='nuovo' && !prog()) || pvAmbRef(el))); }      // nascosto nella vista corrente
-function live(el) { return !!el && (ril() ? el.fase==='ril' : prog() ? el.fase!=='demo' && el.fase!=='ril' && !pvAmbRef(el) : el.fase!=='nuovo' && el.fase!=='ril'); }      // fa parte dello stato che si guarda
+function hid(el) { return !!el && ((ZF!==null && !ZSET.has(el)) || (ril() ? el.fase!=='ril' : (el.fase==='ril' || (el.fase==='nuovo' && !prog()) || pvAmbRef(el)))); }      // nascosto nella vista corrente (2.64: e, durante l'export di una zona, fuori zona)
+function live(el) { return liveV(el) && (ZF===null || ZSET.has(el)); }      // 2.64: durante l'export di una zona, solo quella
+function liveV(el) { return !!el && (ril() ? el.fase==='ril' : prog() ? el.fase!=='demo' && el.fase!=='ril' && !pvAmbRef(el) : el.fase!=='nuovo' && el.fase!=='ril'); }      // fa parte dello stato che si guarda
 function locked(el) { return ril() ? !!el && !el.tmp : prog() && !!el && !el.tmp && el.fase!=='nuovo'; }          // le quote temporanee (tmp) si toccano sempre                        // rilievo esistente visto dal Progetto; nel Rilevato la grafica non si tocca
 function faseCol(el) { const c = prog() && el && FASE_COL[el.fase]; return c ? c[PRINT ? 1 : 0] : null; }
 function selEl() { const s = state.sel; return s && SEL_ARR[s.kind] ? state[SEL_ARR[s.kind]][s.idx] : null; }
@@ -3268,7 +3281,10 @@ function rnSync() { _rnPrev = state.ambienti.map(a => String(a.name||'')); _rnOb
 // ambienti del progetto, disegno rilevato. Cosi' una copia o un ambiente del progetto con lo stesso nome non rinumera quelli dello Stato di fatto
 function rnGroup(a) { return a.fase==='ril' ? 2 : state.pv && a.fase==='nuovo' ? 1 : 0; }
 function roomRenum() {
-  if (!state.pv && !state.ambienti.some(a => a.fase==='ril') && ![..._rnObj.keys()].some(a => a.fase==='ril')) roomRenumG(state.ambienti, _rnPrev);
+  if (zoneMulti()) {                                       // 2.64: con piu' zone la numerazione e' per zona (e per gruppo)
+    const gk = a => rnGroup(a)+':'+ambZona(a), prev = [..._rnObj], ks = new Set(state.ambienti.map(gk).concat(prev.map(([a]) => gk(a))));
+    ks.forEach(K => roomRenumG(state.ambienti.filter(a => gk(a)===K), prev.filter(([a]) => gk(a)===K).map(([, n]) => n)));
+  } else if (!state.pv && !state.ambienti.some(a => a.fase==='ril') && ![..._rnObj.keys()].some(a => a.fase==='ril')) roomRenumG(state.ambienti, _rnPrev);
   else [0, 1, 2].forEach(G => roomRenumG(state.ambienti.filter(a => rnGroup(a)===G), [..._rnObj].filter(([a]) => rnGroup(a)===G).map(([, n]) => n)));
   rnSync();
 }
@@ -3340,6 +3356,7 @@ function ambMenuAction(action) {
   if (action==='copy') { const H = ambHighlight(s.idx); clipCopy(new Set(), H ? H.edges : new Set(), new Set(), new Set([s.idx])); return; }
   if (action==='copy') { const H = ambHighlight(s.idx); clipCopy(new Set(), H ? H.edges : new Set(), new Set(), new Set([s.idx])); return; }
   if (action==='inherit') { inheritStart('ambiente', s.idx); return; }
+  if (action==='zona') { zoneChangeAsk(s.idx); return; }   // 2.64
   if (action==='merge') { state.merge = {from:s.idx}; setTip('Tocca l\'ambiente da unire a "'+amb.name+'". Esc per annullare.'); draw(); return; }
   if (action==='delete') { saveHistory(); state.ambienti.splice(s.idx,1); state.sel=null; commit('Ambiente eliminato (le linee restano).'); return; }
   if (action==='deleteall') {
@@ -3776,7 +3793,7 @@ function setTool(t) {
   if (ril() && !RIL_TOOLS.has(t)) { hideAllMenus(); setTip('Nel Rilevato la grafica non si modifica: tocca due punti per inserire una quota rilevata. Da zero, crea gli ambienti con Stanza rettangolare o poligonale.', 'warn'); return; }
   if (state.exp) expCancel();
   state.tool = t;
-  state.connectFrom=null; state.arcoFrom=null; state.voltaPick=null; state.measA=null; state.measPrev=null;
+  state.connectFrom=null; state.arcoFrom=null; state.voltaPick=null; state.measA=null; state.measPrev=null; state.scaleFix=null;      // 2.64: scaleFix = Correggi scala della base
   resetTril();
   state.wallOrigin=null; state.wallPreview=null; state.wallSnapAngle=null; state.wallSnapPoint=null;
   state.openingDrag=null; state.drag=null; state.rectDraw=null; state.roomDraw=null; state.selBox=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null;
@@ -6455,7 +6472,10 @@ function showMenu(id, x, y, above, avoid) {
     n9.lastChild.textContent = o9 ? 'Acceso: cambiando la misura di un muro gli angoli retti restano a 90. Tocca per lasciarli liberi' : 'Spento: angoli liberi. Tocca per mantenerli a 90 quando cambi una misura';
     document.getElementById('am-volta').firstChild.textContent = has ? '⌒ Modifica volta (finestra)' : '⌒ Volta (finestra)';
     document.getElementById('am-vgraf').firstChild.textContent = has ? '⌒ Rifai i punti sul disegno' : '⌒ Volta sul disegno';
+    const zi = document.getElementById('am-zona');          // 2.64: Cambio zona solo con piu' zone
+    zi.style.display = a && zoneMulti() ? '' : 'none'; if (a && zoneMulti()) zi.firstChild.textContent = '⇄ Cambio zona (ora: '+zoneName(ambZona(a))+')';
   }
+  if (id==='file-submenu') { document.getElementById('fm-imm').style.display = state.immobile ? '' : 'none'; document.getElementById('fm-ann').style.display = TELEFONO ? 'none' : ''; }          // 2.64: Scheda immobile solo se c'e'; Importa annuncio solo sul computer
   if (id==='entity-context' && state.sel && (state.sel.kind==='pencil' || state.sel.kind==='misura' || state.sel.kind==='tratto' || state.sel.kind==='costr')) document.getElementById('ent-edit').style.display = 'none';
   if (id==='seg-context') {                    // muro esterno col tipo proposto dall'app: conferma con un tocco
     const g = state.sel && state.sel.kind==='segment' && state.segments[state.sel.idx], it = document.getElementById('sm-conf');
@@ -6767,6 +6787,7 @@ function finishMeasure() {
   const A = state.measA, B = state.measPrev; if (!A || !B) return;
   const d = Math.hypot(B.x-A.x, B.y-A.y);
   if (d < 0.005) return;
+  if (state.scaleFix) { const u = state.scaleFix; setTool('select'); clearAssist(); baseScaleFixAsk(u, d); return; }      // 2.64: misura per correggere la scala della base
   saveHistory();
   state.misure.push({ax:A.x, ay:A.y, bx:B.x, by:B.y, tmp:true});
   state.measA = null; state.measPrev = null; clearAssist();
@@ -7924,6 +7945,8 @@ function snapData(inline) {                                          // 2.63: i 
   if (state.wstd) o.wstd = state.wstd;                               // spessori standard dei muri (facoltativo)
   if (state.ril) o.ril = state.ril;                                  // 2.59: quote del Rilevato e disegno applicato (facoltativo)
   if (state.pv) o.pv = state.pv;                                     // 2.59: Progetto per perimetri (facoltativo)
+  if (state.zone && state.zone.length) o.zone = state.zone;          // 2.64: zone del rilievo [{id,nome}] (facoltativo: senza = solo la zona 1)
+  if (state.immobile) o.immobile = state.immobile;                   // 2.64: scheda immobile dell'annuncio (facoltativa)
   SNAP_KEYS.concat(COUNTERS).forEach(k => o[k] = state[k]);
   o.points = state.points.map(p => {
     if (!p.photo || !p.photo.data) return p;
@@ -7946,7 +7969,11 @@ function restore(o) {
   COUNTERS.forEach(k => state[k] = o[k] || 0);
   state.meta = o.meta || {};                                         // dati del rilievo: assenti nei progetti vecchi = vuoti
   state.wstd = o.wstd || null;                                       // spessori standard proposti del progetto (facoltativi)
-  state.ril = o.ril && typeof o.ril==='object' ? o.ril : null; state.pv = o.pv ? 1 : null; state.rilA = null; state.rilF = null; rnSync();      // 2.59 (facoltativi)
+  state.ril = o.ril && typeof o.ril==='object' ? o.ril : null; state.pv = o.pv ? 1 : null; state.rilA = null; state.rilF = null;      // 2.59 (facoltativi)
+  state.zone = Array.isArray(o.zone) && o.zone.length ? o.zone.filter(z => z && z.id!=null).map(z => ({id:+z.id, nome:String(z.nome || 'Zona '+z.id)})) : null;      // 2.64 (facoltativi)
+  if (state.zone && !state.zone.length) state.zone = null;
+  state.immobile = o.immobile && typeof o.immobile==='object' ? o.immobile : null;
+  rnSync();
   _wfRef = null;                                                     // 2.59: dopo un ripristino (Annulla, apertura) i muri esterni non si ricalcolano
   photosIn(state.points);
   state.sel=null; state.selSet=null; state.selOpen=null; state.selSeg=null; state.selPen=null; state.pending=null; state.cand=null; state.circles=[];
@@ -7961,8 +7988,9 @@ function saveHistory() {
 function undo() {
   hideAllMenus();
   if (!state.history.length) { setTip('Niente da annullare.'); return; }
-  const s = state.history.pop(); state.redo.push(snapshot()); if (state.redo.length>60) state.redo.shift();
-  restore(s);
+  const s = state.history.pop(), r = snapshot(); if (s.bs) r.bs = baseBsNow(s.bs);          // 2.64: bs = scala di una base cambiata con il disegno (e basi spostate)
+  state.redo.push(r); if (state.redo.length>60) state.redo.shift();
+  restore(s); if (s.bs) baseMppSet(s.bs);
   if (state.tool!=='wall') { commit('Annullato.'); return; }
   // dentro un muro, come nei CAD: sparisce l'ultimo tratto e si riparte dal vertice da cui partiva; lo strumento resta Muro
   if (s.wo!==undefined) state.wallOrigin = s.wo;
@@ -7973,7 +8001,7 @@ function undo() {
 function commit(msg, keepTool){
   if (_wfRef && state.history[state.history.length-1]===_wfRef) { try { wfFollow(_wfRef); } catch (err) { console.error('segui muri esterni', err); } }
   _wfRef = null;
-  geoDirty(); assignFase(); roomRenum(); autoWallThick();          // 2.63: geoDirty = la cache della geometria si rifa' al prossimo disegno
+  geoDirty(); assignFase(); zoneAssign(); roomRenum(); autoWallThick();          // 2.63: geoDirty = la cache della geometria si rifa' al prossimo disegno; 2.64: zoneAssign = zona dei nuovi ambienti
   if (state.wallOrigin!==null && !state.points[state.wallOrigin]) state.wallOrigin = null;    // vertice sparito (annulla, cancella tutto): niente muro appeso
   if (!keepTool && state.tool!=='select' && state.tool!=='point' && !(state.tool==='wall' && state.wallOrigin!==null)) setTool('select');
   updateStatus(); draw(); persist(); if (msg) setTip(msg, 'ok'); DIRTY = true; fileFlag();
@@ -8083,6 +8111,7 @@ function stamp() {
 function saveProject() {
   hideAllMenus();
   const snap = snapshot(true); snap.underlay = underlayToJSON(); snap.app = APP_VERSION;
+  const others = state.bases.filter(b => b!==state.underlay).map(baseToJSON).filter(Boolean); if (others.length) snap.basi = others;      // 2.64: le altre basi (facoltativo)
   download(fileBase()+'.json', JSON.stringify(snap, null, 1), 'application/json', () => {   // solo a file condiviso o salvato, non con Annulla
     DIRTY = false; FILE_AT = new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}); fileFlag();
     setTip('Progetto salvato. Riaprilo con "Apri progetto" per riprendere il rilievo.');
@@ -8102,8 +8131,8 @@ document.getElementById('file-json').addEventListener('change', e => {
       const o = JSON.parse(rd.result);
       if (!o || !Array.isArray(o.points)) throw new Error('formato non valido');
       notes = migrate(o);
-      saveHistory(); restore(o); state.underlay = null; state.wallsPrev = null; state.moveBase = false; refreshBasePanel();
-      if (o.underlay) underlayFromJSON(o.underlay); centerView();
+      saveHistory(); restore(o); state.underlay = null; state.bases = []; BASE_TOK++; state.wallsPrev = null; state.moveBase = false; refreshBasePanel();      // 2.64: tutte le basi
+      if (o.underlay) underlayFromJSON(o.underlay); if (Array.isArray(o.basi)) o.basi.forEach(b => underlayFromJSON(b, false)); centerView();
     } catch (err) { alert(/\.txt$/i.test(f.name) ? 'Questo file .txt non contiene un progetto dell\'app ('+err.message+'). Si aprono solo i progetti .json, anche se arrivati come .txt.' : 'File non valido: '+err.message); return; }
     commit('Progetto caricato.'); DIRTY = false; FILE_AT = null; fileFlag();
     if (notes.length) listDialog('Progetto aggiornato', notes);
@@ -8120,21 +8149,21 @@ function a4u() { const f = footMM(); return { port:{w:190, h:277-f}, land:{w:277
 function drawingBounds() {
   const b = { minX:Infinity, maxX:-Infinity, minY:Infinity, maxY:-Infinity };
   const add = p => { if (p.x<b.minX) b.minX=p.x; if (p.x>b.maxX) b.maxX=p.x; if (p.y<b.minY) b.minY=p.y; if (p.y>b.maxY) b.maxY=p.y; };
-  const ok = el => ril() || el.fase!=='ril';                        // 2.59: il disegno rilevato (accanto al preparatorio) conta solo nel Rilevato
+  const ok = el => (ril() || el.fase!=='ril') && !zoneOut(el);      // 2.59: il disegno rilevato (accanto al preparatorio) conta solo nel Rilevato; 2.64: export di una zona, solo la zona
   state.points.filter(ok).forEach(add); state.labels.filter(ok).forEach(add);
   state.pencilLines.filter(ok).forEach(l => l.pts.forEach(add));
   state.pilastri.filter(ok).forEach(r => { add({x:r.x, y:r.y}); add({x:r.x+r.w, y:r.y-r.h}); });
   state.scale.filter(ok).forEach(s => stairOutline(s).forEach(add));
   return b.minX===Infinity ? null : b;
 }
-function startExport(kind) {
+function startExport(kind, zona) {                // 2.64: zona = id della zona da esportare (null = tutto)
   hideAllMenus();
-  const b = drawingBounds();
+  const b = withZone(zona, drawingBounds);
   if (!b) { setTip('Niente da esportare.'); return; }
   setTool('select');
   centerView();                                  // di default il disegno e' centrato
   const m = EXP_MARGIN;                           // 0,9 m: i nomi dei serramenti esterni restano dentro la zona
-  state.exp = { kind, den:100, x0:b.minX-m, y0:b.maxY+m, x1:b.maxX+m, y1:b.minY-m, drag:null };   // di default scala 1:100 e tutto il disegno
+  state.exp = { kind, den:100, x0:b.minX-m, y0:b.maxY+m, x1:b.maxX+m, y1:b.minY-m, drag:null, zona:zona || null };   // di default scala 1:100 e tutto il disegno (2.64: o tutta la zona)
   document.getElementById('exp-bar').style.display = 'flex';
   setTip('Trascina gli angoli per scegliere la zona, il riquadro per spostarla. Poi scala e Esporta.');
   updateExpBar(); draw();
@@ -8156,7 +8185,7 @@ function updateExpBar() {
     const d = b.dataset.den;
     b.classList.toggle('active', d==='x' ? ![50,100,200,'auto'].includes(E.den) : String(E.den)===d);
   });
-  const info = document.getElementById('exp-info'), dims = (E.x1-E.x0).toFixed(1)+' x '+(E.y0-E.y1).toFixed(1)+' m';
+  const info = document.getElementById('exp-info'), dims = (E.zona ? 'solo '+zoneName(E.zona)+', ' : '')+(E.x1-E.x0).toFixed(1)+' x '+(E.y0-E.y1).toFixed(1)+' m';      // 2.64: zona del rilievo scelta
   if (o) { info.textContent = 'Zona '+dims+': A4 '+(o==='land' ? 'orizzontale' : 'verticale')+' in scala 1:'+den; info.style.color = '#9fe0b0'; }
   else   { info.textContent = 'Zona '+dims+': non entra in A4 a 1:'+den+'. Scegli una scala più piccola o riduci la zona.'; info.style.color = '#ff9a9a'; }
   document.getElementById('exp-go').disabled = !o;
@@ -8401,7 +8430,7 @@ function drawScaleBar(den, Hl) {
   ctx.fillStyle = '#000'; ctx.font = '11px Calibri, Carlito, Arial, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
   ctx.fillText('0', x0, y0+hh+3); ctx.fillText(L+' m', x0+lenL, y0+hh+3);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px Calibri, Carlito, Arial, sans-serif';
-  ctx.fillText('Scala 1:'+den+(hasProject() ? ' - '+viewName() : ''), x0+lenL+14*pm/3.78, y0+hh/2);
+  ctx.fillText('Scala 1:'+den+(hasProject() ? ' - '+viewName() : '')+(ZF!==null ? ' - '+zoneName(ZF) : ''), x0+lenL+14*pm/3.78, y0+hh/2);      // 2.64: nome della zona esportata
   ctx.restore();
 }
 
@@ -8448,13 +8477,13 @@ function quoteFields() {
   ].filter(f => f.on!==false);
 }
 function quoteRead(v) { const o = {}; ['thk','qint','nonver','op','amb','pil','scale','qamb'].forEach(k => { o[k] = v['q_'+k]===undefined ? true : !!v['q_'+k]; }); return o; }
-function quoteAsk(title, hint, cb) { askDialog(title, quoteFields(), hint, v => cb(quoteRead(v)), () => draw()); }
+function quoteAsk(title, hint, cb) { askDialog(title, quoteFields().concat(zoneField()), hint, v => cb(quoteRead(v), zoneRead(v)), () => draw()); }      // 2.64: con piu' zone anche tutto o una zona
 // disegno in PDF o JPG: prima le quote, poi zona e scala
 function exportDrawing(kind) {
   hideAllMenus();
   if (!drawingBounds()) { setTip('Niente da esportare.'); return; }
-  quoteAsk(kind==='jpg' ? 'Esporta disegno (JPG)' : 'Esporta disegno (PDF)', 'Scegli le quote da mettere nel disegno. Vale solo per questa esportazione: la Vista resta com\'è. Dopo OK scegli zona e scala.', xq => {
-    startExport(kind); if (state.exp) state.exp.xq = xq;
+  quoteAsk(kind==='jpg' ? 'Esporta disegno (JPG)' : 'Esporta disegno (PDF)', 'Scegli le quote da mettere nel disegno. Vale solo per questa esportazione: la Vista resta com\'è. Dopo OK scegli zona e scala.', (xq, z) => {
+    startExport(kind, z); if (state.exp) state.exp.xq = xq;
   });
 }
 // il JPEG del canvas non porta la risoluzione: la si scrive nell'intestazione JFIF (300 dpi), cosi' si stampa in scala
@@ -8522,7 +8551,8 @@ function numberPages(pages) {
   });
   return pages;
 }
-function expGo() {
+function expGo() { const E = state.exp; if (!E) return; withZone(E.zona, expGo1); draw(); }      // 2.64: tutto l'export con il filtro della zona scelta
+function expGo1() {
   const E = state.exp; if (!E) return;
   const den = expDen(E), o = expFit(E, den); if (!o) return;
   // confronto (E.both): tavola dello stato di fatto, tavola del progetto, tabelle di entrambi; le quantita' una volta sola
@@ -8533,7 +8563,7 @@ function expGo() {
   const tabs = withOrd(E.ord, () => (E.both ? bothTables(ids) : tablePages(ids)).concat(E.abaco ? withViewGeom(E.both ? 'prog' : state.view, abacoPages) : []));
   numberPages(tabs);
   expCancel();
-  const base = stamp()+'_rilievo_1-'+den+(hasProject() && !E.both ? (prog() ? '_progetto' : '_stato_di_fatto') : '');
+  const base = stamp()+'_rilievo_1-'+den+(hasProject() && !E.both ? (prog() ? '_progetto' : '_stato_di_fatto') : '')+zoneSfx();
   Promise.all(plans.concat(tabs).map(canvasJpg)).then(pp => {
     const plan = pp[0], tb = pp.slice(plans.length).filter(Boolean);
     if (!plan) { setTip('Export non riuscito: prova con una zona più piccola.'); return; }
@@ -8694,9 +8724,9 @@ function dxfWriter(layers) {
 function exportDXF() {
   hideAllMenus();
   if (!drawingBounds()) { setTip('Niente da esportare.'); return; }
-  quoteAsk('Esporta DXF', 'Scegli le quote da mettere nel DXF. Vale solo per questa esportazione: la Vista resta com\'è.', xq => {
+  quoteAsk('Esporta DXF', 'Scegli le quote da mettere nel DXF. Vale solo per questa esportazione: la Vista resta com\'è.', (xq, z) => {
     const old = XQ; XQ = xq;
-    try { exportDXFRun(); } finally { XQ = old; }
+    try { withZone(z, exportDXFRun); } finally { XQ = old; }      // 2.64: tutto o una zona
   });
 }
 function exportDXFRun() {
@@ -8852,6 +8882,7 @@ function exportDXFRun() {
   // etichette e note dei punti (i nomi dei punti non si esportano)
   state.labels.forEach(l => !hid(l) && txt(0, 'ETICHETTE', l.x, l.y, 0.15, String(l.text).split('\n'), {att:7}));
   state.points.forEach(p => {
+    if (zoneOut(p)) return;                         // 2.64: export di una zona
     if (p.note)  txt(0, 'ETICHETTE', p.x+0.06, p.y-0.14, 0.08, 'NOTA: '+p.note, {att:7});
     if (p.photo) txt(0, 'ETICHETTE', p.x+0.06, p.y-0.26, 0.08, '[FOTO]', {att:7});
   });
@@ -8859,7 +8890,7 @@ function exportDXFRun() {
   state.pencilLines.forEach(l => !hid(l) && poly('MATITA', l.pts, false));
 
   resolveTexts();
-  download(stamp()+'_rilievo'+(hasProject() ? (prog() ? '_progetto' : '_stato_di_fatto') : '')+'.dxf', D.finish(), 'application/dxf');
+  download(stamp()+'_rilievo'+(hasProject() ? (prog() ? '_progetto' : '_stato_di_fatto') : '')+zoneSfx()+'.dxf', D.finish(), 'application/dxf');      // 2.64: zoneSfx = nome della zona esportata
   setTip('DXF esportato (R2000, unità metri, testi MTEXT). Layer separati per muri, quote, serramenti, pilastri, scale, ambienti; le tabelle non si esportano nel DXF (restano in PDF, JPG e CSV); le quote che non stanno nel muro sono nel layer QUOTE_CORTE, spento.');
 }
 
@@ -8877,6 +8908,7 @@ const TABLES = [
   {id:'serr', title:'Finestre e porte-finestre', file:'finestre',            data:openingsTable},
   {id:'porte', title:'Porte',                 file:'porte',                  data:doorsTable},
   {id:'comm', title:'Superficie commerciale', file:'superficie_commerciale', data:commTable},
+  {id:'zone', title:'Riassunto zone',         file:'riassunto_zone',         data:zoneTable},      // 2.64: solo con piu' zone, nella vista di tutto
   {id:'lav',  title:'Demolizioni e costruzioni', file:'demolizioni_costruzioni', data:lavTable},
   {id:'var',  title:'Riepilogo variazioni',   file:'riepilogo_variazioni',   data:varTable},
   {id:'mval', title:'Misure validate',        file:'misure_validate',        data:lkTable, off:1},      // 2.59: anche in PDF, Word e CSV; spenta di partenza
@@ -8896,14 +8928,14 @@ function varTable() {
   if (!hasProject()) return null;
   const f = v => v.toFixed(2), m2 = v => v==null ? '-' : f(v), rows = [], T = {amb:[0,0], serr:[0,0]};
   state.ambienti.forEach(a => {
-    if (a.fase!=='demo' && a.fase!=='nuovo') return;
+    if ((a.fase!=='demo' && a.fase!=='nuovo') || zoneOut(a)) return;      // 2.64: zoneOut = di un'altra zona (export di una zona)
     const net = ambNet(a), sdf = a.fase==='demo' ? net : null, prg = a.fase==='nuovo' ? net : null;
     if (sdf!=null) T.amb[0] += sdf; if (prg!=null) T.amb[1] += prg;
     rows.push(['Ambiente', a.name, a.fase==='demo' ? 'Demolizione' : 'Costruzione', sdf!=null ? f(net)+' m²' : '-', prg!=null ? f(net)+' m²' : '-', m2(sdf), m2(prg)]);
   });
   const mis = o => o.label+' '+f(o.width)+' x '+f(opHb(o))+' m', ar = o => o.width*opHb(o);
   state.openings.forEach(o => {                                      // demolizione (giallo) e costruzione (rosso) sono sempre due righe, anche per un serramento rifatto
-    if (o.fase!=='demo' && o.fase!=='nuovo') return;
+    if ((o.fase!=='demo' && o.fase!=='nuovo') || zoneOut(o)) return;
     const d = o.fase==='demo';
     T.serr[d ? 0 : 1] += ar(o);
     rows.push(['Serramento', o.label, d ? 'Demolizione' : 'Costruzione', d ? mis(o) : '-', d ? '-' : mis(o), d ? m2(ar(o)) : '-', d ? '-' : m2(ar(o))]);
@@ -8936,7 +8968,7 @@ function lavTable() {
     const used = new Set(); let S = 0, V = 0, n = 0;
     state.segments.forEach((g,i) => {
       const A = state.points[g.a], B = state.points[g.b];
-      if (g.fase!==fase || used.has(i) || !A || !B || GWS.has(g)) return;
+      if (g.fase!==fase || used.has(i) || !A || !B || GWS.has(g) || zoneOut(g)) return;      // 2.64: zoneOut
       const faces = wallFaces(i, h => h.fase===fase).filter(k => !used.has(k)); faces.forEach(k => used.add(k));
       const L = Math.hypot(B.x-A.x, B.y-A.y), h = wallH(i), t = faces.length>1 ? faceDist(i, faces[1]) : g.thick || 0.10;
       const ap = state.openings.filter(o => faces.includes(o.segIdx)).reduce((a,o) => a + o.width*opHb(o), 0);
@@ -8949,7 +8981,7 @@ function lavTable() {
   });
   // serramenti: rimossi e nuovi; un nuovo serramento in un muro del rilievo che resta apre un varco, se non sostituisce un rimosso
   state.openings.forEach(o => {
-    if (o.fase!=='demo' && o.fase!=='nuovo') return;
+    if ((o.fase!=='demo' && o.fase!=='nuovo') || zoneOut(o)) return;      // 2.64
     const g = state.segments[o.segIdx], H = opHb(o), a = o.width*H, tipo = OP_TXT.tipo[o.type]||o.type;
     if (o.fase==='demo') { rows.push(['Demolizione serramento', o.label, tipo, f(o.width), f(H), '', f(a), '', g && g.fase==='demo' ? 'nel muro in demolizione' : '']); return; }
     const sw = g && g.fase==='es' ? demoAt(o.segIdx, o.t) : null;
@@ -9105,14 +9137,26 @@ function downloadCSV(name, rows) {
 //               serramenti:[{etichetta, tipo:'F'|'PF'|'P', larghezza, altezza, davanzale}]}],
 //    muri:[{fase:'demo'|'nuovo', da, a, classe, lunghezza, altezza, spessore, sup_netta}],
 //    totali_muri:{demo:{n, lunghezza, per_spessore:[{spessore, lunghezza}]}, nuovo:{...}} }
+// 2.64, campi facoltativi (chi legge li ignora se mancano):
+//    zona (testo) in ogni ambiente e muro, solo con piu' zone (muro tra due zone: "Zona A / Zona B"); zona in testa se si esporta una zona sola;
+//    export di una zona: un muro tra due zone sta nell'export di tutte e due (zona diversa da quella in testa), quindi la somma degli export
+//    delle zone lo conta due volte; l'export di tutto lo conta una volta (2.64)
+//    immobile:{mq_commerciali (dell'annuncio, solo se dichiarati commerciali, altrimenti null), superficie_annuncio, tipo_superficie ('commerciale'|'calpestabile'|''),
+//              bagni, piano, ascensore (true|false|null), stato, link} = scheda immobile dell'annuncio, se il progetto l'ha
 function quantitaData() {
   const r3 = v => Math.round(v*1000)/1000, m = state.meta || {};
   const out = {formato:'quantita_v1', data:new Date().toISOString().slice(0, 10), progetto:m.oggetto || m.committente || m.indirizzo || '', app:typeof APP_VERSION==='string' && !APP_VERSION.startsWith('__') ? APP_VERSION : '', ambienti:[], muri:[], totali_muri:{}};
+  if (ZF!==null) out.zona = zoneName(ZF);                                                                  // 2.64: export di una zona sola
+  const im = state.immobile;
+  if (im) { const sup = annNum(im.superficie), nb = annNum(im.bagni);                                      // 2.64: dati dell'annuncio
+    out.immobile = {mq_commerciali:im.sup_tipo==='commerciale' && sup > 0 ? sup : null, superficie_annuncio:sup > 0 ? sup : null, tipo_superficie:im.sup_tipo || '',
+      bagni:nb >= 0 ? nb : null, piano:im.piano || '', ascensore:im.ascensore===true || im.ascensore===false ? im.ascensore : null, stato:im.stato || '', link:im.url || ''}; }
   withViewGeom('prog', () => {                                                                             // 2.63: con spessori automatici e classi delle facce esterne del Progetto
     refreshGW();
     const cuts = wallCuts(), pl = i => state.points[i] ? state.points[i].label : '?';
+    const sz = zoneMulti() ? zoneFree(zoneSegSets) : null, zn = s => [...s].map(zoneName).join(' / ');      // 2.64: zone dei muri
     state.ambienti.forEach(a => {
-      const f = a.fase || 'es', pts = a.indices.map(i => state.points[i]).filter(Boolean); if (f==='ril' || pts.length < 3) return;
+      const f = a.fase || 'es', pts = a.indices.map(i => state.points[i]).filter(Boolean); if (f==='ril' || pts.length < 3 || zoneOut(a)) return;
       const ok = o => o.fase!=='ril' && (f==='nuovo' ? o.fase!=='demo' : o.fase!=='nuovo');                 // un ambiente nuovo non ha i serramenti demoliti; uno esistente o demolito non ha i nuovi
       const net = ambNet(a), pw = ambWalls(a, cuts, ok), per = pw ? pw.per : pts.reduce((t, p, k) => { const q = pts[(k+1)%pts.length]; return t + Math.hypot(q.x-p.x, q.y-p.y); }, 0);
       const ops = (pw ? pw.ops : ambOpenings(a, cuts, ok)).map(i => state.openings[i]);
@@ -9120,16 +9164,18 @@ function quantitaData() {
         nota_soffitto:a.volta ? 'Volta '+a.volta.tipo+': superficie in pianta, sviluppo della volta non calcolato' : '', perimetro:r3(per),
         pareti_lorde:pw ? r3(pw.lorde) : null, pareti_nette:pw ? r3(pw.nette) : null,
         serramenti:ops.map(o => ({etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.h0 ?? OPENING_DEF[o.type].h0)}))});
+      if (sz) out.ambienti[out.ambienti.length-1].zona = zoneName(ambZona(a));                            // 2.64
     });
     ['demo', 'nuovo'].forEach(fase => {                                                                    // stesse regole della tabella Demolizioni e costruzioni: le due facce di un muro contano una volta
       const used = new Set(), sp = new Map(); let tot = 0, n = 0;
       state.segments.forEach((g, i) => {
         const A = state.points[g.a], B = state.points[g.b];
-        if (g.fase!==fase || used.has(i) || !A || !B || GWS.has(g)) return;
+        if (g.fase!==fase || used.has(i) || !A || !B || GWS.has(g) || zoneOut(g)) return;                  // 2.64: zoneOut
         const faces = wallFaces(i, h => h.fase===fase).filter(k => !used.has(k)); faces.forEach(k => used.add(k));
         const L = Math.hypot(B.x-A.x, B.y-A.y), h = wallH(i), t = faces.length>1 ? faceDist(i, faces[1]) : g.thick || 0.10;
         const ap = state.openings.filter(o => faces.includes(o.segIdx)).reduce((s, o) => s + o.width*opHb(o), 0);
         out.muri.push({fase, da:pl(g.a), a:pl(g.b), classe:wallName(wallClass(g)), lunghezza:r3(L), altezza:r3(h), spessore:r3(t), sup_netta:r3(Math.max(0, L*h - ap))});
+        if (sz) out.muri[out.muri.length-1].zona = zn(new Set(faces.flatMap(k => sz[k] ? [...sz[k]] : [])));      // 2.64: zone delle facce del muro
         tot += L; n++; const key = Math.round(t*100); sp.set(key, (sp.get(key) || 0) + L);
       });
       out.totali_muri[fase] = {n, lunghezza:r3(tot), per_spessore:[...sp.entries()].sort((x, y) => x[0]-y[0]).map(([k, v]) => ({spessore:k/100, lunghezza:r3(v)}))};
@@ -9147,16 +9193,27 @@ function quantitaCSV(q) {
   });
   q.muri.forEach(w => rows.push(['Muro', w.fase, w.da+'-'+w.a, '', c(w.altezza), '', '', '', '', '', w.classe, '', '', '', c(w.lunghezza), c(w.spessore), c(w.sup_netta), '']));
   ['demo', 'nuovo'].forEach(f => { const t = q.totali_muri[f]; if (t && t.n) rows.push(['Totale muri', f, '', '', '', '', '', '', '', '', '', '', '', '', c(t.lunghezza), '', '', t.per_spessore.map(s => Math.round(s.spessore*100)+' cm: '+c(s.lunghezza)+' m').join('; ')]); });
+  if (q.ambienti.concat(q.muri).some(x => x.zona)) {                                                       // 2.64: colonna Zona, solo con piu' zone
+    const zs = [];
+    q.ambienti.forEach(a => { zs.push(a.zona || ''); a.serramenti.forEach(() => zs.push(a.zona || '')); });
+    q.muri.forEach(w => zs.push(w.zona || ''));
+    rows.forEach((r, i) => r.splice(2, 0, i===0 ? 'Zona' : zs[i-1] !== undefined ? zs[i-1] : (q.zona || '')));
+  }
   return rows;
 }
-function exportQuantita() {
+function exportQuantita() {                       // 2.64: con piu' zone si sceglie tutto o una zona
   hideAllMenus();
-  const q = quantitaData();
+  if (!zoneMulti()) { exportQuantitaRun(null); return; }
+  askDialog('Esporta quantità', zoneField(), 'Con più zone puoi esportare le quantità di tutto o di una zona sola. Ogni ambiente e muro porta la sua zona.', v => exportQuantitaRun(zoneRead(v)), () => draw());
+}
+function exportQuantitaRun(z) {
+  const q = withZone(z, quantitaData);
   if (!q.ambienti.length && !q.muri.length) { setTip('Niente da esportare: servono ambienti o muri.'); return; }
-  const base = fileBase()+'_quantita';
+  const base = fileBase()+'_quantita'+withZone(z, zoneSfx);
   download(base+'.json', JSON.stringify(q, null, 1), 'application/json');
   downloadCSV(base+'.csv', quantitaCSV(q));
-  setTip('Quantità esportate (formato quantita_v1): '+q.ambienti.length+(q.ambienti.length===1 ? ' ambiente' : ' ambienti')+', '+q.muri.length+(q.muri.length===1 ? ' muro' : ' muri')+' demoliti o nuovi. Il JSON è per l\'app computo, il CSV per Excel.');
+  setTip('Quantità esportate (formato quantita_v1): '+q.ambienti.length+(q.ambienti.length===1 ? ' ambiente' : ' ambienti')+', '+q.muri.length+(q.muri.length===1 ? ' muro' : ' muri')+' demoliti o nuovi. Il JSON è per l\'app computo, il CSV per Excel.'+
+    (q.zona && q.muri.some(w => w.zona && w.zona!==q.zona) ? ' I muri tra due zone sono anche nell\'export dell\'altra zona: per i totali usa Tutto.' : ''));      // 2.64: muri tra zone in tutte e due
 }
 // superficie commerciale, con i coefficienti Tecnoborsa gia' applicati (vedi COMM_CAT): un totale per categoria
 // (scaglione oltre i 25 mq compreso), piu' i muri classificati e il promemoria delle parti condominiali.
@@ -9173,25 +9230,30 @@ function commTable() {
   // i muri = area dentro il contorno - ambienti dentro; cosi' entrano muri interni, perimetrali e pilastri. Al vicino va
   // la sua parte dei muri in comunione (conta il 50% dello spessore, al massimo 25 cm) e dei perimetrali oltre 50 cm.
   // Senza contorno: muri perimetrali e in comunione classificati a mano, i muri interni restano fuori.
-  const rings = extRings(), segLen = g => { const A = state.points[g.a], B = state.points[g.b]; return A && B ? Math.hypot(B.x-A.x, B.y-A.y) : 0; };
-  let muriLordo = null, muriPerim = 0, muriCom = 0, cInfo = null, nP = 0, lP = 0, nC = 0, lC = 0, lX = 0;     // cInfo e conteggi: servono alla nota "Metodo di calcolo"
+  const rings = zoneRings(extRings()), segLen = g => { const A = state.points[g.a], B = state.points[g.b]; return A && B ? Math.hypot(B.x-A.x, B.y-A.y) : 0; };      // 2.64: zoneRings = solo i contorni della zona esportata
+  let muriLordo = null, muriPerim = 0, muriCom = 0, cInfo = null, nP = 0, lP = 0, nC = 0, lC = 0, lX = 0, muriZ = 0, zMix = null;     // cInfo e conteggi: servono alla nota "Metodo di calcolo"
   const cm1 = v => v.toFixed(2).replace('.', ',');
   if (rings.length) {
     let aCont = 0, aIn = 0, corr = 0;
-    const polys = rings.map(r => r.pts);
+    const polys = rings.filter(r => !r.mix).map(r => r.pts);
     rings.forEach(r => {
-      aCont += Math.abs(shoelace(r.pts));
+      let ac = Math.abs(shoelace(r.pts)), co = 0;
       r.segs.forEach(k => {
         const g = state.segments[k], t = g.thick || 0, len = segLen(g); if (GWS.has(g)) return;
-        if (wallCom(g)) corr += len * (t - Math.min(t*0.5, 0.25));
-        else if (t > 0.5) corr += len * (t - 0.5);
+        if (wallCom(g)) co += len * (t - Math.min(t*0.5, 0.25));
+        else if (t > 0.5) co += len * (t - 0.5);
       });
+      if (r.mix) {                                                                                      // 2.64: contorno con piu' zone (ac, ai, co, wr, wb, nz, na: per la nota del metodo)
+        zMix = zMix || {w:0, b:0, ac:0, ai:0, co:0, wr:0, wb:0, nz:0, na:0}; const wr = Math.max(0, ac - r.mix.aIn - co), s = zoneRingShare(r, wr);
+        zMix.w += s.w; zMix.b += s.wz; zMix.ac += ac; zMix.ai += r.mix.aIn; zMix.co += co; zMix.wr += wr; zMix.wb += s.wb; zMix.nz += r.mix.nZ; zMix.na += r.mix.nAll; return;
+      }
+      aCont += ac; corr += co;
     });
     state.ambienti.forEach(a => {
       const pts = a.indices.map(i => state.points[i]).filter(Boolean), c = ambCenter(a);
       if (live(a) && pts.length>=3 && c && polys.some(p => inPoly(p, c.x, c.y))) aIn += Math.abs(shoelace(pts));
     });
-    muriLordo = Math.max(0, aCont - aIn - corr); cInfo = {aCont, aIn, corr};
+    muriLordo = Math.max(0, aCont - aIn - corr) + (zMix ? zMix.w : 0); cInfo = {aCont, aIn, corr};
   } else {
     // il calcolo nasce dall'ambiente: conta solo la faccia che confina con un ambiente (la faccia esterna e' lo stesso muro e non conta), un muro una volta sola
     // anche se hai classificato le due facce. Lunghezza = lato + mezzo spessore del muro contato che lo incontra a 90 gradi, a ogni estremo (gli spigoli)
@@ -9211,14 +9273,15 @@ function commTable() {
       return best;
     };
     state.segments.forEach((g, k) => {
-      if (!cnt(g)) return;
+      if (!cnt(g) || (ZF!==null && ZBK.has(k))) return;                                                 // 2.64: i muri tra zone hanno la loro riga
       const pi = wallPartnerIdx(k); if (pi!==null && pi < k && cnt(state.segments[pi])) return;          // l'altra faccia dello stesso muro e' gia' stata contata
       const e2 = ext(g, g.a) + ext(g, g.b), len = segLen(g) + e2;
       if (g.commType==='perimetrale') { muriPerim += len * Math.min(g.thick, 0.50); nP++; lP += len; lX += e2; }
       if (wallCom(g))                 { muriCom   += len * Math.min(g.thick*0.5, 0.25); nC++; lC += len; lX += e2; }    // meta' spessore, al massimo 25 cm
     });
+    if (ZF!==null) ZB.forEach(b => { if (b.zs.has(ZF) && b.t > 0) muriZ += b.len * Math.min(b.t*0.5, 0.25); });      // 2.64: muri tra zone, meta' spessore a ciascuna
   }
-  const nDubbi = state.segments.filter(g => g.cv==='dubbio' && !GWS.has(g)).length;
+  const nDubbi = state.segments.filter(g => g.cv==='dubbio' && !GWS.has(g) && !zoneOut(g)).length;      // 2.64: zoneOut
 
   const head = ['Categoria','Incidenza','Mq rilevati','Mq commerciali','Note'], rows = [];
   let totComm = 0;
@@ -9234,11 +9297,12 @@ function commTable() {
     totComm += mq;
   });
   if (muriLordo!==null) {
-    rows.push(['Muri (lordo dal contorno esterno)', '100%', '', muriLordo.toFixed(2), 'interni ed esterni al 100% fino a 50 cm, verso altre unità o vano scala al 50% fino a 25 cm, pilastri compresi']);
+    rows.push(['Muri (lordo dal contorno esterno)', '100%', '', muriLordo.toFixed(2), 'interni ed esterni al 100% fino a 50 cm, verso altre unità o vano scala al 50% fino a 25 cm, pilastri compresi'+(zMix ? '; nel contorno con più zone i muri tra zone contano metà spessore a ciascuna ('+cm1(zMix.b)+' mq a questa), gli altri in proporzione alla superficie netta' : '')]);
     totComm += muriLordo;
   } else {
     if (muriPerim>0) { rows.push(['Muri esterni', '100%', '', muriPerim.toFixed(2), 'spessore fino a 50 cm, 100%']); totComm += muriPerim; }
     if (muriCom>0)   { rows.push(['Muri verso altre unità o vano scala', '50%', '', muriCom.toFixed(2), '50% dello spessore, fino a 25 cm']); totComm += muriCom; }
+    if (muriZ>0)     { rows.push(['Muri tra zone', '50%', '', muriZ.toFixed(2), 'metà spessore a ciascuna zona, fino a 25 cm']); totComm += muriZ; }      // 2.64
     rows.push(['Muri interni', '', '', '', 'non compresi: manca il contorno esterno (si crea con Ricalca ambienti)']);
   }
   if (nDubbi) rows.push(['Attenzione', '', '', '', nDubbi+' muri non assegnati: tipo proposto dall\'app, non ancora validato']);
@@ -9246,8 +9310,10 @@ function commTable() {
   rows.push(['Totale mq commerciali', '', '', totComm.toFixed(2), '']);
   // promemoria del metodo: come si arriva alla cifra, per controllarla
   rows.push(['Metodo di calcolo', '', '', '', 'Superficie utile: area netta di ogni ambiente (filo interno, meno le scale che cadono dentro) per il coefficiente della sua categoria (Tecnoborsa); oltre i 25 mq vale il coefficiente ridotto, dove previsto.']);
-  if (muriLordo!==null && cInfo) rows.push(['', '', '', '', 'Muri, con il contorno esterno: area dentro il contorno ('+cm1(cInfo.aCont)+' mq) meno gli ambienti ('+cm1(cInfo.aIn)+' mq) meno la parte che va al vicino ('+cm1(cInfo.corr)+' mq: metà dello spessore, fino a 25 cm, dei muri in comunione, e lo spessore oltre i 50 cm dei perimetrali). Contano le classi delle linee del contorno.']);
-  else {
+  if (muriLordo!==null && cInfo) {
+    if (!zMix || cInfo.aCont > 0) rows.push(['', '', '', '', 'Muri, con il contorno esterno: area dentro il contorno ('+cm1(cInfo.aCont)+' mq) meno gli ambienti ('+cm1(cInfo.aIn)+' mq) meno la parte che va al vicino ('+cm1(cInfo.corr)+' mq: metà dello spessore, fino a 25 cm, dei muri in comunione, e lo spessore oltre i 50 cm dei perimetrali). Contano le classi delle linee del contorno.'+(zMix ? ' Qui solo i contorni che hanno soltanto ambienti di questa zona.' : '')]);
+    if (zMix) rows.push(['', '', '', '', 'Muri nel contorno con più zone: area dentro il contorno ('+cm1(zMix.ac)+' mq) meno gli ambienti di tutte le zone ('+cm1(zMix.ai)+' mq) meno la parte che va al vicino ('+cm1(zMix.co)+' mq) = '+cm1(zMix.wr)+' mq di muri. Di questi, i muri tra zone ('+cm1(zMix.wb)+' mq) contano metà a ciascuna zona: '+cm1(zMix.b)+' mq a questa; gli altri ('+cm1(Math.max(0, zMix.wr - zMix.wb))+' mq) si dividono in proporzione alla superficie netta (questa zona '+cm1(zMix.nz)+' mq su '+cm1(zMix.na)+' mq): '+cm1(zMix.w - zMix.b)+' mq. Totale a questa zona: '+cm1(zMix.w)+' mq.']);      // 2.64: la quota della zona, controllabile
+  } else {
     rows.push(['', '', '', '', 'Muri, senza contorno esterno: per ogni muro conta la faccia che confina con un ambiente (l\'altra faccia è lo stesso muro e non si somma); lunghezza del lato più mezzo spessore agli angoli a 90° con un altro muro contato, per lo spessore. Esterni al 100% fino a 50 cm; verso altre unità o vano scala metà spessore, fino a 25 cm. I muri interni non entrano.']);
     rows.push(['', '', '', '', 'Contati: '+nP+(nP===1 ? ' lato esterno' : ' lati esterni')+' ('+cm1(lP)+' m), '+nC+(nC===1 ? ' lato' : ' lati')+' verso altre unità o vano scala ('+cm1(lC)+' m); spigoli compresi: '+cm1(lX)+' m.']);
   }
@@ -9267,7 +9333,7 @@ function ambSchemaPages(day) {
   for (let k0 = 0; k0 < items.length; k0 += 6) {
     const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph;
     const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, pw, ph); c.textBaseline = 'middle';
-    c.fillStyle = '#000'; c.font = font(14, true); c.fillText((hasProject() ? viewName() : 'Rilievo')+' - Ambienti: aperture contate'+(k0 ? ' (segue)' : ''), M, M + Math.round(4*mm));
+    c.fillStyle = '#000'; c.font = font(14, true); c.fillText(zonePre()+(hasProject() ? viewName() : 'Rilievo')+' - Ambienti: aperture contate'+(k0 ? ' (segue)' : ''), M, M + Math.round(4*mm));      // 2.64: zonePre
     c.font = font(8, false, true); c.fillStyle = '#828282'; c.textAlign = 'right';
     c.fillText('Aggiornato il '+day, pw - M, M + Math.round(4*mm)); c.textAlign = 'left';
       { const ml = metaHead(); if (ml) c.fillText(ml, M, M + Math.round(8.6*mm)); }
@@ -9314,7 +9380,9 @@ function ambSchemaPages(day) {
   return pages;
 }
 // pagine (canvas) delle tabelle scelte, numerate in fondo
-function tablePages(ids, titleFn) {
+// 2.64: con piu' zone, nella vista di tutto: il riassunto zone, poi le tabelle di ogni zona (zoneEach)
+function tablePages(ids, titleFn) { const pages = []; zoneEach(ids, l => tablePages1(l, titleFn).forEach(p => pages.push(p))); return pages; }
+function tablePages1(ids, titleFn) {
   const mm = 300/25.4, M = Math.round(12*mm), pad = Math.round(1.5*mm);
   let rowH = Math.round(6.5*mm), headH = Math.round(11*mm);
   const top = M + Math.round(12*mm);
@@ -9373,7 +9441,7 @@ function tablePages(ids, titleFn) {
     for (let r0 = 0; r0 < allRows.length; r0 += per) {
       const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph;
       const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, pw, ph); c.textBaseline = 'middle';
-      c.fillStyle = '#000'; c.font = font(14, true); c.fillText((titleFn || tableTitle)(t)+(r0 ? ' (segue)' : ''), M, M + Math.round(4*mm));
+      c.fillStyle = '#000'; c.font = font(14, true); c.fillText(zonePre()+(titleFn || tableTitle)(t)+(r0 ? ' (segue)' : ''), M, M + Math.round(4*mm));      // 2.64: zonePre = nome della zona
       c.font = 'italic '+Math.round(8*300/72)+'px Calibri, Carlito, Arial, sans-serif'; c.fillStyle = '#828282'; c.textAlign = 'right';
       c.fillText('Aggiornato il '+day, pw - M, M + Math.round(4*mm)); c.textAlign = 'left';
       { const ml = metaHead(); if (ml) c.fillText(ml, M, M + Math.round(8.6*mm)); }
@@ -9625,13 +9693,13 @@ const DOCX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w
 function docxExport(E, den, plans, views) {
   const imgs = [], cm = 360000, body = [];
   const img = (cv, wcm) => { imgs.push(cv); const n = imgs.length, w = Math.round(wcm*cm); return dxImgRun(n, w, Math.round(w*cv.height/cv.width)); };
-  const m = state.meta || {}, day = new Date().toLocaleDateString('it-IT');
+  const m = state.meta || {}, day = new Date().toLocaleDateString('it-IT'), zs = zoneSfx();      // 2.64: zs = nome della zona esportata (nel nome del file)
   body.push(dxP(dxRun(m.oggetto || 'Relazione di rilievo'), {style:'Title'}));
   META_FIELDS.forEach(([id, label]) => { if (id!=='oggetto' && m[id]) body.push(dxP(dxRun(label.replace(/ \(.*\)$/, '')+': ', {b:true})+dxRun(m[id]))); });
   body.push(dxP(dxRun('Aggiornato il '+day+'. Misure in metri.', {i:true, col:'555555'})));
   views.forEach((v, i) => {
     if (!plans[i]) return;
-    body.push(dxP(dxRun('Tavola'+(views.length > 1 || hasProject() ? ' - '+withView(v, viewName) : '')), {style:'Heading1', pb:i > 0}));
+    body.push(dxP(dxRun('Tavola'+(views.length > 1 || hasProject() ? ' - '+withView(v, viewName) : '')+(ZF!==null ? ' - '+zoneName(ZF) : '')), {style:'Heading1', pb:i > 0}));      // 2.64: zona
     body.push(dxP(img(plans[i], 17), {jc:'center'}));
     body.push(dxP(dxRun('Disegno in scala 1:'+den+' su A4, come immagine. Per modificare il disegno usa l\'esportazione DXF.'), {style:'Caption'}));
   });
@@ -9639,13 +9707,13 @@ function docxExport(E, den, plans, views) {
   if (ids.length) {
     body.push(dxP(dxRun('Tabelle'), {style:'Heading1', pb:true}));
     const groups = E.both ? withOrd(E.ord, () => tableGroups(ids)) : [{v:state.view, ids}];
-    groups.forEach(g => withViewGeom(g.v, () => withOrd(E.ord, () => TABLES.filter(t => g.ids.includes(t.id)).forEach(t => {
+    groups.forEach(g => withViewGeom(g.v, () => withOrd(E.ord, () => zoneEach(g.ids, l => TABLES.filter(t => l.includes(t.id)).forEach(t => {      // 2.64: zoneEach = per zona
       const d = t.data(); if (!d) return;
-      body.push(dxP(dxRun((g.titleFn || tableTitle)(t)), {style:'Heading2'}));
+      body.push(dxP(dxRun(zonePre()+(g.titleFn || tableTitle)(t)), {style:'Heading2'}));
       body.push(dxTable(tableView(d, true)));
       (TABLE_NOTES[t.id] || []).forEach(nt => body.push(dxP(dxRun(nt), {style:'Caption'})));
       if (t.id==='amb') ambSchemaPages(day).forEach(cv => body.push(dxP(img(cv, 16), {jc:'center'})));
-    }))));
+    })))));
   }
   if (E.abaco) {
     const A = withViewGeom(E.both ? 'prog' : state.view, abacoItems);
@@ -9682,7 +9750,7 @@ function docxExport(E, den, plans, views) {
       {name:'word/document.xml', data:doc},
       {name:'word/styles.xml', data:DOCX_STYLES},
     ].concat(pngs.map((p, i) => ({name:'word/media/image'+(i+1)+'.png', data:p})));
-    const name = stamp()+'_relazione_rilievo_1-'+den+(hasProject() && !E.both ? (prog() ? '_progetto' : '_stato_di_fatto') : E.both ? '_confronto' : '')+'.docx';
+    const name = stamp()+'_relazione_rilievo_1-'+den+(hasProject() && !E.both ? (prog() ? '_progetto' : '_stato_di_fatto') : E.both ? '_confronto' : '')+zs+'.docx';
     download(name, zipStore(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     setTip('Relazione Word esportata: tabelle modificabili, tavola'+(E.abaco ? ' e abaco' : '')+' come immagini.', 'ok');
   });
@@ -9710,23 +9778,25 @@ function exportTablesMenu(mode) {
     options:[{value:'pdf', label:'PDF - un file con tutte le pagine'}, {value:'jpg', label:'JPG - un\'immagine per pagina'},
              {value:'csv', label:'CSV - per Excel, un file per tabella con tutte le colonne'}]});
   if (draw2) quoteFields().forEach(f => fields.push(f));
+  zoneField().forEach(f => fields.push(f));                // 2.64: con piu' zone, tutto o una zona
   const title = mode==='tab' ? 'Esporta tabelle' : mode==='docx' ? 'Esporta relazione (Word)' : 'Esporta rilievo completo';
   const hint = mode==='tab' ? 'Ci sono solo le tabelle che il rilievo ha: togli la spunta a quelle da non esportare. Il CSV non ha i disegni dei serramenti.'
              : mode==='docx' ? 'Un file Word modificabile: dati del rilievo, tavola come immagine, tabelle vere e, se scelto, l\'abaco. Le quote valgono solo per questa esportazione. Dopo OK scegli zona e scala del disegno.'
              : 'Un solo PDF: il disegno in scala, poi le tabelle spuntate. Le quote valgono solo per questa esportazione. Dopo OK scegli zona e scala del disegno.';
   askDialog(title, fields, hint, v => {
-    const ids = av.filter(t => v['t_'+t.id]).map(t => t.id), abaco = !!v.abaco, ord = !!v.ord;
-    if (draw2) { startExport(mode); if (state.exp) Object.assign(state.exp, {tables:ids, both:!!v.both, abaco, ord, xq:quoteRead(v)}); return; }
+    const ids = av.filter(t => v['t_'+t.id]).map(t => t.id), abaco = !!v.abaco, ord = !!v.ord, z = zoneRead(v);
+    if (draw2) { startExport(mode, z); if (state.exp) Object.assign(state.exp, {tables:ids, both:!!v.both, abaco, ord, xq:quoteRead(v)}); return; }
     if (!ids.length && !(abaco && v.fmt!=='csv')) { setTip('Nessuna tabella spuntata.'); return; }
     if (v.fmt==='csv') {
-      withOrd(ord, () => av.filter(t => ids.includes(t.id)).forEach(t => { const tv = tableView(t.data(), false); downloadCSV(stamp()+'_'+tableFile(t)+'.csv', [tv.head].concat(tv.rows)); }));
-      setTip('Tabelle esportate in CSV: '+ids.length+(ids.length===1 ? ' file.' : ' file, uno per tabella.')); return;
+      let nf = 0;                                          // 2.64: per zona (zoneEach); il nome del file dice la zona
+      withZone(z, () => withOrd(ord, () => zoneEach(ids, l => TABLES.filter(t => l.includes(t.id)).forEach(t => { const d = t.data(); if (!d) return; const tv = tableView(d, false); downloadCSV(stamp()+'_'+tableFile(t)+zoneSfx()+'.csv', [tv.head].concat(tv.rows)); nf++; }))));
+      setTip('Tabelle esportate in CSV: '+nf+(nf===1 ? ' file.' : ' file, uno per tabella.')); return;
     }
-    const pages = numberPages(withOrd(ord, () => tablePages(ids)).concat(abaco ? abacoPages() : []));
+    const zs = withZone(z, zoneSfx), pages = numberPages(withZone(z, () => withOrd(ord, () => tablePages(ids)).concat(abaco ? abacoPages() : [])));      // 2.64: tutto o una zona
     Promise.all(pages.map(canvasJpg)).then(pp => {
       pp = pp.filter(Boolean);
-      if (v.fmt==='jpg') pp.forEach((p,k) => download(stamp()+'_tabelle_'+String(k+1).padStart(2,'0')+'.jpg', p.jpg, 'image/jpeg'));
-      else download(stamp()+'_tabelle.pdf', makePdf(pp), 'application/pdf');
+      if (v.fmt==='jpg') pp.forEach((p,k) => download(stamp()+'_tabelle'+zs+'_'+String(k+1).padStart(2,'0')+'.jpg', p.jpg, 'image/jpeg'));
+      else download(stamp()+'_tabelle'+zs+'.pdf', makePdf(pp), 'application/pdf');
       setTip('Tabelle esportate: '+pp.length+(pp.length===1 ? ' pagina' : ' pagine')+' A4.');
     });
   });
@@ -10355,7 +10425,9 @@ function roomsExtract(mask, w, h, mpp, opt) {
 //  La base sta sotto al disegno: non entra nell'undo e non viene
 //  cancellata da "Cancella tutto" (si toglie dal suo pannello).
 // ═══════════════════════════════════════════════════════════
-state.underlay = null;   // {mask,w,h,view,x,y,mpp,alpha,visible}   x,y = angolo alto-sx in metri
+state.underlay = null;   // {mask,w,h,view,x,y,mpp,alpha,visible}   x,y = angolo alto-sx in metri; 2.64: la base attiva tra quelle di state.bases
+state.bases = [];        // 2.64: tutte le basi affiancate (zona, ann, scalaOk facoltativi): vedi 09b
+var BASE_ADD = false, BASE_TOK = 0;   // 2.64: BASE_ADD = la prossima base importata va accanto (nuova zona); BASE_TOK = progetto aperto (basi in caricamento)
 state.wallsPrev = null;  // {nodes:[{x,y}], segs:[[a,b]]}  proposta muri in coordinate mondo
 
 const $id = id => document.getElementById(id);
@@ -10397,23 +10469,28 @@ function buildUnderlayView(u) {
   u.view = c;
 }
 
-function drawUnderlay() {
-  const u = state.underlay; if (!u || !u.visible) return;
-  const k = state.zoom*u.mpp, o = w2s(u.x, u.y);
-  ctx.save();
-  ctx.globalAlpha = u.alpha;
-  ctx.imageSmoothingEnabled = k < 1;
-  ctx.transform(k, 0, 0, k, o.x, o.y);
-  ctx.drawImage(u.color && u.showColor ? u.color : u.view, 0, 0);
-  ctx.restore();
+function drawUnderlay() {                                 // 2.64: tutte le basi, con numero e zona se sono piu' di una
+  baseAll().forEach(u => {
+    if (!u.visible) return;
+    const k = state.zoom*u.mpp, o = w2s(u.x, u.y);
+    ctx.save();
+    ctx.globalAlpha = u.alpha;
+    ctx.imageSmoothingEnabled = k < 1;
+    ctx.transform(k, 0, 0, k, o.x, o.y);
+    ctx.drawImage(u.color && u.showColor ? u.color : u.view, 0, 0);
+    ctx.restore();
+  });
+  drawBaseTags();
 }
 
 // filigrana: la planimetria importata, molto chiara, sotto il rilievo nell'esportazione
-function drawWatermark() {
-  const u = state.underlay; if (!u) return;
-  const k = state.zoom*u.mpp, o = w2s(u.x, u.y);
-  ctx.save(); ctx.globalAlpha = 0.35; ctx.imageSmoothingEnabled = k < 1;
-  ctx.transform(k, 0, 0, k, o.x, o.y); ctx.drawImage(u.view, 0, 0); ctx.restore();
+function drawWatermark() {                                // 2.64: tutte le basi; nell'export di una zona solo le sue (e quelle senza zona)
+  baseAll().forEach(u => {
+    if (ZF!==null && baseZone(u)!==null && baseZone(u)!==ZF) return;
+    const k = state.zoom*u.mpp, o = w2s(u.x, u.y);
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.imageSmoothingEnabled = k < 1;
+    ctx.transform(k, 0, 0, k, o.x, o.y); ctx.drawImage(u.view, 0, 0); ctx.restore();
+  });
 }
 function drawWallsPrev() {
   const P = state.wallsPrev; if (!P) return;
@@ -10473,6 +10550,10 @@ function refreshBasePanel() {
   $id('base-color-row').style.display = u.color ? '' : 'none'; $id('base-color').checked = !!(u.color && u.showColor);
   $id('base-alpha').value = Math.round(u.alpha*100);
   $id('base-info').textContent = u.w+'x'+u.h+' px  |  '+(u.mpp*100).toFixed(2)+' cm/px  |  '+(u.w*u.mpp).toFixed(1)+' x '+(u.h*u.mpp).toFixed(1)+' m';
+  const bs = baseAll(), sel = $id('base-pick');            // 2.64: scelta della base attiva (piu' basi) e scala dai m2 dell'annuncio
+  $id('base-pick-row').style.display = bs.length > 1 ? '' : 'none';
+  sel.innerHTML = bs.map((b, i) => '<option value="'+i+'"'+(b===u ? ' selected' : '')+'>Base '+(i+1)+(baseZone(b)!==null ? ' - '+xmlEsc(zoneName(b.zona)) : '')+'</option>').join('');
+  $id('base-m2').style.display = u.ann || annSup() ? '' : 'none';
 }
 function toggleMagnet() {
   magnetOn = !magnetOn;
@@ -10489,9 +10570,11 @@ function closeBasePanel() { $id('base-panel').classList.remove('show'); if (stat
 function baseVisible(on) { if (state.underlay) { state.underlay.visible = on; draw(); } }
 function baseColor(on)   { if (state.underlay && state.underlay.color) { state.underlay.showColor = on; draw(); } }
 function baseAlpha(v)    { if (state.underlay) { state.underlay.alpha = v/100; draw(); } }
-function baseRemove() {
-  if (!state.underlay || !confirm('Rimuovere la base planimetrica? I punti e i muri del rilievo restano.')) return;
-  state.underlay = null; state.wallsPrev = null; state.moveBase = false; refreshBasePanel(); draw();
+function baseRemove() {                                   // 2.64: toglie la base attiva; resta attiva l'ultima delle altre
+  if (!state.underlay || !confirm(state.bases.length > 1 ? 'Rimuovere questa base (le altre restano)? I punti e i muri del rilievo restano.' : 'Rimuovere la base planimetrica? I punti e i muri del rilievo restano.')) return;
+  if ($id('walls-panel').classList.contains('show')) wallsClose();
+  state.bases = state.bases.filter(b => b!==state.underlay);
+  state.underlay = state.bases[state.bases.length-1] || null; state.wallsPrev = null; state.moveBase = false; refreshBasePanel(); draw();
 }
 
 // ── import: file -> immagine sorgente ──────────────────────
@@ -10499,7 +10582,7 @@ const imp = { src:null, mpp:null, v:{s:1,ox:0,oy:0}, sel:null, mode:'rect', cali
               ink:null, thr:140, prev:null, ptrs:new Map(), pinch:null, tap:null, loupe:null, quotes:null, quotesBusy:false, quotesSrc:null };
 const impCv = $id('imp-canvas'), impCtx = impCv.getContext('2d');
 
-function importPlan() { hideAllMenus(); const i=$id('file-plan'); i.value=''; i.click(); }
+function importPlan() { hideAllMenus(); BASE_ADD = false; const i=$id('file-plan'); i.value=''; i.click(); }      // 2.64: BASE_ADD lo rimette baseAddNew
 $id('file-plan').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   try {
@@ -10511,7 +10594,7 @@ $id('file-plan').addEventListener('change', async e => {
 });
 
 // ── foto della planimetria cartacea: scatto, raddrizzo il foglio toccando i 4 angoli, scala dal formato
-function photoPlan() { hideAllMenus(); const i=$id('file-plan-cam'); i.value=''; i.click(); }
+function photoPlan() { hideAllMenus(); BASE_ADD = false; const i=$id('file-plan-cam'); i.value=''; i.click(); }      // 2.64
 $id('file-plan-cam').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   try {
@@ -11112,7 +11195,7 @@ async function impConfirmVec() {
     const ratio = Math.round(k/PT_M);
     window.VEC_STAT = Object.assign(window.VEC_STAT || {}, {pick:Math.round(tPick), plan:Math.round(tPlan), render:Math.round(tRen), segs:segs.length, arcs:arcs.length, stat:r.stat, rooms:u.vec.rooms.length,
       doors:u.vec.ops.filter(o => o.type==='P').length, wins:u.vec.ops.filter(o => o.type==='F').length, pil:u.vec.pil.length, w, h, mpp:mppU, ratio});
-    state.underlay = u; state.wallsPrev = null; state.moveBase = false;
+    baseAdd(u); state.wallsPrev = null; state.moveBase = false;      // 2.64: tra le basi (al posto dell'attiva o accanto)
     busy(null); impClose(); refreshBasePanel(); fitUnderlay();
     if (prog()) { setTip('PDF importato come base. Il ricalco crea il rilievo: si fa nello Stato di fatto.'); return; }
     wallsOpen();
@@ -11134,7 +11217,7 @@ async function impConfirmPdfRaster(sp, k, nat) {
     const u = {mask, w, h, mpp, x:0, y:hm, alpha:0.6, visible:true};
     buildUnderlayView(u); u.color = cv; u.showColor = false;
     const eff = Math.max(mpp, nat*k); u.effPx = THIN_WALL/eff; u.lowRes = u.effPx < LOWRES_PX; if (nat > 0 && nat*k >= mpp*0.98) u.dpiNow = 72/nat;
-    state.underlay = u; state.wallsPrev = null; state.moveBase = false;
+    baseAdd(u); state.wallsPrev = null; state.moveBase = false;      // 2.64: tra le basi (al posto dell'attiva o accanto)
     busy(null); impClose(); refreshBasePanel(); fitUnderlay();
     setTimeout(() => { try { underlayCorners(); } catch (e) {} }, 400);
     setTip(u.lowRes ? lowResMsg(u.effPx, u) : 'Base importata dall\'immagine contenuta nel PDF. Usa "Ricalca ambienti" nel pannello a sinistra.', u.lowRes ? 'warn' : undefined);
@@ -12039,7 +12122,7 @@ function dxfParse(txt) {
   fin();
   return {ents, arcs, unit, skip};
 }
-function importDxf() { hideAllMenus(); const i = $id('file-dxf'); i.value = ''; i.click(); }
+function importDxf() { hideAllMenus(); BASE_ADD = false; const i = $id('file-dxf'); i.value = ''; i.click(); }      // 2.64
 // layer che non sono geometria (testi, quote, cornici, campiture): non entrano. Tutti gli altri si fondono in un'unica rete di linee
 const DXF_SKIP = /test|quot|dim|cartiglio|layout|campit|hatch|text/i;
 $id('file-dxf').addEventListener('change', async e => {
@@ -12082,7 +12165,7 @@ $id('file-dxf').addEventListener('change', async e => {
       u.vecSrc = {segs:rel, arcs, opt:{}};
       u.vec = dxfPrev(dxfPlan(rel, arcs));
       u.vec.ms = Math.round(performance.now() - t0);
-      state.underlay = u; state.wallsPrev = null; state.moveBase = false;
+      baseAdd(u); state.wallsPrev = null; state.moveBase = false;      // 2.64: tra le basi
       refreshBasePanel(); fitUnderlay();
       setTimeout(() => { try { underlayCorners(); } catch (er) {} }, 400);
       if (prog()) { setTip('DXF importato come base. Il ricalco crea il rilievo: si fa nello Stato di fatto.'); return; }
@@ -12196,7 +12279,7 @@ function impConfirm() {
     const cx = col.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,c.pw,c.ph); cx.drawImage(imp.src, c.x0, c.y0, c.w, c.h, 0, 0, c.pw, c.ph);
     u.color = col; u.showColor = imp.ink==='light';
   }
-  state.underlay = u; state.wallsPrev = null; state.moveBase = false;
+  baseAdd(u); state.wallsPrev = null; state.moveBase = false;      // 2.64: tra le basi
   impClose(); refreshBasePanel(); fitUnderlay();
   setTimeout(() => { try { underlayCorners(); } catch (e) {} }, 400);       // angoli della base per la calamita, pronti prima del primo uso
   setTip(u.lowRes ? lowResMsg(u.effPx, u) : 'Base importata. Usa "Ricalca ambienti" nel pannello a sinistra.', u.lowRes ? 'warn' : undefined);
@@ -12349,6 +12432,7 @@ function wallsApply() {
   const nOp = (P.ops||[]).filter(o => !o.off && segOf[o.k]!==undefined).length, nPil = (P.pil||[]).length;
   autoWallThick();
   commit('Aggiunti '+nR+' ambienti'+(nOp || nPil ? ', '+nOp+' serramenti e '+nPil+' pilastri trovati nel disegno' : '')+(nWall ? ', '+nWall+' muri con lo spessore letto dal disegno' : '')+'. Muri fucsia tratteggiati = tipo proposto da validare ('+nd+')'+(nWall ? '.' : ': inserendo le finestre si decidono da soli.'));
+  const ub = state.underlay; if (ub && ub.ann && !ub.scalaOk && !ub.scalaAsked && nR) setTimeout(() => baseScaleM2(ub, true), 300);      // 2.64: (b) planimetria d'annuncio senza scala certa
 }
 
 // faccia esterna dei muri riconosciuti: una linea parallela al filo interno, alla distanza dello spessore. Agli angoli le linee si incontrano
@@ -12407,28 +12491,36 @@ function wallsOuterFaces(jobs) {
   VS.forEach(v => { if (v[0]===v[1]) return; const a = rp(v[0]), b = rp(v[1]); if (!segExists(a, b)) state.segments.push({a, b}); });
 }
 
-// salvataggio della base dentro il progetto .json
-function underlayToJSON() {
-  const u = state.underlay; if (!u) return null;
-  return { dataUrl:u.view.toDataURL('image/png'), colorUrl:u.color ? u.color.toDataURL('image/jpeg', 0.85) : null, showColor:!!u.showColor,
+// salvataggio della base dentro il progetto .json: "underlay" = la base attiva, 2.64: "basi" = le altre (stesso formato, facoltativo)
+function underlayToJSON() { return baseToJSON(state.underlay); }
+function baseToJSON(u) {
+  if (!u) return null;
+  const o = { dataUrl:u.view.toDataURL('image/png'), colorUrl:u.color ? u.color.toDataURL('image/jpeg', 0.85) : null, showColor:!!u.showColor,
            x:u.x, y:u.y, mpp:u.mpp, alpha:u.alpha, visible:u.visible };
+  if (baseZone(u)!==null) o.zona = u.zona;                 // 2.64: campi facoltativi della base
+  if (u.ann) o.ann = u.ann; if (u.scalaOk) o.scalaOk = true; if (u.scalaAsked) o.scalaAsked = true;
+  if (state.bases.length > 1) o.ord = state.bases.indexOf(u);
+  return o;
 }
-function underlayFromJSON(o) {
+function underlayFromJSON(o, act) {                        // 2.64: act===false = base non attiva (le altre del progetto)
   if (!o || !o.dataUrl) return;
-  const im = new Image();
+  const im = new Image(), tok = BASE_TOK;
   im.onload = () => {
+    if (tok!==BASE_TOK) return;                           // 2.64: nel frattempo si e' aperto un altro progetto
     const c = document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight;
     const cx = c.getContext('2d'); cx.drawImage(im,0,0);
     const d = cx.getImageData(0,0,c.width,c.height).data, mask = new Uint8Array(c.width*c.height);
     for (let i=0;i<mask.length;i++) mask[i] = d[i*4+3] > 128 ? 1 : 0;
     const u = {mask, w:c.width, h:c.height, x:o.x, y:o.y, mpp:o.mpp, alpha:o.alpha, visible:o.visible!==false};
-    buildUnderlayView(u); state.underlay = u; refreshBasePanel(); $id('base-panel').classList.remove('show'); draw();      // aprendo un progetto il pannello Base resta chiuso: si apre da Vista
+    if (o.zona!=null) u.zona = +o.zona; if (o.ann) u.ann = o.ann; if (o.scalaOk) u.scalaOk = true; if (o.scalaAsked) u.scalaAsked = true; u.ord = o.ord;      // 2.64
+    state.bases.push(u); state.bases.sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9));
+    buildUnderlayView(u); if (act!==false || !state.underlay) state.underlay = u; refreshBasePanel(); $id('base-panel').classList.remove('show'); draw();      // aprendo un progetto il pannello Base resta chiuso: si apre da Vista
     setTimeout(() => { try { underlayCorners(); } catch (e) {} }, 400);
     if (o.colorUrl) {                                     // base a colori salvata a parte (i vecchi progetti non ce l'hanno)
       const ic = new Image();
       ic.onload = () => {
         const cc = document.createElement('canvas'); cc.width=ic.naturalWidth; cc.height=ic.naturalHeight; cc.getContext('2d').drawImage(ic,0,0);
-        if (state.underlay === u) { u.color = cc; u.showColor = !!o.showColor; const wasOpen = $id('base-panel').classList.contains('show'); refreshBasePanel(); $id('base-panel').classList.toggle('show', wasOpen); draw(); }
+        if (state.bases.includes(u)) { u.color = cc; u.showColor = !!o.showColor; const wasOpen = $id('base-panel').classList.contains('show'); refreshBasePanel(); $id('base-panel').classList.toggle('show', wasOpen); draw(); }
       };
       ic.src = o.colorUrl;
     }
@@ -12436,6 +12528,621 @@ function underlayFromJSON(o) {
   im.src = o.dataUrl;
 }
 
+// ═══════════════════════════════════════════════════════════
+//  ZONE (2.64): gruppi di ambienti (piani, appartamenti), come le zone di EC700. Sempre almeno una zona; ogni ambiente sta in una
+//  sola zona (campo facoltativo `zona` = id); muri, serramenti e il resto seguono la zona degli ambienti che delimitano o in cui cadono:
+//  un muro tra due zone e' di entrambe (nella superficie commerciale di ciascuna conta meta' spessore).
+//  state.zone = [{id, nome}] facoltativo nel salvataggio (DATA_FMT invariato): null = solo la zona 1, nessuna distinzione da nessuna parte.
+//  Una base puo' avere `zona`: l'ambiente che nasce sopra entra li'. Il filtro di zona (ZF, ZSET) vale solo durante un'esportazione
+//  (withZone): hid/live nascondono gli elementi delle altre zone.
+// ═══════════════════════════════════════════════════════════
+var ZF = null, ZSET = null, ZB = [], ZBK = new Set();      // ZB = muri tra zone {k, len, t, mx, my, zs}, ZBK = indici delle loro facce (calcolati con tutto il disegno)
+function zoneList() { return state.zone && state.zone.length ? state.zone : [{id:1, nome:'Zona 1'}]; }
+function zoneMulti() { return !!(state.zone && state.zone.length > 1); }
+function zoneById(id) { return zoneList().find(z => z.id===id) || null; }
+function zoneName(id) { const z = zoneById(id); return z ? z.nome : ''; }
+function zoneDef() { return zoneList()[0].id; }
+function zoneAdd(nome) {                                   // nuova zona (chi chiama salva prima la storia): restituisce l'id
+  if (!state.zone) state.zone = zoneList().map(z => Object.assign({}, z));
+  const id = Math.max(0, ...state.zone.map(z => z.id), ...baseAll().map(b => +b.zona || 0)) + 1;      // 2.64: mai l'id di una zona eliminata che una base ricorda (Annulla la rimette)
+  state.zone.push({id, nome:nome || 'Zona '+id}); return id;
+}
+function baseZone(u) { return u && u.zona!=null && zoneById(u.zona) ? u.zona : null; }
+function baseRect(u) { return {x0:u.x, x1:u.x+u.w*u.mpp, y0:u.y-u.h*u.mpp, y1:u.y}; }
+function zoneBaseAt(x, y) {                                // zona della base sotto il punto (l'ultima disegnata, se si sovrappongono)
+  const bs = state.bases || [];
+  for (let i = bs.length-1; i >= 0; i--) { const z = baseZone(bs[i]), r = z!==null && baseRect(bs[i]); if (r && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return z; }
+  return null;
+}
+function ambZona(a) {
+  if (a && a.zona!=null && zoneById(a.zona)) return a.zona;
+  const c = a && ambCenter(a), z = c ? zoneBaseAt(c.x, c.y) : null;
+  return z!==null ? z : zoneDef();
+}
+// a ogni registrazione (commit): con piu' zone l'ambiente senza zona prende quella della base su cui sta, altrimenti la prima
+function zoneAssign() { if (zoneMulti()) state.ambienti.forEach(a => { if (a.zona==null || !zoneById(a.zona)) a.zona = ambZona(a); }); }
+const ZNEAR = 3;                                           // 2.64: fuori da ambienti e basi, la zona dell'ambiente piu' vicino entro 3 m
+function zoneOfPos(x, y) {                                 // zona di un punto: ambiente piu' piccolo che lo contiene, poi base, poi ambiente piu' vicino, poi la prima zona
+  let best = null, ba = Infinity, near = null, nd = ZNEAR;
+  state.ambienti.forEach(a => {
+    const p = a.indices.map(i => state.points[i]).filter(Boolean); if (p.length < 3) return;
+    if (inPoly(p, x, y)) { const ar = Math.abs(shoelace(p)); if (ar < ba) { ba = ar; best = a; } return; }
+    if (best) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; p.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+    if (x < x0-nd || x > x1+nd || y < y0-nd || y > y1+nd) return;
+    p.forEach((q, k) => { const r = p[(k+1)%p.length], d = distPtSeg(x, y, q.x, q.y, r.x, r.y); if (d < nd) { nd = d; near = a; } });      // 2.64
+  });
+  if (best) return ambZona(best);
+  const z = zoneBaseAt(x, y); if (z!==null) return z;
+  return near ? ambZona(near) : zoneDef();                 // 2.64: ambiente piu' vicino (balconi, etichette e pilastri esterni)
+}
+// zone di ogni muro (per indice): quelle degli ambienti che le sue facce delimitano; senza ambienti, la zona del punto medio
+function zoneSegSets() {
+  const ix = edgeIndex(), own = state.segments.map(g => { const e = ix.m.get(edgeKey(g.a, g.b)); return new Set(e ? e.ambs.map(ambZona) : []); });
+  return state.segments.map((g, si) => {
+    const s = new Set(own[si]), pi = wallPartnerIdx(si);
+    if (pi!==null && own[pi]) own[pi].forEach(z => s.add(z));
+    if (!s.size) { const A = state.points[g.a], B = state.points[g.b]; s.add(A && B ? zoneOfPos((A.x+B.x)/2, (A.y+B.y)/2) : zoneDef()); }
+    return s;
+  });
+}
+function zoneMembers(z, sz) {                              // elementi (oggetti) della zona z
+  sz = sz || zoneSegSets();
+  const S = new Set(), used = new Set(), P = state.points;
+  const byPos = (el, p) => { if (p && zoneOfPos(p.x, p.y)===z) S.add(el); };
+  state.ambienti.forEach(a => { a.indices.forEach(i => used.add(i)); if (ambZona(a)===z) { S.add(a); a.indices.forEach(i => S.add(P[i])); } });
+  state.segments.forEach((g, i) => { used.add(g.a); used.add(g.b); if (sz[i].has(z)) { S.add(g); S.add(P[g.a]); S.add(P[g.b]); } });
+  state.openings.forEach(o => { if (sz[o.segIdx] && sz[o.segIdx].has(z)) S.add(o); });
+  state.pilastri.forEach(r => byPos(r, {x:r.x+r.w/2, y:r.y-r.h/2}));
+  state.scale.forEach(s => byPos(s, stairCenter(s)));
+  state.labels.forEach(l => byPos(l, l));
+  state.pencilLines.forEach(l => byPos(l, l.pts && l.pts[0]));
+  state.tratti.forEach(t => { const Q = trattoPts(t); byPos(t, Q && {x:(Q[0].x+Q[1].x)/2, y:(Q[0].y+Q[1].y)/2}); });
+  P.forEach((p, i) => { if (p && !used.has(i)) byPos(p, p); });
+  S.delete(undefined);
+  return S;
+}
+function zoneOut(el) { return ZF!==null && !!el && !ZSET.has(el); }        // elemento di un'altra zona (solo durante un'esportazione di una zona)
+// esegue fn con il filtro della zona z (null o una zona sola = nessun filtro); all'uscita geometria e cache tornano quelle di tutto il disegno
+function withZone(z, fn) {
+  if (z==null || !zoneMulti() || !zoneById(z)) return fn();
+  const o = [ZF, ZSET, ZB, ZBK];
+  if (ZF===null) { refreshGW(); const sz = zoneSegSets(); ZB = zoneBorders(sz); ZBK = new Set(ZB.flatMap(b => b.pk!==null ? [b.k, b.pk] : [b.k])); ZSET = zoneMembers(z, sz); }
+  else ZSET = zoneFree(() => zoneMembers(z));
+  ZF = z; _wfKey = null;
+  try { refreshGW(); geoDirty(); return fn(); }
+  finally { ZF = o[0]; ZSET = o[1]; ZB = o[2]; ZBK = o[3]; _wfKey = null; if (ZF===null) { refreshGW(); _awtSig = null; autoWallThickIfChanged(); geoDirty(); } }
+}
+function zoneFree(fn) { const o = [ZF, ZSET]; ZF = null; ZSET = null; try { return fn(); } finally { ZF = o[0]; ZSET = o[1]; } }      // fn senza il filtro di zona
+// muri tra zone, una volta per muro (le due facce): lunghezza, spessore, punto medio e zone. Fuori dal filtro di zona (le facce opposte si vedono)
+function zoneBorders(sz) {
+  const out = [], P = state.points;
+  state.segments.forEach((g, k) => {
+    const s = sz[k], A = P[g.a], B = P[g.b]; if (!s || s.size < 2 || !A || !B || !liveV(g) || GWS.has(g)) return;
+    const pk = wallPartnerIdx(k); if (pk!==null && pk < k && sz[pk] && sz[pk].size > 1) return;
+    out.push({k, pk, len:Math.hypot(B.x-A.x, B.y-A.y), t:g.thick || 0, mx:(A.x+B.x)/2, my:(A.y+B.y)/2, zs:s});
+  });
+  return out;
+}
+// fn(ids) una volta (zona sola o export di una zona) oppure, con piu' zone nella vista di tutto: riassunto zone, poi una volta per zona
+function zoneEach(ids, fn) {
+  if (!zoneMulti() || ZF!==null) return fn(ids);
+  if (ids.includes('zone')) fn(['zone']);
+  const rest = ids.filter(i => i!=='zone');
+  if (rest.length) zoneList().forEach(z => withZone(z.id, () => fn(rest)));
+}
+// contorni esterni (extRings) per la superficie commerciale della zona ZF: solo quelli con ambienti della zona; mix = contorno con piu' zone
+function zoneRings(rings) {
+  if (ZF===null) return rings;
+  return rings.map(r => {
+    const ins = state.ambienti.filter(a => { const p = a.indices.map(i => state.points[i]).filter(Boolean), c = ambCenter(a); return liveV(a) && p.length >= 3 && c && inPoly(r.pts, c.x, c.y); });
+    const zs = new Set(ins.map(ambZona)); if (!zs.has(ZF)) return null;
+    if (zs.size < 2) return r;
+    let aIn = 0, nAll = 0, nZ = 0;
+    ins.forEach(a => { aIn += Math.abs(shoelace(a.indices.map(i => state.points[i]).filter(Boolean))); const n = ambNet(a); nAll += n; if (ambZona(a)===ZF) nZ += n; });
+    return Object.assign({}, r, {mix:{aIn, nAll, nZ}});
+  }).filter(Boolean);
+}
+// parte dei muri Wr di un contorno con piu' zone che va alla zona ZF: i muri tra zone meta' spessore a ciascuna, il resto in proporzione alla superficie netta
+function zoneRingShare(r, Wr) {
+  let wb = 0, wz = 0;
+  ZB.forEach(b => { if (!(b.t > 0) || !inPoly(r.pts, b.mx, b.my)) return; const a = b.len*b.t; wb += a; if (b.zs.has(ZF)) wz += a/b.zs.size; });
+  const m = r.mix, w = Math.max(0, Wr - wb)*(m.nAll > 0 ? m.nZ/m.nAll : 0) + wz;
+  return {w, wz, wb};                                      // 2.64: wb = muri tra zone del contorno (per la nota del metodo)
+}
+function zonePre() { return ZF!==null ? zoneName(ZF)+' - ' : ''; }       // prefisso dei titoli delle tabelle di una zona
+function zoneSfx() { return ZF!==null ? '_'+(zoneName(ZF).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'zona'+ZF) : ''; }
+// scelta della zona nelle finestre di esportazione: solo con piu' zone
+function zoneField() {
+  return zoneMulti() ? [{type:'head', label:'Zone'}, {label:'Cosa esportare', id:'zona', type:'select', value:'0',
+    options:[{value:'0', label:'Tutto (tutte le zone)'}].concat(zoneList().map(z => ({value:String(z.id), label:'Solo '+z.nome})))}] : [];
+}
+function zoneRead(v) { const z = +v.zona; return zoneMulti() && z && zoneById(z) ? z : null; }
+function commTotal() { const d = commTable(); if (!d) return null; const r = d.rows.find(x => x[0]==='Totale mq commerciali'); return r ? +r[3] : null; }
+// tabella "Riassunto zone": una riga per zona, solo con piu' zone e nella vista di tutto
+function zoneTable() {
+  if (!zoneMulti() || ZF!==null) return null;
+  const f = v => v.toFixed(2), rows = [], T = {n:0, net:0, vol:0, comm:0}; let nc = 0;
+  zoneList().forEach(z => withZone(z.id, () => {
+    const rooms = state.ambienti.filter(live); let net = 0, vol = 0;
+    rooms.forEach(a => { const s = ambNet(a); net += s; if (!ambNoVol(a)) vol += s*ambHe(a); });
+    const c = commTotal();
+    T.n += rooms.length; T.net += net; T.vol += vol; if (c!==null) { T.comm += c; nc++; }
+    rows.push([z.nome, String(rooms.length), f(net), f(vol), c!==null ? f(c) : '-']);
+  }));
+  rows.push(['Totale', String(T.n), f(T.net), f(T.vol), nc ? f(T.comm) : '-']);
+  return {head:['Zona', 'Ambienti', 'Superficie netta (m²)', 'Volume (m³)', 'Superficie commerciale (m²)'], rows};
+}
+// gestione delle zone (File > Zone): rinomina, elimina (mai una zona con ambienti, mai l'ultima), crea
+function zoneDialog() {
+  hideAllMenus();
+  const L = zoneList(), cnt = id => state.ambienti.filter(a => ambZona(a)===id).length, fields = [{type:'head', label:'Zone del rilievo'}];
+  L.forEach((z, i) => {
+    const n = cnt(z.id);
+    fields.push({label:'Zona '+(i+1)+' ('+n+(n===1 ? ' ambiente' : ' ambienti')+')', id:'n'+z.id, value:z.nome});
+    if (L.length > 1) fields.push({label:'Elimina questa zona', id:'d'+z.id, type:'check', value:''});
+  });
+  fields.push({type:'head', label:'Nuova zona'}, {label:'Nome (vuoto = nessuna)', id:'nuova', value:''});
+  askDialog('Zone', fields, 'Una zona è un gruppo di ambienti: un piano, un appartamento. Con una zona sola non cambia niente; con più zone tabelle e superficie commerciale sono per zona e all\'esportazione scegli tutto o una zona. Si elimina solo una zona senza ambienti, mai l\'ultima.', v => {
+    const out = [], keep = L.filter(z => !v['d'+z.id]);
+    L.filter(z => v['d'+z.id]).forEach(z => { if (cnt(z.id)) { out.push('"'+z.nome+'" ha ambienti: non l\'ho eliminata (sposta prima gli ambienti con Cambio zona).'); keep.push(z); } });
+    if (!keep.length) { keep.push(L[0]); out.push('Resta sempre almeno una zona.'); }
+    const nz = L.filter(z => keep.includes(z)).map(z => ({id:z.id, nome:String(v['n'+z.id] || '').trim() || z.nome}));
+    const gone = L.filter(z => !keep.includes(z)), nn = String(v.nuova || '').trim();
+    if (!gone.length && !nn && nz.every((z, i) => z.nome===L.find(q => q.id===z.id).nome)) { setTip('Zone invariate.'); draw(); return; }
+    saveHistory();
+    state.zone = nz;
+    // 2.64: la base di una zona eliminata ne ricorda l'id (baseZone la ignora finche' la zona manca): con Annulla torna nella sua zona
+    if (nn) zoneAdd(nn);
+    commit([gone.length ? 'Eliminate: '+gone.map(z => z.nome).join(', ')+'.' : '', nn ? 'Nuova zona: '+nn+'. Gli ambienti si spostano con "Cambio zona" dal loro menu.' : '', out.join(' ')].filter(Boolean).join(' ') || 'Zone aggiornate.');
+    baseKeep();
+  }, () => draw());
+}
+// Cambio zona dal menu dell'ambiente (solo con piu' zone); con la casella anche gli ambienti uniti a questo (punti in comune), della stessa zona
+function zoneChangeAsk(idx) {
+  const a = state.ambienti[idx]; if (!a || !zoneMulti()) return;
+  const cur = ambZona(a);
+  askDialog('Cambio zona - '+a.name, [
+    {label:'Zona', id:'z', type:'select', value:String(cur), options:zoneList().map(z => ({value:String(z.id), label:z.nome}))},
+    {label:'Anche gli ambienti uniti a questo (stesso muro o punti in comune) che sono in "'+zoneName(cur)+'"', id:'uniti', type:'check', value:''},      // 2.64
+  ], 'Ora è in "'+zoneName(cur)+'". Muri e serramenti seguono gli ambienti; il nome si rinumera nella zona di arrivo.', v => {
+    const z = +v.z; if (!zoneById(z)) return;
+    const list = [a];
+    if (v.uniti) {                                                  // 2.64: ambienti collegati da punti in comune o dalle due facce di un muro, a partire da questo
+      const ix = edgeIndex(), wallNb = b => {                       // ambienti oltre i muri di b (faccia opposta)
+        const r = b.indices, n = r.length, out = new Set();
+        for (let k = 0; k < n; k++) { const e = ix.m.get(edgeKey(r[k], r[(k+1)%n])); if (e) e.segs.forEach(si => { const pi = wallPartnerIdx(si), g = pi!==null ? state.segments[pi] : null, f = g && ix.m.get(edgeKey(g.a, g.b)); if (f) f.ambs.forEach(c => out.add(c)); }); }
+        return out;
+      };
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i], bp = new Set(b.indices), nb = wallNb(b);
+        state.ambienti.forEach(c => { if (!list.includes(c) && ambZona(c)===cur && (nb.has(c) || c.indices.some(j => bp.has(j)))) list.push(c); });
+      }
+    }
+    if (list.every(b => ambZona(b)===z)) { setTip('Già in "'+zoneName(z)+'".'); return; }
+    saveHistory();
+    list.forEach(b => { _rnForce.add(rnKey(b.name)); b.zona = z; });
+    state.sel = null;
+    commit((list.length===1 ? a.name+' ora è' : list.length+' ambienti ora sono')+' in "'+zoneName(z)+'".');
+  }, () => draw());
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PIU' BASI (2.64): state.bases = tutte le planimetrie affiancate, state.underlay = quella attiva (pannello, Ricalca, Sposta base,
+//  calamita). Nel progetto: "underlay" = la base attiva (come prima, i progetti con una base non cambiano), "basi" = le altre.
+//  Ogni base puo' avere zona, ann {n, url} (planimetria di un annuncio), scalaOk (scala gia' certa o corretta).
+// ═══════════════════════════════════════════════════════════
+function baseAll() { const b = state.bases; return state.underlay && !b.includes(state.underlay) ? b.concat([state.underlay]) : b; }      // tutte, attiva compresa
+function baseNextX() {                                     // x libera a destra di basi e disegno (3 m di stacco); null = foglio vuoto
+  let r = -Infinity; baseAll().forEach(b => { r = Math.max(r, b.x + b.w*b.mpp); });
+  const db = drawingBounds(); if (db) r = Math.max(r, db.maxX);
+  return r===-Infinity ? null : r + 3;
+}
+// coordinate del ricalco vettoriale (PDF vettoriale, DXF) portate con la base: f = trasformazione del punto, k = scala delle lunghezze
+function vecMap(u, f, k) {
+  const P = u.vec; if (!P) return;
+  const dk = (x, y) => Math.round(x*20)+'_'+Math.round(y*20), km = new Map();      // 2.64: chiave delle porte dedotte (come dkey di dxfPlan), vecchia -> nuova
+  P.nodes.forEach(p => { const q = f(p); p.x = q.x; p.y = q.y; });
+  (P.ops || []).forEach(o => { const q = f({x:o.cx, y:o.cy}); o.cx = q.x; o.cy = q.y; o.width *= k; if (o.key) { const nk = dk(q.x, q.y); km.set(o.key, nk); o.key = nk; } });
+  (P.pil || []).forEach(o => { const q = f({x:o.x, y:o.y}); o.x = q.x; o.y = q.y; o.w *= k; o.h *= k; });
+  (P.walls || []).forEach(w => { if (w && w.t) w.t *= k; });
+  if (P.wallT) P.wallT *= k;
+  if (u.vecSrc) {
+    u.vecSrc.segs = u.vecSrc.segs.map(s => { const a = f({x:s[0], y:s[1]}), b = f({x:s[2], y:s[3]}); return [a.x, a.y, b.x, b.y]; });
+    (u.vecSrc.arcs || []).forEach(a => { const q = f(a); a.x = q.x; a.y = q.y; a.r *= k; });
+    const bx = u.vecSrc.opt && u.vecSrc.opt.box;                                    // 2.64: il riquadro della selezione va con le linee
+    if (bx) { const a = f({x:bx[0], y:bx[1]}), b = f({x:bx[2], y:bx[3]}); u.vecSrc.opt = Object.assign({}, u.vecSrc.opt, {box:[a.x, a.y, b.x, b.y]}); }
+  }
+  if (u.vecOff && u.vecOff.size) u.vecOff = new Set([...u.vecOff].map(s => {      // 2.64: porte dedotte scartate, alla posizione nuova
+    if (km.has(s)) return km.get(s);
+    const m = /^(-?\d+)_(-?\d+)$/.exec(s); if (!m) return s;
+    const q = f({x:m[1]/20, y:m[2]/20}); return dk(q.x, q.y);
+  }));
+}
+// nuova base da un'importazione. mode: 'next' = accanto alle altre (nuova planimetria), altrimenti come prima: prende il posto di quella attiva
+function baseAdd(u, mode) {
+  if (!mode && BASE_ADD) mode = 'new';
+  BASE_ADD = false;
+  const bs = state.bases;
+  if (!mode || (mode==='new' && !state.underlay)) {         // 2.64: 'next' va accanto anche senza basi, se c'e' gia' un disegno
+    const i = bs.indexOf(state.underlay);
+    if (i >= 0) { if (u.zona===undefined && state.underlay.zona!=null) u.zona = state.underlay.zona; bs[i] = u; } else bs.push(u);
+  } else {
+    const nx = baseNextX();
+    if (nx!==null) { const dx = nx - u.x; u.x += dx; if (u.vec) vecMap(u, p => ({x:p.x+dx, y:p.y}), 1); }
+    bs.push(u);
+    if (mode==='new' && u.zona===undefined) { saveHistory(); u.zona = zoneAdd('Zona '+(zoneList().length+1)); commit(null, true); }      // "Altra planimetria accanto": nuova zona
+  }
+  state.underlay = u;
+}
+function baseAddNew() { closeBasePanel(); importPlan(); BASE_ADD = true; }          // importPlan azzera BASE_ADD: la prossima base va accanto
+function basePick(i) {
+  const u = baseAll()[i]; if (!u || u===state.underlay) return;
+  if ($id('walls-panel').classList.contains('show')) wallsClose();
+  state.underlay = u; state.wallsPrev = null; state.moveBase = false;
+  const wasOpen = $id('base-panel').classList.contains('show'); refreshBasePanel(); $id('base-panel').classList.toggle('show', wasOpen);
+  setTip('Base attiva: '+(i+1)+(baseZone(u)!==null ? ' ('+zoneName(u.zona)+')' : '')+'. Ricalca ambienti, Adatta, Sposta base e scala agiscono su questa.'); draw();
+}
+function basesFit() {
+  const bs = baseAll(); if (!bs.length) return;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  bs.forEach(b => { const r = baseRect(b); x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); y0 = Math.min(y0, r.y0); y1 = Math.max(y1, r.y1); });
+  state.zoom = Math.min(Math.max(Math.min((W-60)/Math.max(x1-x0, 0.5), (H-60)/Math.max(y1-y0, 0.5)), 4), 2000);
+  state.panX = W/2 - (x0+x1)/2*state.zoom; state.panY = H/2 + (y0+y1)/2*state.zoom;
+  draw(); updateZoomLabel();
+}
+// numero e zona sopra ogni base, quando sono piu' di una (solo a video): quella attiva in giallo
+function drawBaseTags() {
+  const bs = baseAll(); if (PRINT || bs.length < 2) return;
+  ctx.save(); ctx.font = 'bold 12px '+FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  bs.forEach((u, i) => {
+    if (!u.visible) return;
+    const o = w2s(u.x, u.y), t = 'Base '+(i+1)+(baseZone(u)!==null ? ' - '+zoneName(u.zona) : '');
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(o.x, o.y-17, ctx.measureText(t).width+8, 16);
+    ctx.fillStyle = u===state.underlay ? '#ffe066' : '#c8d2e0'; ctx.fillText(t, o.x+4, o.y-3);
+  });
+  ctx.restore();
+}
+// cambio di scala di una base e di quello che c'e' disegnato sopra (elementi della sua zona; senza zona, quelli sul suo riquadro), attorno
+// all'angolo alto a sinistra della base. Annulla lo riporta com'era (la scala della base va con la storia: campo bs dello scatto).
+// 2.64: se la base cresce, le basi alla sua destra si spostano con i loro elementi (niente sovrapposizioni); ok = la scala diventa certa (scalaOk)
+function baseRescale(u, k, msg, ok) {
+  if (!u || !(k > 0) || Math.abs(k-1) < 1e-4) { if (u && ok) u.scalaOk = true; setTip('Scala invariata.'); return; }
+  const ox = u.x, oy = u.y, z = zoneMulti() ? baseZone(u) : null, R = baseRect(u), bsAll = baseAll();
+  const onR = (Q, p) => !!p && p.x >= Q.x0-1 && p.x <= Q.x1+1 && p.y >= Q.y0-1 && p.y <= Q.y1+1;
+  const shared = z!==null && bsAll.some(b => b!==u && baseZone(b)===z);      // 2.64: altra base della stessa zona: solo gli elementi sul riquadro di questa
+  const S = z!==null ? zoneMembers(z) : null;
+  const take = (el, p) => S ? S.has(el) && (!shared || onR(R, p)) : onR(R, p);
+  const sc = p => { p.x = ox + (p.x-ox)*k; p.y = oy + (p.y-oy)*k; };
+  const P = state.points, pre = new Set(P.filter(p => p && take(p, p)));
+  const nOk = state.segments.filter(g => g.ok && pre.has(P[g.a]) && pre.has(P[g.b])).length;      // 2.64: misure validate che cambierebbero: prima si chiede
+  if (nOk && !confirm(nOk+(nOk===1 ? ' misura validata (bloccata) sta' : ' misure validate (bloccate) stanno')+' nel disegno che cambia scala: con la correzione cambia'+(nOk===1 ? '' : 'no')+' lunghezza anche '+(nOk===1 ? 'lei' : 'loro')+'. Applico lo stesso?')) { setTip('Scala non cambiata.'); draw(); return; }
+  const dx = k > 1 ? (k-1)*u.w*u.mpp : 0, right = dx > 0 ? bsAll.filter(b => b!==u && b.x >= R.x1 - 0.01) : [];      // 2.64: basi a destra da spostare
+  const rTake = right.map(b => { const zb = zoneMulti() ? baseZone(b) : null, Sb = zb!==null && zb!==z ? zoneMembers(zb) : null, Rb = baseRect(b); return {Rb, take:(el, p) => Sb ? Sb.has(el) : onR(Rb, p)}; });
+  saveHistory(); _wfRef = null;                            // 2.64: niente "segui muri esterni": gli spessori cambiano con la scala
+  state.history[state.history.length-1].bs = {u, mpp:u.mpp, ok:!!u.scalaOk, mv:right.map(b => ({b, x:b.x}))};
+  if (ok) u.scalaOk = true;
+  const done = new Set();
+  baseElsMap(take, sc, k, done); costrMap((e, p) => onR(R, p), sc, k, done);
+  const nSc = state.scale.filter(s => done.has(s)).length;
+  u.mpp *= k; vecMap(u, p => ({x:ox + (p.x-ox)*k, y:oy + (p.y-oy)*k}), k);
+  const sh = p => { p.x += dx; };
+  right.forEach((b, i) => { baseElsMap(rTake[i].take, sh, 1, done); costrMap((e, p) => onR(rTake[i].Rb, p), sh, 1, done); b.x += dx; vecMap(b, p => ({x:p.x+dx, y:p.y}), 1); });
+  if ($id('walls-panel').classList.contains('show')) wallsSchedule();
+  commit((msg || 'Scala della base cambiata (lati x'+k.toFixed(3).replace('.', ',')+').')+(nOk ? ' Attenzione: '+nOk+(nOk===1 ? ' misura validata è cambiata' : ' misure validate sono cambiate')+' con la scala.' : '')+(nSc ? ' Le scale (rampe) si spostano ma non cambiano misura: controllale.' : '')+(right.length ? ' Le basi a destra si sono spostate per non sovrapporsi.' : '')+' Annulla lo riporta com\'era.');
+  baseKeep();
+}
+// 2.64: applica f (sul posto) agli elementi scelti da take(elemento, punto di riferimento); k = scala delle lunghezze (1 = solo spostamento);
+// done = elementi gia' trasformati, che non si ripetono. Le scale (rampe) seguono il loro punto di partenza senza cambiare misura
+function baseElsMap(take, f, k, done) {
+  const P = state.points, pts = new Set(), go = (el, p) => { if (done.has(el) || !take(el, p)) return false; done.add(el); return true; };
+  P.forEach(p => { if (p && go(p, p)) { f(p); pts.add(p); } });
+  if (k!==1) {
+    const segIn = g => !!g && pts.has(P[g.a]) && pts.has(P[g.b]);
+    state.segments.forEach(g => { if (!segIn(g)) return; if (g.thick && !g.thAuto) g.thick = +(g.thick*k).toFixed(3); if (g.qo) { g.qo.x *= k; g.qo.y *= k; } });
+    state.openings.forEach(o => { if (segIn(state.segments[o.segIdx])) o.width = +(o.width*k).toFixed(3); });
+    state.ambienti.forEach(a => {
+      if (!a.indices.every(i => pts.has(P[i]))) return;
+      if (a.lo) { a.lo.x *= k; a.lo.y *= k; }
+      if (a.qd) Object.values(a.qd).forEach(q => { if (!q) return; if (typeof q.d==='number') { q.d *= k; q.t = (+q.t || 0)*k; } else { if (typeof q.x==='number') q.x *= k; if (typeof q.y==='number') q.y *= k; } });      // quote nette spostate a mano
+    });
+  }
+  state.pilastri.forEach(r => { if (go(r, {x:r.x+r.w/2, y:r.y-r.h/2})) { const p = {x:r.x, y:r.y}; f(p); r.x = p.x; r.y = p.y; r.w *= k; r.h *= k; } });
+  state.labels.forEach(l => { if (go(l, l)) f(l); });
+  state.pencilLines.forEach(l => { if (l.pts && l.pts[0] && go(l, l.pts[0])) l.pts.forEach(f); });
+  state.scale.forEach(s => { if (!go(s, stairCenter(s))) return; const o = stairOrigin(s), q = {x:o.x, y:o.y}; f(q); stairShift(s, stairSnap(s), q.x-o.x, q.y-o.y); });
+  return pts;
+}
+function costrMap(take, f, k, done) {                      // 2.64: linee di costruzione (scelte sul loro centro), come baseElsMap
+  (state.costr || []).forEach(e => {
+    const c = e.k==='l' ? {x:(e.ax+e.bx)/2, y:(e.ay+e.by)/2} : e.k==='c' ? {x:e.cx, y:e.cy} : e.k==='q' ? {x:(e.x0+e.x1)/2, y:(e.y0+e.y1)/2} : null;
+    if (!c || done.has(e) || !take(e, c)) return; done.add(e);
+    const m = (kx, ky) => { const p = {x:e[kx], y:e[ky]}; f(p); e[kx] = p.x; e[ky] = p.y; };
+    if (e.k==='l') { m('ax', 'ay'); m('bx', 'by'); } else if (e.k==='c') { m('cx', 'cy'); e.r *= k; } else { m('x0', 'y0'); m('x1', 'y1'); }
+  });
+}
+function baseKeep() { const o = $id('base-panel').classList.contains('show'); refreshBasePanel(); $id('base-panel').classList.toggle('show', o && !!state.underlay); }      // 2.64: aggiorna il pannello Base senza aprirlo
+function baseBsNow(bs) { return {u:bs.u, mpp:bs.u.mpp, ok:!!bs.u.scalaOk, mv:(bs.mv || []).map(m => ({b:m.b, x:m.b.x}))}; }      // 2.64: stato attuale delle basi di un cambio di scala (Annulla/Ripeti)
+function baseMppSet(bs) {                                  // Annulla/Ripeti di un cambio di scala: la base torna alla scala dello scatto (2.64: anche scala certa e basi spostate)
+  const u = bs && bs.u; if (!u) return;
+  const k = bs.mpp/u.mpp;
+  if (k > 0 && Math.abs(k-1) >= 1e-12) { vecMap(u, p => ({x:u.x + (p.x-u.x)*k, y:u.y + (p.y-u.y)*k}), k); u.mpp = bs.mpp; }
+  if (bs.ok!==undefined) { if (bs.ok) u.scalaOk = true; else delete u.scalaOk; }
+  (bs.mv || []).forEach(m => { const dx = m.x - m.b.x; if (Math.abs(dx) < 1e-12) return; m.b.x = m.x; vecMap(m.b, p => ({x:p.x+dx, y:p.y}), 1); });
+  baseKeep();
+}
+// superficie del disegno sopra la base: netta degli ambienti e commerciale calcolata dall'app (null se non calcolabile)
+function baseMeasure(u) {
+  const z = zoneMulti() ? baseZone(u) : null;
+  if (zoneMulti() && z===null) {                           // base senza zona tra piu' zone: gli ambienti che stanno sul suo riquadro
+    const R = baseRect(u); let net = 0;
+    state.ambienti.forEach(a => { const c = ambCenter(a); if (live(a) && c && a.indices.length >= 3 && c.x >= R.x0 && c.x <= R.x1 && c.y >= R.y0 && c.y <= R.y1) net += ambNet(a); });
+    return {net, comm:null};
+  }
+  return withZone(z, () => { let net = 0; state.ambienti.forEach(a => { if (live(a)) net += ambNet(a); }); return {net, comm:commTotal()}; });
+}
+// (b) scala proposta dai m2 dichiarati nell'annuncio: rapporto tra superficie dichiarata e superficie misurata sul disegno
+function baseScaleM2(u, auto) {
+  hideAllMenus();
+  u = u || state.underlay; if (!u) return;
+  const im = state.immobile || {}, S0 = annNum(im.superficie), M = baseMeasure(u);
+  const nAnn = Math.max(state.bases.filter(b => b.ann).length, (im.planimetrie || []).length), Sd = S0 > 0 && nAnn > 1 ? Math.round(S0/nAnn*100)/100 : S0;      // 2.64: con piu' planimetrie si propone la parte di questa
+  if (!(M.net > 0)) { setTip('Prima ricalca o disegna gli ambienti sulla planimetria: la scala si ricava dal rapporto tra la superficie misurata e quella dell\'annuncio.', 'warn'); return; }
+  const m2 = v => v.toFixed(2).replace('.', ','), kq = (S, m) => S > 0 && m > 0 ? Math.sqrt(S/m) : null, kt = k => k ? 'lati x'+k.toFixed(3).replace('.', ',') : '-';
+  const tipo = im.sup_tipo==='commerciale' ? ' di superficie commerciale' : im.sup_tipo==='calpestabile' ? ' di superficie calpestabile' : ' (l\'annuncio non dice se sono commerciali o calpestabili)';
+  const opts = (M.comm!=null ? [{value:'c', label:'Commerciale: lo confronto con la superficie commerciale del disegno'}] : []).concat([{value:'n', label:'Calpestabile: lo confronto con la superficie netta degli ambienti'}]);
+  const def = M.comm!=null && im.sup_tipo!=='calpestabile' ? 'c' : 'n';
+  const hint = (S0 > 0 ? 'L\'annuncio dichiara '+m2(S0)+' m²'+tipo+(nAnn > 1 ? ' per tutto l\'immobile, su '+nAnn+' planimetrie: ti propongo la parte di questa, '+m2(S0)+' / '+nAnn+' = '+m2(Sd)+' m² (se conosci i m² di questa planimetria, scrivili)' : '')+'. ' : 'L\'annuncio non dichiara la superficie: scrivila se la conosci. ')+
+    'Il disegno su questa base misura '+(M.comm!=null ? m2(M.comm)+' m² commerciali (calcolati dall\'app, con i muri) e ' : '')+m2(M.net)+' m² netti degli ambienti. '+
+    (Sd > 0 ? 'Scala proposta: '+(M.comm!=null ? kt(kq(Sd, M.comm))+' se il dato è commerciale, ' : '')+kt(kq(Sd, M.net))+' se è calpestabile. ' : '')+
+    'Con OK base e disegno sopra cambiano scala insieme; Annulla (↩) li riporta com\'erano.';
+  askDialog('Scala dai m² dell\'annuncio', [
+    {label:nAnn > 1 ? 'Superficie di questa planimetria (m²)' : 'Superficie dell\'annuncio (m²)', id:'s', value:Sd > 0 ? String(Sd).replace('.', ',') : ''},      // 2.64: Sd = parte di questa planimetria
+    {label:'Il dato dell\'annuncio è', id:'t', type:'select', value:def, options:opts},
+  ], hint, v => {
+    const S = annNum(v.s), m = v.t==='c' ? M.comm : M.net, k = kq(S, m);
+    if (!k) { setTip('Superficie non valida: scrivi i m² dell\'annuncio.'); return; }
+    if ((k < 0.33 || k > 3) && !confirm('La correzione è molto forte ('+kt(k)+'): la applico lo stesso?')) return;
+    baseRescale(u, k, 'Scala dai m² dell\'annuncio ('+m2(S)+' m² '+(v.t==='c' ? 'commerciali' : 'calpestabili')+'): '+kt(k)+'.', true);      // 2.64: true = scala certa, con Annulla
+  }, () => { if (auto) u.scalaAsked = true; draw(); });
+}
+// (c) correzione con una misura scritta sulla pianta: due punti con lo strumento Misura (calamita su punti e angoli della base), poi il valore
+function baseScaleFix(u) {
+  hideAllMenus();
+  u = u || state.underlay; if (!u) return;
+  setTool('measure'); state.scaleFix = u;
+  setTip('Correggi scala: tocca i due estremi di una quota scritta sulla pianta (si agganciano ai punti e agli angoli della base), poi scrivi la misura letta.');
+}
+function baseScaleFixAsk(u, d) {
+  askDialog('Correggi scala della base', [{label:'Misura scritta sulla pianta (m)', id:'v', value:'', type:'number'}],
+    'Sul disegno la distanza tra i due punti è '+d.toFixed(3).replace('.', ',')+' m. Scrivi la misura letta sulla pianta (per esempio 3,45): base e disegno sopra si adeguano insieme. Annulla (↩) li riporta com\'erano.', v => {
+      const L = parseFloat(v.v);
+      if (!(L > 0)) { setTip('Misura non valida.'); return; }
+      baseRescale(u, L/d, 'Scala corretta con una misura della pianta: '+L.toFixed(2).replace('.', ',')+' m (lati x'+(L/d).toFixed(3).replace('.', ',')+').', true);      // 2.64: true = scala certa, con Annulla
+    }, () => draw());
+}
+
+// ═══════════════════════════════════════════════════════════
+//  IMPORTA ANNUNCIO (2.64): il file annunci_....json del segnalibro "Cattura annuncio" (oggetto con "annunci", oppure un elenco di schede).
+//  Scheda Immobile nel progetto (state.immobile, facoltativo: DATA_FMT invariato); ogni planimetria diventa una base affiancata e una zona.
+//  Le foto restano link. Planimetria che il browser non puo' leggere (errore o blocco CORS): si carica a mano il file.
+// ═══════════════════════════════════════════════════════════
+var ANN_PEND = null;                                       // planimetria in attesa del file scelto a mano {done}
+const ANN_F = [['titolo', 'Titolo'], ['url', 'Link dell\'annuncio'], ['fonte', 'Portale'], ['indirizzo', 'Indirizzo'], ['comune', 'Comune'], ['provincia', 'Provincia'],
+  ['lat', 'Latitudine'], ['lon', 'Longitudine'], ['prezzo', 'Prezzo (euro)'], ['superficie', 'Superficie (m²)'], ['locali', 'Locali'], ['camere', 'Camere'], ['bagni', 'Bagni'],
+  ['piano', 'Piano'], ['piani_edificio', 'Piani dell\'edificio'], ['stato', 'Stato'], ['anno_costruzione', 'Anno di costruzione'], ['classe_energetica', 'Classe energetica'], ['riscaldamento', 'Riscaldamento']];
+// numero da numero o testo ("85 m²", "1.200", "85,5", "€ 250.000"); NaN se non c'e'
+function annNum(v) {
+  if (typeof v==='number') return isFinite(v) ? v : NaN;
+  if (v && typeof v==='object') return annNum(v.value!=null ? v.value : v.valore);
+  const m = /\d[\d.,]*/.exec(String(v==null ? '' : v)); if (!m) return NaN;
+  let s = m[0].replace(/[.,]$/, '');
+  if (s.includes('.') && s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) s = s.replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return parseFloat(s);
+}
+function annSup() { const s = state.immobile && annNum(state.immobile.superficie); return s > 0 ? s : 0; }
+function annTxt(v) { if (v==null) return ''; if (typeof v==='object') return v.value!=null ? String(v.value) : String(v.nome || v.name || ''); return String(v).trim(); }
+function annRecords(o) {
+  let list = Array.isArray(o) ? o : null;
+  if (!list && o && typeof o==='object') list = ['annunci', 'elenco', 'records', 'items'].map(k => o[k]).find(Array.isArray) || (o.url || o.titolo ? [o] : Object.values(o).find(v => Array.isArray(v) && v.some(r => r && typeof r==='object' && (r.url || r.planimetrie))));
+  return (list || []).filter(r => r && typeof r==='object' && !r.errore);
+}
+function annLabel(r, i) {
+  const p = annNum(r.prezzo), s = annNum(r.superficie);
+  return (i+1)+'. '+[annTxt(r.titolo) || 'Annuncio', annTxt(r.comune), p > 0 ? Math.round(p).toLocaleString('it-IT')+' euro' : '', s > 0 ? s+' m²' : '', (r.planimetrie || []).length+' planim.'].filter(Boolean).join(' - ');
+}
+function annSupComm(r) {                                   // il dato di superficie e' commerciale? (dettaglio con la commerciale, o la parola nel testo)
+  const det = Array.isArray(r.superficie_dettaglio) ? r.superficie_dettaglio : [];
+  return det.some(d => d && typeof d==='object' && d.commerciale!=null && d.commerciale!=='') || det.some(d => /commercial/i.test(typeof d==='string' ? d : String((d && d.ambito) || ''))) || /commercial/i.test(String(r.superficie || ''));
+}
+function annScheda(r, fonte) {
+  const s = {};
+  ANN_F.forEach(([k]) => { const t = annTxt(r[k]); if (t) s[k] = t; });
+  if (!s.fonte && r.fonte==null && fonte) s.fonte = String(fonte);
+  const sup = annNum(r.superficie); if (sup > 0) s.superficie = sup; else delete s.superficie;
+  if (annSupComm(r)) s.sup_tipo = 'commerciale';
+  if (r.ascensore===true || r.ascensore===false) s.ascensore = r.ascensore;
+  if (r.id!=null) s.id = String(r.id);
+  const det = Array.isArray(r.superficie_dettaglio) ? r.superficie_dettaglio : [];
+  const dt = det.map(d => typeof d==='string' ? d : !d ? '' : [annTxt(d.ambito), annTxt(d.superficie), d.commerciale!=null && d.commerciale!=='' ? 'commerciale '+annTxt(d.commerciale) : '',
+    d.coefficiente!=null && d.coefficiente!=='' ? 'coeff. '+annTxt(d.coefficiente) : '', d.piano ? 'piano '+annTxt(d.piano) : ''].filter(Boolean).join(' - ')).filter(Boolean).join('\n');
+  if (dt) s.superficie_dettaglio = dt;
+  const foto = (Array.isArray(r.foto) ? r.foto : []).map(f => typeof f==='string' ? {url:f} : f && f.url ? Object.assign({url:String(f.url)}, f.ambiente ? {ambiente:String(f.ambiente)} : {}) : null).filter(Boolean);
+  if (foto.length) s.foto = foto;
+  const pl = (Array.isArray(r.planimetrie) ? r.planimetrie : []).map(p => typeof p==='string' ? p : p && p.url).filter(Boolean).map(String);
+  if (pl.length) s.planimetrie = pl;
+  return s;
+}
+function importAnnuncio() { hideAllMenus(); const i = $id('file-ann'); i.value = ''; i.click(); }
+$id('file-ann').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let o; try { o = JSON.parse(rd.result); } catch (err) { alert('Il file non è un JSON leggibile: '+err.message); return; }
+    const list = annRecords(o), fonte = o && !Array.isArray(o) ? o.fonte : '';
+    if (!list.length) { alert('Nel file non ho trovato annunci: serve il file annunci_....json del segnalibro "Cattura annuncio".'); return; }
+    if (list.length===1) { annPick(list[0], fonte); return; }
+    askDialog('Scegli l\'annuncio', [{label:'Annuncio', id:'a', type:'select', value:'0', options:list.map((r, i) => ({value:String(i), label:annLabel(r, i)}))}],
+      'Il file contiene '+list.length+' annunci: scegli quello da importare.', v => annPick(list[+v.a] || list[0], fonte));
+  };
+  rd.readAsText(f);
+});
+function annPick(r, fonte) {
+  const sch = annScheda(r, fonte), plans = sch.planimetrie || [];
+  if (state.immobile) {                                    // 2.64: anche lo stesso annuncio (o schede senza link) chiede conferma: basi e zone si aggiungerebbero di nuovo
+    const same = !!sch.url && state.immobile.url===sch.url;
+    if (!confirm(same ? 'Questo annuncio è già nel progetto: lo importo di nuovo? Le sue planimetrie si aggiungono come basi e zone nuove, accanto a quelle che ci sono.' : 'Il progetto ha già una scheda immobile: la sostituisco con quella dell\'annuncio scelto?')) return;
+  }
+  const reuse = !state.ambienti.length && !state.bases.some(b => baseZone(b)!==null) && zoneList().length===1;      // foglio vuoto: la prima planimetria usa la zona 1
+  const run = names => {
+    saveHistory(); state.immobile = sch;
+    const ids = !names ? [zoneDef()] : names.map((nm, i) => {
+      if (i===0 && reuse) { if (!state.zone) state.zone = zoneList().map(z => Object.assign({}, z)); state.zone[0].nome = nm; return state.zone[0].id; }
+      return zoneAdd(nm);
+    });
+    commit('Scheda immobile importata'+(plans.length ? ': carico '+(plans.length===1 ? 'la planimetria...' : 'le '+plans.length+' planimetrie...') : '. L\'annuncio non ha planimetrie: disegna a mano o importa la catastale.'));
+    if (plans.length) annLoadAll(plans, ids);
+  };
+  if (!plans.length) { run([]); return; }
+  if (plans.length===1 && reuse) { run(null); return; }
+  askDialog('Planimetrie dell\'annuncio', plans.map((p, i) => ({label:'Nome della zona per la planimetria '+(i+1), id:'z'+i, value:'Piano '+(i+1)})),
+    'Ogni planimetria diventa una base, affiancata alle altre, e una zona del rilievo: quello che disegni sopra entra da solo nella sua zona. I nomi si cambiano poi da File, Zone.',
+    v => run(plans.map((p, i) => String(v['z'+i] || '').trim() || 'Piano '+(i+1))));
+}
+function annCanvas(img) {
+  const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+  if (!(c.width > 0 && c.height > 0)) throw new Error('immagine vuota');
+  const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(img, 0, 0);
+  return c;
+}
+// planimetria dal link: immagine con richiesta CORS (se il sito non la permette il caricamento fallisce o il canvas resta bloccato), PDF con fetch
+async function annFetch(url) {
+  if (/\.pdf(?:[?#]|$)/i.test(url)) {                      // 2.64: anche il PDF ha 20 s al massimo per arrivare
+    const ac = typeof AbortController==='function' ? new AbortController() : null, t = ac ? setTimeout(() => ac.abort(), 20000) : 0;
+    let b;
+    try { const r = await fetch(url, ac ? {mode:'cors', signal:ac.signal} : {mode:'cors'}); if (!r.ok) throw new Error('errore '+r.status); b = await r.blob(); }
+    catch (err) { throw ac && ac.signal.aborted ? new Error('tempo scaduto') : err; }
+    finally { clearTimeout(t); }
+    return annPdfCanvas(b);
+  }
+  const img = await new Promise((ok, ko) => {
+    const im = new Image(), t = setTimeout(() => ko(new Error('tempo scaduto')), 20000);
+    im.crossOrigin = 'anonymous';
+    im.onload = () => { clearTimeout(t); ok(im); }; im.onerror = () => { clearTimeout(t); ko(new Error('immagine non caricata')); };
+    im.src = url;
+  });
+  const c = annCanvas(img); c.getContext('2d').getImageData(0, 0, 1, 1);          // canvas bloccato dal browser (CORS): qui lancia l'errore
+  return {cv:c, mpp:null};
+}
+async function annImgFile(f) {
+  const url = URL.createObjectURL(f);
+  try { return annCanvas(await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('immagine non leggibile')); im.src = url; })); }
+  finally { URL.revokeObjectURL(url); }
+}
+// (a) planimetria in PDF: lettura della pagina come per la catastale (impLoadPdf: barra "N metri" o scala "1:100" scritta), poi l'immagine e la scala
+async function annPdfCanvas(blob) {
+  impPdfReset(); imp.src = null; imp.mpp = null; imp.note = '';
+  try {
+    if (await impLoadPdf(blob)===false) throw new Error('nessuna pagina scelta');
+    if (!imp.src) throw new Error('pagina non leggibile');
+    return {cv:imp.src, mpp:imp.mpp || null};
+  } finally { imp.src = null; imp.mpp = null; impPdfReset(); }
+}
+// scala provvisoria: il riquadro dei tratti scuri vale circa 1,3 volte i m2 dell'annuncio (divisi per le planimetrie); senza dato 70 m2
+function annMppGuess(d, w, h, n) {
+  let x0 = w, x1 = -1, y0 = h, y1 = -1; const st = Math.max(1, Math.round(Math.max(w, h)/900));
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { const k = (y*w+x)*4; if (d[k]+d[k+1]+d[k+2] < 480) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  const ap = x1 > x0 && y1 > y0 ? (x1-x0)*(y1-y0) : w*h, S = annSup()/Math.max(1, n || 1) || 70;
+  return Math.min(0.05, Math.max(0.002, Math.sqrt(S*1.3/ap)));
+}
+function annBase(r, i, zona, url, n) {
+  const src = r.cv, k = Math.min(1, 3500/Math.max(src.width, src.height));          // piu' grande non serve e su telefono finisce la memoria
+  const w = Math.max(1, Math.round(src.width*k)), h = Math.max(1, Math.round(src.height*k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d', {willReadFrequently:true}); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(src, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, mpp = r.mpp ? r.mpp/k : annMppGuess(d, w, h, n);
+  const u = {mask:inkMask(d, w, h, mpp, 'photo', DARK_THRESH), w, h, mpp, x:0, y:h*mpp, alpha:0.6, visible:true, color:c, showColor:true, zona, ann:{n:i+1, url:/^data:/i.test(url) ? '' : url}};
+  if (r.mpp) u.scalaOk = true;
+  buildUnderlayView(u);
+  baseAdd(u, 'next');
+  return u;
+}
+async function annLoadAll(plans, ids) {
+  const fail = [], made = [];
+  try {
+    for (let i = 0; i < plans.length; i++) {
+      busy('Carico la planimetria '+(i+1)+' di '+plans.length+'...'); await pause(20);
+      try { made.push(annBase(await annFetch(plans[i]), i, ids[i], plans[i], plans.length)); } catch (err) { fail.push(i); }
+    }
+  } finally { busy(null); }
+  annAskFile(fail, 0, plans, ids, made);
+}
+// planimetrie non lette dal link: una alla volta, link per aprirla e file scelto a mano; Salta = resta fuori (la zona resta)
+function annAskFile(fail, k, plans, ids, made) {
+  if (k >= fail.length) { annDone(made, plans.length); return; }
+  const i = fail[k], url = plans[i], next = () => annAskFile(fail, k+1, plans, ids, made);
+  askDialog('Planimetria '+(i+1)+' da caricare a mano', [], 'Il browser non può usare questa immagine dal sito dell\'annuncio (errore di caricamento o immagine bloccata dal sito). Aprila con il link qui sotto, salvala sul dispositivo (tasto destro o tieni premuto, Salva immagine) e caricala con "Scegli il file". Salta = la planimetria resta fuori.', () => {
+    ANN_PEND = {done:res => { if (res) { try { made.push(annBase(res, i, ids[i], url, plans.length)); } catch (err) { alert('Planimetria non leggibile: '+err.message); } } next(); }};
+    const inp = $id('file-ann-img'); inp.value = ''; inp.click();
+  }, next);
+  dlgButtons('Scegli il file', 'Salta');
+  if (/^https?:/i.test(url)) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Apri la planimetria '+(i+1)+' in una nuova scheda'; a.style.cssText = 'display:block;color:#9fd0ff;margin:6px 0 10px;word-break:break-all;font-size:14px'; $id('dialog-fields').appendChild(a); }
+}
+$id('file-ann-img').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0], P = ANN_PEND; ANN_PEND = null; if (!P) return;
+  if (!f) { P.done(null); return; }
+  let res = null;
+  try { busy('Leggo la planimetria...'); res = /\.pdf$/i.test(f.name) || f.type==='application/pdf' ? await annPdfCanvas(f) : {cv:await annImgFile(f), mpp:null}; }
+  catch (err) { alert('Planimetria non leggibile: '+err.message); }
+  finally { busy(null); }
+  P.done(res);
+});
+$id('file-ann-img').addEventListener('cancel', () => { const P = ANN_PEND; ANN_PEND = null; if (P) P.done(null); });      // scelta del file annullata = Salta
+function annDone(made, n) {
+  if (!made.length) { refreshBasePanel(); setTip('Nessuna planimetria caricata: la scheda immobile e le zone restano. Puoi importare la planimetria da File, Importa planimetria.', 'warn'); return; }
+  state.underlay = made[0]; state.wallsPrev = null; state.moveBase = false;
+  refreshBasePanel(); basesFit();
+  setTimeout(() => { try { underlayCorners(); } catch (e) {} }, 400);
+  const nk = made.filter(u => u.scalaOk).length;
+  const msg = (made.length===n ? (n===1 ? 'Planimetria caricata come base' : 'Le '+n+' planimetrie sono basi affiancate, una per zona') : made.length+' planimetrie su '+n+' caricate')+'. '+
+    (nk ? 'Scala letta dal PDF su '+nk+'. ' : '')+(nk < made.length ? 'Scala provvisoria: dopo il ricalco te la propongo dai m² dell\'annuncio (pannello Base: anche "Correggi con una misura"). ' : '');
+  if (prog()) { setTip(msg+'Il ricalco si fa nello Stato di fatto.'); return; }
+  $id('base-panel').classList.add('show'); wallsOpen();
+  setTip(msg+'Ricalco proposto sulla '+(made.length > 1 ? 'prima' : 'planimetria')+' (in arancione): controlla e Applica, oppure Chiudi e disegna a mano.'+(made.length > 1 ? ' Le altre: dopo Applica o Chiudi, scegli la base nel pannello Base e Ricalca ambienti.' : ''));      // 2.64: il pannello del ricalco puo' coprire la scelta della base
+}
+// scheda immobile (File > Scheda immobile): consultare e correggere i dati; foto e planimetrie restano link
+function schedaImmobile() {
+  hideAllMenus();
+  const s = state.immobile || {};
+  const fields = ANN_F.map(([k, l]) => ({label:l, id:'f_'+k, value:s[k]==null ? '' : k==='superficie' ? String(s[k]).replace('.', ',') : String(s[k])}));
+  fields.splice(10, 0, {label:'Il dato di superficie è', id:'sup_tipo', type:'select', value:s.sup_tipo || '', options:[{value:'', label:'Non indicato'}, {value:'commerciale', label:'Commerciale'}, {value:'calpestabile', label:'Calpestabile'}]});
+  fields.push({label:'Ascensore', id:'asc', type:'select', value:s.ascensore===true ? 'si' : s.ascensore===false ? 'no' : '', options:[{value:'', label:'Non indicato'}, {value:'si', label:'Sì'}, {value:'no', label:'No'}]},
+    {label:'Superficie nel dettaglio', id:'det', type:'textarea', value:s.superficie_dettaglio || ''},
+    {label:'Foto (link, uno per riga)', id:'foto', type:'textarea', value:(s.foto || []).map(f => (f.ambiente ? f.ambiente+' - ' : '')+f.url).join('\n')},
+    {label:'Planimetrie (link, uno per riga)', id:'plan', type:'textarea', value:(s.planimetrie || []).join('\n')});
+  askDialog('Scheda immobile', fields, 'Dati dell\'annuncio salvati nel progetto (anche nell\'esportazione delle quantità). Le foto restano link: non si scaricano.', v => {
+    const n = {};
+    ANN_F.forEach(([k]) => { const t = String(v['f_'+k] || '').trim(); if (t) n[k] = t; });
+    if (n.superficie) { const x = annNum(n.superficie); if (x > 0) n.superficie = x; else delete n.superficie; }
+    if (v.sup_tipo) n.sup_tipo = v.sup_tipo;
+    if (v.asc==='si') n.ascensore = true; else if (v.asc==='no') n.ascensore = false;
+    if (String(v.det || '').trim()) n.superficie_dettaglio = String(v.det).trim();
+    const foto = String(v.foto || '').split('\n').map(r => r.trim()).filter(Boolean).map(r => { const m = /(https?:\/\/\S+|data:\S+)/i.exec(r); if (!m) return null; const amb = r.slice(0, m.index).replace(/\s*-\s*$/, '').trim(); return amb ? {url:m[1], ambiente:amb} : {url:m[1]}; }).filter(Boolean);
+    if (foto.length) n.foto = foto;
+    const pl = String(v.plan || '').split('\n').map(r => r.trim()).filter(Boolean); if (pl.length) n.planimetrie = pl;
+    if (s.id) n.id = s.id;
+    saveHistory(); state.immobile = Object.keys(n).length ? n : null;
+    commit(state.immobile ? 'Scheda immobile salvata.' : 'Scheda immobile vuota: tolta dal progetto.');
+  }, () => draw());
+  const links = [s.url ? [s.url, 'Apri l\'annuncio'] : null].concat((s.foto || []).map((f, i) => [f.url, 'Foto '+(i+1)+(f.ambiente ? ' ('+f.ambiente+')' : '')])).filter(x => x && /^https?:/i.test(x[0]));
+  if (links.length) {
+    const box = document.createElement('div'); box.style.cssText = 'margin:8px 0;font-size:13px;line-height:1.8';
+    links.forEach(([u, t]) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; a.style.cssText = 'color:#9fd0ff;margin-right:12px;white-space:nowrap'; box.appendChild(a); box.append(' '); });
+    $id('dialog-fields').appendChild(box);
+  }
+}
 // ═══════════════════════════════════════════════════════════
 //  UTILITY
 // ═══════════════════════════════════════════════════════════
@@ -12741,6 +13448,7 @@ function placePaste(ax, ay) {
       c.qd = Object.fromEntries(Object.entries(c.qd).filter(([k]) => k[0]!=='p' || lm.get(k.slice(1))).map(([k, v]) => [k[0]==='p' ? 'p'+lm.get(k.slice(1)) : k, v]));
       if (!Object.keys(c.qd).length) delete c.qd;
     }
+    { const cc = ambCenter(c), zb = cc ? zoneBaseAt(cc.x, cc.y) : null; if (zb!==null) c.zona = zb; }      // 2.64: incollato sopra una base con zona = quella zona, altrimenti la zona di partenza
     state.ambienti.push(c);
   });
   setTool('select');
@@ -12851,8 +13559,8 @@ function fileBase() {
 function redo() {
   hideAllMenus();
   if (!state.redo.length) { setTip('Niente da ripetere.'); return; }
-  const r = state.redo.pop(), keep = state.redo;
-  state.history.push(snapshot()); restore(r); state.redo = keep; commit('Ripetuto.');
+  const r = state.redo.pop(), keep = state.redo, h = snapshot(); if (r.bs) h.bs = baseBsNow(r.bs);          // 2.64: scala della base (e basi spostate)
+  state.history.push(h); restore(r); if (r.bs) baseMppSet(r.bs); state.redo = keep; commit('Ripetuto.');
 }
 // F1: dati del rilievo (nel .json come campo facoltativo "meta")
 var META_FIELDS = [['oggetto','Oggetto (titolo della tavola)'], ['indirizzo','Indirizzo e Comune'], ['catasto','Dati catastali (foglio, particella, sub)'], ['piano','Piano'],
@@ -12893,6 +13601,7 @@ var TABLE_NOTES = {
          'RAI = rapporto aeroilluminante: finestre e porte-finestre sulla superficie dell\'ambiente, minimo 1/8. (!) = non rispettato.'],
   serr: ['Largh. = larghezza, Alt. = altezza, Dav. = davanzale, Sp. = spessore. Misure della bucatura, in metri. Le porte sono in una tabella a parte.',
          'Spessore del vetro, distanziatore, cassonetto e misure delle specchiature sono nel file CSV, che ha tutte le colonne. Con "Dati per ordine" cassonetto e sottofinestra sono anche qui.'],
+  zone: ['Una riga per zona. Nella superficie commerciale di ogni zona un muro tra due zone conta metà spessore.'],
   porte: ['Largh. = larghezza, Alt. = altezza, Sp. = spessore. Misure del vano, in metri.',
           'Mano: guardando la porta dal lato verso cui apre (il lato da cui si tira), cerniere a destra = DX, a sinistra = SX.'],
 };
@@ -13217,8 +13926,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.63';
-const APP_NOTE = ["Quote nette degli ambienti: agli estremi un puntino pieno al posto del tick (5 px a video, 1 mm in stampa, cerchio pieno da 5 cm nel DXF sul layer QUOTE_AMBIENTI), centrato dove la linea di quota incontra la faccia del muro.", "Negli ambienti non rettangolari i puntini stanno sulle facce dei muri accanto; il numero è sempre la lunghezza del lato della stanza, da spigolo a spigolo. A un angolo rientrante, accanto a un risalto corto o a un angolo quasi piatto (oltre 150 gradi) il puntino va sul prolungamento della faccia o in perpendicolare allo spigolo, con un richiamo sottile dall'angolo.", "Le quote nette partono tutte a 20 cm dalla faccia del muro. In PDF, JPG e Word, se una quota netta tocca un'altra quota netta, l'asse di un serramento, il blocco del nome dell'ambiente o un altro testo, l'app la sposta da sola verso l'interno dell'ambiente; quelle spostate a mano restano dove le hai messe.", "Quote nette spostabili a mano liberamente: avanti e indietro in perpendicolare al lato, anche fuori dalla stanza, con i puntini sempre sulla faccia dei muri o sul loro prolungamento; il testo scorre lungo la linea. Restano sul loro lato anche dopo Spezza, cancellazione di un punto, Sposta ambiente, copia nel Rilevato e Copia/Incolla dell'ambiente. I progetti già salvati si aprono con le quote dove erano, anche quelle portate fuori dalla stanza.", "Quote nette e asse dei serramenti disegnati da un'unica geometria per video, stampa e DXF. L'aspetto dell'asse non cambia.", "Rilevato più veloce: dopo ogni quota il calcolo riguarda solo i punti legati alle quote. Stesso risultato, con 300 punti da 266 a 29 millesimi di secondo.", "Spostando e ingrandendo la vista il disegno è circa il 40% più veloce, anche su telefono: non si ricalcolano più varchi dei serramenti, muri grafici, avviso RAI ed evidenziazione dell'ambiente. Trascinando un punto lo spessore automatico si ricalcola solo sui muri vicini (al rilascio su tutti); nei rilievi grandi il trascinamento resta però quasi uguale, perché il tempo lo prende il disegno dei muri campiti. Bozza nel browser salvata con metà del lavoro.", "Esporta quantità e tavole di confronto (PDF, Word): nella parte del Progetto spessori automatici e tipo dei muri esterni sono quelli del Progetto anche se esporti stando nello Stato di fatto.", "Sul computer i file esportati si salvano subito, senza la finestra Condividi / Salva / Annulla, che resta su telefono e tablet.", "Presa decisa dal tocco: su un portatile con schermo touch il dito prende punti, muri e quote con i raggi larghi, il mouse con quelli stretti; vale anche per un telefono usato col mouse.", "Menu più chiari: in Vista \"Lunghezze dei muri\" e \"Misure nette delle stanze\" (stesso nome nelle quote da esportare); in Modifica una sola voce \"Cancella disegni temporanei\", con una casella per quote temporanee e linee di costruzione; descrizioni di Stanza poligonale (con i muri) e Ambiente da punti (senza muri, su punti esistenti); \"Spessori standard\" passa nel menu File, sotto Dati del rilievo.", "Tolto il codice del vecchio Rilievo in loco, non più raggiungibile dalla 2.59: la barra in basso del Rilevato resta com'era, i progetti vecchi si aprono come prima.", "Pulizia del codice: tolte funzioni, variabili e regole grafiche non più usate. Prima di pubblicare, controllo automatico del codice."];
+const APP_VERSION = '2.64';
+const APP_NOTE = ["File > Importa annuncio (solo sul computer). Si apre il file del segnalibro \"Cattura annuncio\"; con più annunci si sceglie dall'elenco. Le planimetrie diventano basi affiancate al disegno, una zona per planimetria, e su quella attiva parte il ricalco proposto. Una planimetria che il sito non lascia leggere si carica a mano. Lo stesso annuncio importato due volte chiede conferma.", "Scheda immobile salvata nel progetto (File > Scheda immobile): dati dell'annuncio consultabili e modificabili, foto come link. Si apre anche sul telefono.", "Più basi nello stesso progetto. Nel pannello Base si sceglie la base attiva; \"Altra planimetria accanto\" aggiunge una base con la sua zona.", "Zone (File > Zone, Cambio zona dal menu dell'ambiente, anche per gli ambienti uniti dallo stesso muro). Con più zone, tabelle e superficie commerciale sono per zona, c'è il riassunto zone e negli export (PDF, JPG, Word, DXF, CSV, quantità) si sceglie tutto o una zona. Un muro tra due zone conta metà spessore a ciascuna e la nota del metodo mostra il conto; i nomi si numerano per zona; gli elementi fuori dagli ambienti vanno nella zona dell'ambiente più vicino. Con una zona sola non cambia niente.", "Scala della planimetria d'annuncio: dal PDF quando c'è, poi proposta dai m² dell'annuncio dopo il ricalco (con più planimetrie la parte di ciascuna), poi \"Correggi con una misura\" (due punti e il valore scritto sulla pianta). Base e disegno cambiano scala insieme, le basi accanto si spostano per non sovrapporsi, le misure validate chiedono conferma e Annulla riporta tutto com'era.", "Esporta quantità (quantita_v1): blocco facoltativo \"immobile\" e la zona di ogni ambiente e muro; nell'export di una zona i muri tra due zone sono segnalati."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
