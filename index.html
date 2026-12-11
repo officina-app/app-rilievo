@@ -1632,12 +1632,14 @@ function opOutW(i, cu) {
 // 2.63: geometria dell'asse in METRI, una sola per video, stampa e DXF. k = misure in metri, tw e nw = larghezza dei testi e del nome (m), sh = testi oltre
 // la faccia del muro (m). Coordinata s lungo l'asse verso l'esterno dal centro O: la linea va da l0 ad a1, i testi stanno tra a0 e a0+tw (centro xc),
 // il nome comincia in nA. r = verso di lettura (mai capovolto: verticale dal basso verso l'alto), up = lato della larghezza, sgn = verso di u rispetto a r.
+const OP_AX_VTOL = Math.sin(10*Math.PI/180);
 function opAxisGeo(i, cu, k, tw, nw, sh) {
   const op = state.openings[i], g = op && state.segments[op.segIdx]; if (!g) return null;
   const A = state.points[g.a], B = state.points[g.b], ow = A && B && opOutW(i, cu); if (!ow) return null;
   const L = Math.hypot(B.x-A.x, B.y-A.y), yo = (cu && cu.off && cu.off[i]) || 0;
   const O = {x:A.x+(B.x-A.x)*op.t - (B.y-A.y)/L*yo, y:A.y+(B.y-A.y)*op.t + (B.x-A.x)/L*yo};             // centro del serramento nello spessore del muro (come openingPos)
-  let rx = ow.x, ry = ow.y; if (rx < -1e-9 || (Math.abs(rx) < 1e-9 && ry < 0)) { rx = -rx; ry = -ry; }
+  let rx = ow.x, ry = ow.y;                                                                               // 2.66: asse quasi verticale (entro 10 gradi) = sempre dal basso verso l'alto,
+  if (Math.abs(rx) < OP_AX_VTOL ? ry < 0 : rx < 0) { rx = -rx; ry = -ry; }                               // cosi' un muro appena storto non capovolge le quote rispetto agli altri
   const ht = opHalfThick(i, cu), a0 = ht + k.g1 + sh, a1 = a0 + tw + k.g2;
   return {O, u:ow, r:{x:rx, y:ry}, up:{x:-ry, y:rx}, sgn:ow.x*rx + ow.y*ry > 0 ? 1 : -1, ht, l0:-(ht + k.inn), a0, a1, xc:a0 + tw/2, nA:a1 + k.gn, nw};
 }
@@ -13885,8 +13887,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.65';
-const APP_NOTE = ["Porta-finestra e porta: mai sottofinestra, e la porta-finestra mai pannelli ciechi. Valori rimasti da progetti vecchi, da una copia o da \"Eredita\" si azzerano da soli all'apertura e non compaiono più in Esporta quantità e nella tabella dei serramenti.", "Nel Progetto il tasto Canc non cancella più un serramento del rilievo esistente (come già dal menu).", "Zoom con due dita: il serramento toccato dal primo dito non si sposta più.", "Dopo aver trascinato un punto o tracciato una linea a matita il progetto risulta da salvare (prima solo dopo le altre modifiche).", "La bozza si salva anche se l'app va in secondo piano subito dopo una modifica, compreso un disegno appena svuotato.", "Muri incollati: non restano più legati alla stanza, alla tramezza e alle misure validate dei muri copiati.", "Progetto: l'elenco degli ambienti si aggiorna subito dopo Annulla e dopo il cambio di nome, altezza, scale e pilastri.", "Volta a crociera in un ambiente che non ha quattro lati: l'avviso non lascia più un passo di Annulla a vuoto.", "\"Novità della versione\": aprendo l'app dal file sul computer il titolo dice \"Versione locale\".", "Pulizia del codice non più usato (letture del ricalco a tratti scuri e chiari con la soglia, spente da tempo; righe doppie): nessun cambiamento visibile."];
+const APP_VERSION = '2.66';
+const APP_NOTE = ["Quote dei serramenti con l'asse (larghezza, altezza, nome): sui muri quasi orizzontali il testo non si capovolge più rispetto agli altri per un muro storto di pochi decimi di grado. Un asse entro 10 gradi dalla verticale si legge sempre dal basso verso l'alto, a video, in stampa/PDF e nel DXF."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
