@@ -365,7 +365,7 @@
   <div class="menu-item tool-item" id="ti-stair" onclick="pickTool('stair')"><span class="ti">🪜</span><span class="tt"><b>Scala</b><small>Trascina: un gradino ogni 30 cm. Due rampe che si toccano (a 90° o una opposta all'altra) diventano una scala col pianerottolo</small></span></div>
   <div class="menu-item tool-item" id="ti-stairq" onclick="pickTool('stairq')"><span class="ti">🪜</span><span class="tt"><b>Scala da 4 punti</b><small>Rampa storta o a gradini trapezoidali: tocchi i quattro angoli e dai i gradini contati</small></span></div>
   <div class="menu-item tool-item" id="ti-spiral" onclick="pickTool('spiral')"><span class="ti">🌀</span><span class="tt"><b>Chiocciola</b><small>Tocca il centro e un punto sul bordo esterno; poi raggio interno, giro e verso</small></span></div>
-  <div class="menu-item tool-item" id="ti-volta" onclick="pickTool('volta')"><span class="ti">⌒</span><span class="tt"><b>Volta a botte</b><small>Tocca l'ambiente e i quattro punti d'imposta; le quote le dai dopo, toccandole</small></span></div>
+  <div class="menu-item tool-item" id="ti-volta" onclick="pickTool('volta')"><span class="ti">⌒</span><span class="tt"><b>Volta</b><small>Tocca l'ambiente, scegli il tipo e tocca i quattro punti d'imposta (anche spigoli dei pilastri); le quote le dai dopo, toccandole</small></span></div>
   <div class="menu-item tool-item" id="ti-pilastro" onclick="pickTool('pilastro')"><span class="ti">▪</span><span class="tt"><b>Pilastro o ingombro</b><small>Pilastro, camino, canna: su un punto; si toglie dalla superficie dell'ambiente</small></span></div>
   <div class="menu-item tool-item" id="ti-label" onclick="pickTool('label')"><span class="ti">🏷</span><span class="tt"><b>Etichetta</b><small>Testo libero sul disegno</small></span></div>
 </div>
@@ -505,9 +505,9 @@
   <div class="menu-item" data-lock id="am-move" onclick="ambMenuAction('move')">✥ Sposta ambiente<small class="md">Trascina l'ambiente con i suoi muri, liberamente: nessun aggancio e nessun vincolo</small></div>
   <div class="menu-item" data-lock id="am-refit" onclick="ambMenuAction('refit')">🧱 Rifai muri esterni<small class="md">Rimette i muri esterni sul perimetro di adesso (spessore standard); Annulla li riporta com'erano</small></div>
   <div class="menu-item" data-lock id="am-or90" onclick="ambMenuAction('or90')">∠ Mantieni ortogonalità<small class="md">Cambiando la misura di un muro gli angoli retti dell'ambiente restano a 90</small></div>
-  <div class="menu-item" data-lock id="am-vgraf" onclick="ambMenuAction('vgraf')">⌒ Volta sul disegno<small class="md">Tocchi i quattro punti d'imposta sul disegno, poi le quote</small></div>
-  <div class="menu-item" data-lock id="am-volta" onclick="ambMenuAction('volta')">⌒ Volta<small class="md">A botte o a crociera: quote d'imposta e in chiave, tratteggio in pianta, H min e H max</small></div>
-  <div class="menu-item" data-lock id="am-novolta" onclick="ambMenuAction('novolta')">⌓ Togli volta<small class="md">Torna al soffitto piano, con l'altezza dell'ambiente</small></div>
+  <div class="menu-item" data-lock id="am-vgraf" onclick="ambMenuAction('vgraf')">⌒ Volta sul disegno<small class="md">Scegli il tipo e tocchi i quattro punti d'imposta della campata (anche spigoli dei pilastri), poi le quote</small></div>
+  <div class="menu-item" data-lock id="am-volta" onclick="ambMenuAction('volta')">⌒ Volte…<small class="md">Campate a botte, a crociera, a padiglione o soffitto inclinato: aggiungi, modifica, togli; fuori dalle campate soffitto piano</small></div>
+  <div class="menu-item" data-lock id="am-novolta" onclick="ambMenuAction('novolta')">⌓ Togli tutte le volte<small class="md">Torna al soffitto piano, con l'altezza dell'ambiente</small></div>
   <div class="menu-item" onclick="ambMenuAction('ribassi')">▤ Travi, ribassi, controsoffitti<small class="md">Zona e quota d'intradosso: tratteggio in pianta e nei prospetti</small></div>
   <div class="menu-item" onclick="ambMenuAction('prosp')">▭ Prospetti delle pareti<small class="md">Pareti viste dall'interno in senso orario, con serramenti e altezze vere</small></div>
   <div class="menu-item" id="am-qreset" onclick="ambMenuAction('qreset')">⌖ Riporta le quote nette al loro posto<small class="md">Le quote dentro l'ambiente tornano dove le mette l'app</small></div>
@@ -716,13 +716,13 @@ const state = {
   // --- entita' del rilievo
   points:      [],   // {x,y,label,note,photo}
   segments:    [],   // {a,b,layer,commType,thick}  indici in points[]; commType/thick = tipo e spessore muro per la superficie commerciale
-  ambienti:    [],   // {indices,name,h,color,lo,category,zona}   2.64: zona = id in state.zone (facoltativo); superficie e volume: sempre ricalcolati (ambNet); category = voce di COMM_CAT (le categorie all'aperto non hanno volume)
+  ambienti:    [],   // {indices,name,h,color,lo,category,zona,volte,zp}   2.68: volte = campate (vedi VOLTE), zp = quota del pavimento; 2.64: zona = id in state.zone (facoltativo); superficie e volume: sempre ricalcolati (ambNet); category = voce di COMM_CAT (le categorie all'aperto non hanno volume)
   openings:    [],   // {type,segIdx,t,width,hb,h0,spessore,label,energy}  hb = altezza bucatura, spessore = profondita' nicchia, energy = scheda energetica facoltativa
-  pilastri:    [],   // {x,y,w,h,label,ancora}
+  pilastri:    [],   // {x,y,w,h,label,ancora,zi,zis,hc}   2.68: zi = quota d'imposta (sommita' del capitello), zis = stimata, hc = altezza del capitello
   scale:       [],   // {x,y,w,h,ax,sgn,n,pedata,alzata,label}  ax = asse di salita, sgn = verso, n gradini
   labels:      [],   // {x,y,text}
   pencilLines: [],   // {pts:[{x,y}]}
-  tratti:      [],   // {a:'P69', b:'P66', fase}  linee tratteggiate tra due punti (archi, riferimenti), per etichetta del punto
+  tratti:      [],   // {a:'P69', b:'P66', fase, arco}  linee tratteggiate tra due punti (archi, riferimenti), per etichetta del punto; 2.68: arco = quote (vedi TRATTI)
   misure:      [],   // {ax,ay,bx,by,tmp}  quote temporanee di lavoro (Misura): non escono in PDF/JPG/DXF
   ribassi:     [],   // 2.67: {tipo, z, a, b, s0, w, d, rid, fase} travi, ribassamenti, bauletti, controsoffitti (facoltativo; vedi PROSPETTI)
   history:     [], redo: [], meta: {},
@@ -749,7 +749,7 @@ const state = {
   dragSnap:null,          // stato prima di un trascinamento, per l'Annulla
   drag:null,              // {kind,idx,...} trascinamento generico
   stairResize:null, exp:null,   // exp = selezione della zona da esportare
-  voltaPick:null,         // Volta sul disegno: {k, pts:[etichette]} ambiente scelto e punti d'imposta toccati finora
+  voltaPick:null,         // Campata sul disegno: {k, pts, tipo, ci} ambiente, punti d'imposta toccati finora (2.68: etichette o spigoli di pilastro {x,y}), tipo, campata da rifare (-1 = nuova)
   arcoFrom:null,          // Arco: primo lato d'imposta toccato (indice del muro)
   measA:null, measPrev:null,   // Misura: primo punto {x,y} e anteprima del secondo (con Ortho e angoli guidati)
   selBox:null,
@@ -788,6 +788,12 @@ const STAIR_PEDATA = 0.30, STAIR_ALZATA = 0.16, STAIR_MINW = 0.60;
 // misure proposte a un serramento nuovo; hb vale anche quando l'altezza bucatura e' stata lasciata vuota
 const OPENING_DEF = { F:{width:1.20, hb:1.40, h0:0.90}, PF:{width:1.20, hb:2.40, h0:0}, P:{width:0.90, hb:2.10, h0:0}, V:{width:0.90, hb:2.10, h0:0} };      // 2.67: V = varco, apertura senza serramento
 function opHb(op) { return op.hb ?? OPENING_DEF[op.type].hb; }
+// 2.68: altezza scritta sull'asse del serramento; varco ad arco: sommita' e quota d'imposta. mode come zTxt (0 video, 1 stampa, 2 DXF)
+function opHtxt(op, mode) {
+  const H = opHb(op), a = op.type==='V' && op.arco;
+  if (!a) return mode===2 ? (+H).toFixed(2) : num(H);
+  return zTxt(H, a.zcs, mode)+' arco imp. '+zTxt(a.zi, a.zis, mode);
+}
 
 function newPoint(x, y) { state.points.push({x, y, label:nextLabel(), note:'', photo:null}); return state.points.length-1; }
 // valori in sequenza: il nuovo elemento propone quelli dell'ultimo dello stesso tipo, si conferma con un tocco
@@ -830,122 +836,281 @@ function ambIngombro(am) {
 function ambNet(am) { return Math.max(0, ambNetBase(am) - ambIngombro(am)); }
 
 // ═══════════════════════════════════════════════════════════
-//  VOLTE (a botte o a crociera) su un ambiente intero
-//  am.volta = {tipo:'botte'|'crociera', n, z:[...], e:[k1,k2], zc}
-//  z[j] = quota d'imposta al vertice j dell'ambiente (m dal pavimento, puo' essere diversa da un vertice all'altro);
-//  e = i due lati d'imposta della botte (il lato k va dal vertice k al k+1); zc = quota in chiave;
-//  n = numero di vertici dell'ambiente quando la volta e' stata scritta: se cambia, la volta torna da rifare.
-//  Il tratteggio in pianta (asse in chiave o diagonali) e le altezze (H min, H max, media, volume) si calcolano da questi dati.
-//  Altezza media della botte: imposta media + segmento circolare per tre quote (due imposte e chiave); crociera: imposta media + 2/3
-//  della freccia (approssimazione per la crociera a costoloni circolari).
+//  VOLTE (2.68): una o piu' campate per ambiente, ognuna su quattro punti qualsiasi del disegno (vertici, punti sui muri, spigoli dei pilastri)
+//  am.volte = [{tipo, pt:[4 etichette], z:[4 quote d'imposta], zc, rialzo, zs:[4 vero/falso], zcs}]
+//  tipo: 'botte' (pt = i due punti della prima linea d'imposta, poi i due della seconda), 'crociera', 'padiglione', 'falda' (soffitto
+//  inclinato, senza chiave): per questi pt = i quattro angoli della campata, tenuti in ordine di giro (campOrder). z = quota d'imposta in
+//  ogni punto (m dal pavimento dell'ambiente), zc = quota in chiave, rialzo = tratto verticale tra l'imposta e l'inizio della curva
+//  (facoltativo), zs / zcs = quote stimate (facoltativi: assenti = misurate). Fuori dalle campate il soffitto e' piano all'altezza
+//  dell'ambiente (am.h). Calcolo (campCalc): quadrilatero = mappa bilineare del quadrato unitario (u, v), imposta interpolata dalle
+//  quattro quote, freccia = chiave meno imposta locale (meno il rialzo). Crociera: imposta + freccia x max(profilo in u, profilo in v),
+//  profili ellittici; padiglione: min; botte: profilo da una linea d'imposta all'altra (arco di cerchio per tre quote; oltre il mezzo
+//  cerchio, ellisse); falda: le sole imposte. Volume, altezza media e superficie dell'intradosso per integrazione su una griglia 40 x 40,
+//  piu' fitta verso i bordi. Ambiente (ambVolCalc): volume = campate + parte fuori dalle campate x am.h; ambHe = altezza media
+//  equivalente, ambVol = superficie netta x ambHe (scale e ingombri tolti come prima). Il formato vecchio am.volta (volta sull'ambiente
+//  intero: botte su quattro punti, crociera con una quota per vertice) diventa una campata all'apertura (volteMigrate), senza perdere dati.
 // ═══════════════════════════════════════════════════════════
+const VOLTA_TIPI = {crociera:'a crociera', botte:'a botte', padiglione:'a padiglione', falda:'soffitto inclinato'};
+function voltaTipoNome(t) { return t==='falda' ? 'Soffitto inclinato (falda)' : 'Volta '+VOLTA_TIPI[t]; }
 function ptByLabel(l) { const i = state.points.findIndex(p => p.label===l); return i < 0 ? null : state.points[i]; }
-// la botte della 2.32 aveva i lati d'imposta come lati dell'ambiente (e, z per vertice): diventa quattro punti per etichetta
-function voltaNorm(am) {
-  const v = am && am.volta;
-  if (!v || v.tipo!=='botte' || !Array.isArray(v.e)) return;
-  const n = am.indices.length;
-  if (v.n===n && Array.isArray(v.z) && v.z.length===n) {
-    const [k1, k2] = v.e, vs = [k1, (k1+1) % n, k2, (k2+1) % n], P = vs.map(j => state.points[am.indices[j]]);
-    if (P.every(Boolean)) { am.volta = {tipo:'botte', pt:P.map(p => p.label), z:vs.map(j => +v.z[j] || 0), zc:v.zc}; return; }
-  }
-  am.volta = {tipo:'botte', pt:[], z:[0, 0, 0, 0], zc:v.zc};          // contorno gia' cambiato: da rifare
-}
-function voltaInfo(am) {
-  if (!am || !am.volta) return null;
-  voltaNorm(am);
-  const v = am.volta, bad = why => ({ok:false, why, tipo:v.tipo}), zc = +v.zc;
-  const D = (a, b) => Math.hypot(a.x-b.x, a.y-b.y), mid = (a, b) => ({x:(a.x+b.x)/2, y:(a.y+b.y)/2});
+// 2.68: quota scritta con il segno delle stimate. mode 0 = a video "~1,45", 1 = in stampa "1,45 stimata", 2 = DXF "1.45 stimata"
+function zTxt(z, st, mode) { const s = Number(z).toFixed(2); return mode ? (mode===2 ? s : s.replace('.', ','))+(st ? ' stimata' : '') : (st ? '~' : '')+s.replace('.', ','); }
+// 2.68: formato vecchio (am.volta, una volta sull'ambiente intero) -> una campata in am.volte. P = punti (quelli del file all'apertura).
+// Crociera: i vertici dell'ambiente diventano i quattro punti, con le loro quote; botte della 2.32 (lati d'imposta e, quota per vertice):
+// i quattro estremi dei due lati. Contorno gia' cambiato: la campata resta senza punti (da rifare), quote e chiave restano
+function volteMigrate(am, P) {
+  const v = am && am.volta; if (!v) return false;
+  P = P || state.points;
+  const n = am.indices.length, lab = j => { const p = P[am.indices[j]]; return p && p.label!=null ? p.label : null; };
+  const zz = (a, idx) => idx.map(j => Array.isArray(a) ? +a[j] || 0 : 0);
+  let c;
   if (v.tipo==='crociera') {
-    const pts = am.indices.map(i => state.points[i]), n = pts.length;
-    if (n < 3 || pts.some(p => !p) || v.n !== n || !Array.isArray(v.z) || v.z.length !== n) return bad('il contorno dell\'ambiente è cambiato: rifai la volta');
-    const z = v.z.map(Number);
+    const ok = v.n===n && n===4 && [0, 1, 2, 3].every(j => lab(j)!=null);
+    c = {tipo:'crociera', pt:ok ? [0, 1, 2, 3].map(lab) : [], z:zz(v.z, [0, 1, 2, 3]), zc:+v.zc || 0};
+  } else if (Array.isArray(v.e)) {
+    const [k1, k2] = v.e, vs = [k1, (k1+1) % n, k2, (k2+1) % n], ok = v.n===n && Array.isArray(v.z) && v.z.length===n && vs.every(j => lab(j)!=null);
+    c = {tipo:'botte', pt:ok ? vs.map(lab) : [], z:ok ? zz(v.z, vs) : [0, 0, 0, 0], zc:+v.zc || 0};
+  } else c = {tipo:'botte', pt:Array.isArray(v.pt) ? v.pt.slice(0, 4) : [], z:zz(v.z, [0, 1, 2, 3]), zc:+v.zc || 0};
+  delete am.volta;
+  am.volte = (Array.isArray(am.volte) ? am.volte : []).concat([c]);
+  return true;
+}
+// campate dell'ambiente (converte al volo il formato vecchio, se ancora c'e')
+function ambVolte(am) { if (!am) return []; if (am.volta) volteMigrate(am); return Array.isArray(am.volte) ? am.volte : []; }
+// punti della campata: P (nell'ordine di pt), ord = indici di pt in ordine di giro, Q = angoli del quadrilatero (u da Q0 a Q1, v da Q0 a Q3).
+// Botte: Q0-Q1 = prima linea d'imposta, Q3-Q2 = seconda, con le coppie di estremi che non si incrociano; gli altri: giro attorno al centro
+function campGeo(c) {
+  const pt = Array.isArray(c.pt) ? c.pt : [], P = pt.map(ptByLabel);
+  if (P.length !== 4 || P.some(p => !p)) return {why:'mancano i punti d\'imposta (o uno non esiste più)'};
+  if (new Set(pt).size < 4) return {why:'due punti d\'imposta sono lo stesso punto'};
+  let ord;
+  if (c.tipo==='botte' || !VOLTA_TIPI[c.tipo]) {                  // tipo sconosciuto: come botte (campInfo)
+    const D = (a, b) => Math.hypot(P[a].x-P[b].x, P[a].y-P[b].y);
+    ord = D(0, 2) + D(1, 3) <= D(0, 3) + D(1, 2) ? [0, 1, 3, 2] : [0, 1, 2, 3];
+  } else {
+    const cx = (P[0].x+P[1].x+P[2].x+P[3].x)/4, cy = (P[0].y+P[1].y+P[2].y+P[3].y)/4, an = P.map(p => Math.atan2(p.y-cy, p.x-cx));
+    const s = [0, 1, 2, 3].sort((a, b) => an[a] - an[b]), k = s.indexOf(0);
+    ord = s.slice(k).concat(s.slice(0, k));
+  }
+  return {P, ord, Q:ord.map(j => P[j])};
+}
+// punti, quote e stimate in ordine di giro (tipi diversi dalla botte): i punti toccati in un ordine qualsiasi non si intrecciano
+function campOrder(c) {
+  if (!c || c.tipo==='botte' || !VOLTA_TIPI[c.tipo]) return;
+  const G = campGeo(c); if (!G.ord) return;
+  const re = a => Array.isArray(a) ? G.ord.map(j => a[j]) : a;
+  c.pt = re(c.pt); c.z = re(c.z); if (c.zs) c.zs = re(c.zs);
+}
+function bilP(Q, u, v) { const a = (1-u)*(1-v), b = u*(1-v), c = u*v, d = (1-u)*v; return {x:a*Q[0].x + b*Q[1].x + c*Q[2].x + d*Q[3].x, y:a*Q[0].y + b*Q[1].y + c*Q[2].y + d*Q[3].y}; }
+function bilZ(Z, u, v) { return (1-u)*(1-v)*Z[0] + u*(1-v)*Z[1] + u*v*Z[2] + (1-u)*v*Z[3]; }
+// profilo dell'arco: quota sopra la linea d'imposta, in frazioni della freccia f, a t in [-1, 1] della luce w. Arco di cerchio per tre punti
+// (imposte e chiave); con la freccia oltre meta' luce, ellisse. Botte, varchi ad arco
+function archG(t, w, f) {
+  const e = Math.sqrt(Math.max(0, 1 - t*t));
+  if (!(f > 1e-9) || !(w > 1e-9) || f >= w/2) return e;
+  const R = (w*w/4 + f*f)/(2*f), s = t*w/2;
+  return Math.max(0, (Math.sqrt(Math.max(0, R*R - s*s)) - (R - f))/f);
+}
+// quota del soffitto nel punto (u, v) della campata (m dal pavimento)
+function campHeight(tipo, Q, Z, zc, r, u, v) {
+  const zi = bilZ(Z, u, v); if (tipo==='falda') return zi;
+  const b = Math.min(zi + r, zc), f = Math.max(0, zc - b);
+  if (tipo==='botte') {                                           // sezione da una linea d'imposta all'altra: luce misurata di traverso all'asse
+    const ax = Q[1].x-Q[0].x + Q[2].x-Q[3].x, ay = Q[1].y-Q[0].y + Q[2].y-Q[3].y, al = Math.hypot(ax, ay) || 1;
+    const A = {x:Q[0].x + (Q[1].x-Q[0].x)*u, y:Q[0].y + (Q[1].y-Q[0].y)*u}, B = {x:Q[3].x + (Q[2].x-Q[3].x)*u, y:Q[3].y + (Q[2].y-Q[3].y)*u};
+    const w = Math.abs(((B.x-A.x)*ay - (B.y-A.y)*ax)/al), fs = Math.max(0, zc - r - (Z[0] + (Z[1]-Z[0])*u + Z[3] + (Z[2]-Z[3])*u)/2);
+    return b + f*archG(2*v-1, w, fs);
+  }
+  const a = Math.sqrt(Math.max(0, 1 - (2*u-1)*(2*u-1))), c = Math.sqrt(Math.max(0, 1 - (2*v-1)*(2*v-1)));
+  return b + f*(tipo==='crociera' ? Math.max(a, c) : Math.min(a, c));
+}
+// volume, area in pianta e superficie dell'intradosso della campata: griglia 40 x 40 nodi piu' fitti verso i bordi (il profilo e' verticale
+// all'imposta), area vera di ogni cella, quota nel suo punto medio; superficie = due triangoli per cella. Memoria per i ridisegni
+const _campCache = new Map();
+function campCalc(tipo, Q, Z, zc, r) {
+  const key = [tipo, zc, r].concat(Z, ...Q.map(p => [p.x, p.y])).join('|');
+  let K = _campCache.get(key); if (K) return K;
+  const N = 40, g = t => (1 - Math.cos(Math.PI*t/N))/2, H = (u, v) => campHeight(tipo, Q, Z, zc, r, u, v), X = [], Hn = [];
+  for (let i = 0; i <= N; i++) { const rx = [], rh = []; for (let j = 0; j <= N; j++) { rx.push(bilP(Q, g(i), g(j))); rh.push(H(g(i), g(j))); } X.push(rx); Hn.push(rh); }
+  const tri = (a, ha, b, hb, c, hc) => { const ux = b.x-a.x, uy = b.y-a.y, uz = hb-ha, vx = c.x-a.x, vy = c.y-a.y, vz = hc-ha; return Math.hypot(uy*vz - uz*vy, uz*vx - ux*vz, ux*vy - uy*vx)/2; };
+  let vol = 0, area = 0, sup = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const a = X[i][j], b = X[i+1][j], c = X[i+1][j+1], d = X[i][j+1];
+    const ar = Math.abs((a.x*b.y - b.x*a.y) + (b.x*c.y - c.x*b.y) + (c.x*d.y - d.x*c.y) + (d.x*a.y - a.x*d.y))/2;
+    area += ar; vol += ar*H(g(i+0.5), g(j+0.5));
+    sup += tri(a, Hn[i][j], b, Hn[i+1][j], c, Hn[i+1][j+1]) + tri(a, Hn[i][j], c, Hn[i+1][j+1], d, Hn[i][j+1]);
+  }
+  K = {vol, area, sup};
+  if (_campCache.size > 200) _campCache.clear();
+  _campCache.set(key, K);
+  return K;
+}
+// campata controllata e calcolata: {ok, why, tipo, c, Q, Z e ZS (quote e stimate in ordine di giro), zc, r, lines (tratteggio in pianta),
+// area, vol, sup, hm, hmin, hmax}. Incompleta: {ok:false, why, Q se i punti ci sono (le quote restano da toccare)}
+function campInfo(c) {
+  const tipo = VOLTA_TIPI[c && c.tipo] ? c.tipo : 'botte', G = campGeo(c || {});
+  const bad = why => ({ok:false, why, tipo, c, Q:G.Q || null});
+  if (!G.Q) return bad(G.why);
+  const Q = G.Q, Z = G.ord.map(j => +(c.z || [])[j]), ZS = G.ord.map(j => !!(c.zs && c.zs[j])), zc = +c.zc, r = Math.max(0, +c.rialzo || 0);
+  if (Z.some(q => !(q > 0))) return bad('manca una quota d\'imposta');
+  if (Math.abs(shoelace(Q)) < 0.05) return bad('i quattro punti sono quasi allineati');
+  const cr = Q.map((b, k) => { const a = Q[(k+3)%4], d = Q[(k+1)%4]; return (b.x-a.x)*(d.y-b.y) - (b.y-a.y)*(d.x-b.x); });
+  if (!(cr.every(x => x > 1e-9) || cr.every(x => x < -1e-9))) return bad('la campata non è convessa: controlla i punti');
+  const zm = (Z[0]+Z[1]+Z[2]+Z[3])/4, mid = (a, b) => ({x:(a.x+b.x)/2, y:(a.y+b.y)/2}), D = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
+  if (tipo!=='falda') {
     if (!(zc > 0)) return bad('manca la quota in chiave');
-    if (n !== 4) return bad('la crociera vuole un ambiente a quattro lati');
-    if (z.some(q => !(q > 0))) return bad('manca una quota d\'imposta');
-    const zi = (z[0]+z[1]+z[2]+z[3])/4, f = zc - zi;
-    if (f <= 0) return bad('la quota in chiave è sotto l\'imposta');
-    return {ok:true, tipo:'crociera', hmin:Math.min(...z), hmax:zc, hm:zi + 2*f/3, f, lines:[[pts[0], pts[2]], [pts[1], pts[3]]], quote:[0, 1, 2, 3]};
+    if (zc - r <= zm) return bad('la quota in chiave è sotto l\'imposta');
   }
-  if (!(zc > 0)) return bad('manca la quota in chiave');
-  const P = (v.pt || []).map(ptByLabel), z = (v.z || []).map(Number);
-  if (P.length !== 4 || P.some(p => !p)) return bad('mancano i punti d\'imposta (o uno non esiste più)');
-  if (z.length !== 4 || z.some(q => !(q > 0))) return bad('manca una quota d\'imposta');
-  const zi = (z[0]+z[1]+z[2]+z[3])/4, f = zc - zi;
-  if (f <= 0) return bad('la quota in chiave è sotto l\'imposta');
-  const L1 = D(P[0], P[1]);
-  if (L1 < 0.3 || D(P[2], P[3]) < 0.3) return bad('i due punti di una linea d\'imposta coincidono');
-  const nx = -(P[1].y-P[0].y)/L1, ny = (P[1].x-P[0].x)/L1, m1 = mid(P[0], P[1]), m2 = mid(P[2], P[3]);
-  const w = Math.abs((m2.x-m1.x)*nx + (m2.y-m1.y)*ny);
-  if (w < 0.3) return bad('le due linee d\'imposta sono troppo vicine');
-  const R = (w*w/4 + f*f)/(2*f), al = Math.atan2(w/2, R-f), seg = R*R*(al - Math.sin(al)*Math.cos(al));
-  const straight = D(P[0], P[2]) + D(P[1], P[3]) <= D(P[0], P[3]) + D(P[1], P[2]);       // coppie di estremi che non si incrociano
-  const A = straight ? [mid(P[0], P[2]), mid(P[1], P[3])] : [mid(P[0], P[3]), mid(P[1], P[2])];
-  return {ok:true, tipo:'botte', hmin:Math.min(...z), hmax:zc, hm:zi + seg/w, f, lines:[A], quote:[0, 1, 2, 3], pts:P};
+  let lines;
+  if (tipo==='botte') {                                           // asse in chiave tra le due linee d'imposta
+    const L1 = D(Q[0], Q[1]);
+    if (L1 < 0.3 || D(Q[3], Q[2]) < 0.3) return bad('i due punti di una linea d\'imposta coincidono');
+    const nx = -(Q[1].y-Q[0].y)/L1, ny = (Q[1].x-Q[0].x)/L1, m1 = mid(Q[0], Q[1]), m2 = mid(Q[3], Q[2]);
+    if (Math.abs((m2.x-m1.x)*nx + (m2.y-m1.y)*ny) < 0.3) return bad('le due linee d\'imposta sono troppo vicine');
+    lines = [[mid(Q[0], Q[3]), mid(Q[1], Q[2])]];
+  } else lines = tipo==='falda' ? Q.map((p, k) => [p, Q[(k+1)%4]]) : [[Q[0], Q[2]], [Q[1], Q[3]]];      // diagonali della campata; falda: il contorno
+  const K = campCalc(tipo, Q, Z, zc, r);
+  return {ok:true, tipo, c, Q, Z, ZS, zc, r, lines, area:K.area, vol:K.vol, sup:K.sup, hm:K.area > 1e-9 ? K.vol/K.area : zm,
+    hmin:Math.min(...Z), hmax:tipo==='falda' ? Math.max(...Z) : zc};
 }
-// altezza per volume e pareti: con una volta valida e' la media, altrimenti l'altezza netta scritta
-function ambHe(am) { const V = voltaInfo(am); return V && V.ok ? V.hm : am.h; }
-// testo dell'altezza: "2.20 - 3.35" con una volta valida, altrimenti l'altezza netta
-function ambHtxt(am, dec) {
-  const V = voltaInfo(am), f = x => { const s = Number(x).toFixed(2); return dec ? s.replace('.', dec) : s; };
-  return V && V.ok ? f(V.hmin)+' - '+f(V.hmax) : f(am.h);
+// posto della quota in chiave: sull'asse vicino a un'estremita' (botte), tra il centro e il primo angolo (gli altri)
+function campKeyPos(x) {
+  const Q = x.Q, m = {x:(Q[0].x+Q[1].x+Q[2].x+Q[3].x)/4, y:(Q[0].y+Q[1].y+Q[2].y+Q[3].y)/4};
+  if (x.tipo==='botte') { const a = {x:(Q[0].x+Q[3].x)/2, y:(Q[0].y+Q[3].y)/2}, b = {x:(Q[1].x+Q[2].x)/2, y:(Q[1].y+Q[2].y)/2}; return {x:a.x+(b.x-a.x)*0.12, y:a.y+(b.y-a.y)*0.12}; }
+  return {x:m.x+(Q[0].x-m.x)*0.4, y:m.y+(Q[0].y-m.y)*0.4};
 }
-// proposta: botte = asse lungo il lato lungo del rettangolo minimo che racchiude l'ambiente; le imposte sono i due lati lunghi, con i vertici piu' esterni
-// lungo l'asse (da correggere a mano se serve: es. un punto fuori dall'ambiente). Crociera = ambiente a quattro lati. null = ambiente non adatto
-function voltaPropose(am, tipo) {
-  const pts = am.indices.map(i => state.points[i]), n = pts.length;
-  if (n < 3 || pts.some(p => !p)) return null;
-  if (tipo==='crociera') return n === 4 ? {} : null;
+// l'ambiente con le sue campate: {L (tutte), ok (valide), bad (ce n'e' una incompleta), he (altezza media equivalente), hmin, hmax,
+// sup (sviluppo del soffitto: intradosso delle campate + parte piana), area (delle campate), fuori (parte piana)}. Senza campate valide he = am.h
+function ambVolCalc(am) {
+  const L = ambVolte(am).map(campInfo), h = am.h, hh = +h || 0;
+  const pts = am.indices.map(i => state.points[i]).filter(Boolean), Ap = pts.length >= 3 ? Math.abs(shoelace(pts)) : 0;
+  L.forEach((x, i) => {                                           // una campata col centro fuori dall'ambiente non conta
+    if (!x.ok || pts.length < 3) return;
+    const m = {x:(x.Q[0].x+x.Q[1].x+x.Q[2].x+x.Q[3].x)/4, y:(x.Q[0].y+x.Q[1].y+x.Q[2].y+x.Q[3].y)/4};
+    if (!inPoly(pts, m.x, m.y)) L[i] = Object.assign({}, x, {ok:false, why:'la campata cade fuori dall\'ambiente'});
+  });
+  const ok = L.filter(x => x.ok), R = {L, ok, bad:L.some(x => !x.ok), he:h, hmin:null, hmax:null, sup:null, area:0, fuori:Ap};
+  if (!ok.length) return R;
+  const Ac = ok.reduce((t, x) => t + x.area, 0), Vc = ok.reduce((t, x) => t + x.vol, 0), Sc = ok.reduce((t, x) => t + x.sup, 0);
+  const fuori = Math.max(0, Ap - Ac), Ag = Math.max(Ap, Ac), fn = Math.max(0, fuori - ambIngombro(am)), flat = fn > 0.01;      // 2.68: fn = parte piana senza pilastri
+  R.he = Ag > 1e-9 ? (Vc + fuori*hh)/Ag : hh;
+  R.hmin = Math.min(...ok.map(x => x.hmin), flat ? hh : Infinity);
+  R.hmax = Math.max(...ok.map(x => x.hmax), flat ? hh : -Infinity);
+  R.sup = Sc + fn; R.area = Ac; R.fuori = fn;
+  return R;
+}
+// (u, v) del punto (x, y) nella campata (Newton sulla mappa bilineare), o null se il punto e' fuori (2 cm di tolleranza sul bordo)
+function campUV(Q, x, y) {
+  let u = 0.5, v = 0.5;
+  for (let it = 0; it < 25; it++) {
+    const P = bilP(Q, u, v), ex = P.x-x, ey = P.y-y;
+    const ux = (1-v)*(Q[1].x-Q[0].x) + v*(Q[2].x-Q[3].x), uy = (1-v)*(Q[1].y-Q[0].y) + v*(Q[2].y-Q[3].y);
+    const vx = (1-u)*(Q[3].x-Q[0].x) + u*(Q[2].x-Q[1].x), vy = (1-u)*(Q[3].y-Q[0].y) + u*(Q[2].y-Q[1].y), det = ux*vy - uy*vx;
+    if (Math.abs(det) < 1e-12) return null;
+    const du = (ex*vy - ey*vx)/det, dv = (ux*ey - uy*ex)/det;
+    u -= du; v -= dv;
+    if (Math.abs(du) + Math.abs(dv) < 1e-10) break;
+  }
+  if (!(u > -0.05 && u < 1.05 && v > -0.05 && v < 1.05)) return null;
+  u = Math.max(0, Math.min(1, u)); v = Math.max(0, Math.min(1, v));
+  const P = bilP(Q, u, v);
+  return Math.hypot(P.x-x, P.y-y) <= 0.02 ? {u, v} : null;
+}
+// quota del soffitto in un punto della pianta: la campata che lo contiene (la piu' alta, sul bordo comune), altrimenti l'altezza dell'ambiente
+function ambCeilAt(am, x, y, R) {
+  R = R || ambVolCalc(am);
   let best = null;
-  for (let k=0; k<n; k++) {                                          // rettangolo di area minima con un lato su un lato dell'ambiente
-    const A = pts[k], B = pts[(k+1)%n], l = Math.hypot(B.x-A.x, B.y-A.y); if (l < 0.05) continue;
-    const ux = (B.x-A.x)/l, uy = (B.y-A.y)/l, a = pts.map(p => (p.x-A.x)*ux + (p.y-A.y)*uy), b = pts.map(p => -(p.x-A.x)*uy + (p.y-A.y)*ux);
-    const da = Math.max(...a)-Math.min(...a), db = Math.max(...b)-Math.min(...b);
-    if (!best || da*db < best.area - 1e-9) best = {area:da*db, ux, uy, a, b, da, db};
-  }
-  if (!best || Math.min(best.da, best.db) < 0.5) return null;
-  const long = best.da >= best.db, ax = long ? best.a : best.b, pe = long ? best.b : best.a, tol = 0.30;      // ax = lungo l'asse, pe = di traverso
-  const side = (lo) => {                                              // vertici vicini al lato (minimo o massimo di traverso): i due piu' esterni lungo l'asse
-    const ext = lo ? Math.min(...pe) : Math.max(...pe), c = pts.map((_, j) => j).filter(j => Math.abs(pe[j]-ext) <= tol);
-    if (c.length < 2) return null;
-    return [c.reduce((m, j) => ax[j] < ax[m] ? j : m, c[0]), c.reduce((m, j) => ax[j] > ax[m] ? j : m, c[0])];
-  };
-  const s1 = side(true), s2 = side(false); if (!s1 || !s2) return null;
-  return {pt:[pts[s1[1]].label, pts[s1[0]].label, pts[s2[1]].label, pts[s2[0]].label], z:null};
+  R.ok.forEach(K => { const q = campUV(K.Q, x, y); if (q) { const z = campHeight(K.tipo, K.Q, K.Z, K.zc, K.r, q.u, q.v); if (best===null || z > best) best = z; } });
+  return best!==null ? best : +am.h || 0;
 }
-// ── Volta sul disegno (solo manuale): si tocca l'ambiente, poi i due punti della prima parete d'imposta e i due della seconda; la volta nasce con
-// quote provvisorie (altezza dell'ambiente, chiave +0,80 m) e le quote si cambiano toccandole sul disegno, senza finestre che coprono la pianta ──
-function voltaGraf(k) {
+// altezza per volume e pareti: con campate valide e' la media equivalente, altrimenti l'altezza netta scritta
+function ambHe(am) { const R = ambVolCalc(am); return R.ok.length ? R.he : am.h; }
+// 2.68: volume dell'ambiente (unica funzione: pianta, tabelle, export, zone)
+function ambVol(am) { return ambNet(am)*ambHe(am); }
+// testo dell'altezza: "2.20 - 3.35" (minima e massima su tutte le campate e la parte piana) con campate valide, altrimenti l'altezza netta
+function ambHtxt(am, dec) {
+  const R = ambVolCalc(am), f = x => { const s = Number(x).toFixed(2); return dec ? s.replace('.', dec) : s; };
+  return R.ok.length ? f(R.hmin)+' - '+f(R.hmax) : f(am.h);
+}
+// 2.68: quota del pavimento dell'ambiente (am.zp, m rispetto a ±0,00): "+0,11", "-0,07", "±0,00"; dot = col punto e senza ± (DXF)
+function ambZpOn(am) { return !!am && am.zp!=null && am.zp!=='' && isFinite(+am.zp); }
+function zpTxt(z, dot) { const a = Math.abs(+z), s = (Math.round(a*100) < 1 ? (dot ? '' : '±') : +z > 0 ? '+' : '-')+a.toFixed(2); return dot ? s : s.replace('.', ','); }
+// 2.68: PILASTRI con quota d'imposta (zi = sommita' del capitello, zis = stimata, hc = altezza del capitello): spigoli e quota proposta
+function pilCorners(r) { return [{x:r.x, y:r.y}, {x:r.x+r.w, y:r.y}, {x:r.x+r.w, y:r.y-r.h}, {x:r.x, y:r.y-r.h}]; }
+function pilZAt(p) {
+  if (!p) return null;
+  const r = state.pilastri.find(q => !hid(q) && +q.zi > 0 && pilCorners(q).some(c => Math.hypot(c.x-p.x, c.y-p.y) <= 0.03));
+  return r ? {z:+r.zi, st:!!r.zis} : null;
+}
+function pilCornerAt(sx, sy) {                                    // spigolo di pilastro sotto il dito (schermo), o null
+  let best = null, bd = HIT_PT_PX;
+  state.pilastri.forEach(r => { if (hid(r)) return; pilCorners(r).forEach(c => { const s = w2s(c.x, c.y), d = Math.hypot(sx-s.x, sy-s.y); if (d <= bd) { bd = d; best = c; } }); });
+  return best;
+}
+// ── Campata sul disegno: si sceglie il tipo, poi si toccano i quattro punti (punti esistenti o spigoli dei pilastri, che diventano punti);
+// la campata nasce con quote provvisorie (quella del pilastro sullo spigolo, quella dello stesso punto in un'altra campata, o l'altezza
+// dell'ambiente) e le quote si cambiano toccandole sul disegno, senza finestre che coprono la pianta ──
+let _voltaTipo = 'crociera';
+function voltaTipoAsk(k) {
   const am = state.ambienti[k]; if (!am) return;
   if (locked(am)) { lockTip(); return; }
-  setTool('volta'); state.voltaPick = {k, pts:[]};
-  setTip('Volta di '+am.name+': tocca i due punti estremi della prima parete d\'imposta (la parete su cui poggia la volta).');
+  askDialog('Nuova campata in '+am.name, [{label:'Tipo', id:'t', type:'select', value:_voltaTipo, options:Object.keys(VOLTA_TIPI).map(t => ({value:t, label:voltaTipoNome(t)}))}],
+    'Poi tocchi sul disegno i quattro punti d\'imposta: vanno bene vertici, punti sui muri e spigoli dei pilastri. Botte: i due estremi di una linea d\'imposta, poi i due dell\'altra. Crociera, padiglione e soffitto inclinato: i quattro angoli della campata. Le quote le dai dopo, toccandole sul disegno.',
+    v => { _voltaTipo = VOLTA_TIPI[v.t] ? v.t : 'crociera'; voltaGraf(k, _voltaTipo, -1); });
+}
+function voltaGraf(k, tipo, ci) {                                 // ci >= 0: rifa' i punti della campata ci
+  const am = state.ambienti[k]; if (!am) return;
+  if (locked(am)) { lockTip(); return; }
+  tipo = VOLTA_TIPI[tipo] ? tipo : 'crociera';
+  setTool('volta'); state.voltaPick = {k, pts:[], tipo, ci:ci >= 0 ? ci : -1};
+  setTip(am.name+', campata '+VOLTA_TIPI[tipo]+': '+voltaPickTip(0, tipo)+' Esc per annullare.');
   draw();
 }
-function voltaPickTip(n) {
-  return ['Prima parete d\'imposta: tocca i suoi due punti estremi.', 'Tocca il secondo punto della prima parete.', 'Seconda parete (di fronte): tocca i suoi due punti estremi.', 'Tocca il secondo punto della seconda parete.'][n] || '';
+function voltaPickTip(n, tipo) {
+  if (tipo==='botte') return ['Prima linea d\'imposta: tocca i suoi due punti estremi.', 'Tocca il secondo punto della prima linea.', 'Seconda linea d\'imposta (di fronte): tocca i suoi due punti estremi.', 'Tocca il secondo punto della seconda linea.'][n] || '';
+  return ['Tocca il primo angolo della campata (un punto o lo spigolo di un pilastro).', 'Tocca il secondo angolo.', 'Tocca il terzo angolo.', 'Tocca il quarto angolo.'][n] || '';
 }
+function voltaPickPts(vp) { return vp.pts.map(q => typeof q==='string' ? ptByLabel(q) : q); }      // etichette o spigoli {x, y} ancora da creare
 function voltaFromPick(vp) {
   const am = state.ambienti[vp.k]; if (!am) { setTool('select'); return; }
-  voltaNorm(am);
-  const old = am.volta && am.volta.tipo==='botte' && Array.isArray(am.volta.z) ? am.volta : null;
-  const z0 = (old && old.z.find(q => q > 0)) || (am.h > 0 ? +am.h : 2.20), zc = old && old.zc > 0 ? old.zc : Math.round((z0+0.8)*100)/100;
-  const z = vp.pts.map((_, j) => old && old.z[j] > 0 ? old.z[j] : z0);
-  saveHistory(); am.volta = {tipo:'botte', pt:vp.pts.slice(), z, zc};
-  const V = voltaInfo(am), k = vp.k;
-  commit(V.ok ? 'Volta a botte su '+am.name+' con quote provvisorie: tocca le quote sul disegno per metterle giuste.' : 'Volta salvata ma incompleta: '+V.why+'.');
+  const V = ambVolte(am), old = vp.ci >= 0 ? V[vp.ci] || null : null, tipo = VOLTA_TIPI[vp.tipo] ? vp.tipo : 'crociera';
+  saveHistory();
+  const pt = vp.pts.map(q => {                                    // spigolo di pilastro: il punto che c'e' gia' li', o uno nuovo
+    if (typeof q==='string') return q;
+    const e = state.points.find(p => !hid(p) && Math.hypot(p.x-q.x, p.y-q.y) < 0.005);
+    return e ? e.label : state.points[newPoint(q.x, q.y)].label;
+  });
+  const any = V.find(c => c!==old && Array.isArray(c.z) && c.z.some(q => q > 0));
+  const z0 = (old && Array.isArray(old.z) && old.z.find(q => q > 0)) || (any && any.z.find(q => q > 0)) || (+am.h > 0 ? +am.h : 2.20);
+  const zc = old && old.zc > 0 ? +old.zc : any && any.zc > 0 ? +any.zc : Math.round((z0+0.8)*100)/100;
+  const z = [], zs = [];
+  pt.forEach((l, j) => {
+    const pz = pilZAt(ptByLabel(l)), sh = V.find(c => c!==old && Array.isArray(c.pt) && c.pt.indexOf(l) >= 0), sj = sh ? sh.pt.indexOf(l) : -1;
+    const oj = old && Array.isArray(old.pt) ? old.pt.indexOf(l) : -1;      // 2.68: la quota vecchia va col suo punto, non con l'ordine di tocco
+    if (oj >= 0 && Array.isArray(old.z) && +old.z[oj] > 0) { z.push(+old.z[oj]); zs.push(!!(old.zs && old.zs[oj])); }
+    else if (pz) { z.push(pz.z); zs.push(pz.st); }                // pilastro con la sua quota d'imposta
+    else if (sh && +sh.z[sj] > 0) { z.push(+sh.z[sj]); zs.push(!!(sh.zs && sh.zs[sj])); }      // stesso punto in un'altra campata
+    else { z.push(z0); zs.push(false); }
+  });
+  const c = Object.assign({}, old || {}, {tipo, pt, z, zc, zs});
+  if (!zs.some(Boolean)) delete c.zs;
+  campOrder(c);
+  if (!Array.isArray(am.volte)) am.volte = [];
+  if (old) am.volte[vp.ci] = c; else am.volte.push(c);
+  const x = campInfo(c), k = vp.k;
+  commit(x.ok ? 'Campata '+VOLTA_TIPI[tipo]+' su '+pt.join(' ')+' in '+am.name+': tocca le quote sul disegno per metterle giuste.' : 'Campata salvata ma incompleta: '+x.why+'.');
   state.sel = {kind:'ambiente', idx:k}; draw();
 }
 function drawVoltaPick() {
   const vp = state.voltaPick; if (!vp || PRINT) return;
-  const am = state.ambienti[vp.k], P = vp.pts.map(ptByLabel);
+  const am = state.ambienti[vp.k], P = voltaPickPts(vp);
   ctx.save();
   if (am) {
     const c = am.indices.map(i => state.points[i]).filter(Boolean).map(p => w2s(p.x, p.y));
     if (c.length > 2) { ctx.strokeStyle = 'rgba(255,224,102,.8)'; ctx.lineWidth = 3; ctx.setLineDash([]); ctx.beginPath(); c.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); }
   }
   ctx.strokeStyle = '#5ec8ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-  [[0, 1], [2, 3]].forEach(([a, b]) => { if (P[a] && P[b]) { const p = w2s(P[a].x, P[a].y), q = w2s(P[b].x, P[b].y); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); } });
+  (vp.tipo==='botte' ? [[0, 1], [2, 3]] : [[0, 1], [1, 2], [2, 3]]).forEach(([a, b]) => { if (P[a] && P[b]) { const p = w2s(P[a].x, P[a].y), q = w2s(P[b].x, P[b].y); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); } });
   ctx.setLineDash([]); ctx.font = 'bold 12px Calibri, Carlito, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   P.forEach((p, j) => {
     if (!p) return; const q = w2s(p.x, p.y);
@@ -955,8 +1120,57 @@ function drawVoltaPick() {
   });
   ctx.restore();
 }
+// ── finestra Volte (menu dell'ambiente): elenco delle campate; Aggiungi (tipo, poi i punti sul disegno), Modifica, Togli
+function volteDialog(k) {
+  const am = state.ambienti[k]; if (!am) return;
+  if (locked(am)) { lockTip(); return; }
+  const V = ambVolte(am); if (!V.length) { voltaTipoAsk(k); return; }
+  const f = x => Number(x).toFixed(2).replace('.', ',');
+  const opts = V.map((c, i) => { const x = campInfo(c); return {value:String(i), label:'Campata '+(i+1)+', '+(VOLTA_TIPI[c.tipo] || c.tipo)+(Array.isArray(c.pt) && c.pt.length ? ' ('+c.pt.join(' ')+')' : '')+(x.ok ? ': H '+f(x.hmin)+' - '+f(x.hmax) : ': incompleta, '+x.why)}; });
+  askDialog('Volte di '+am.name, [{label:'Campata', id:'c', type:'select', value:'0', options:opts.concat([{value:'new', label:'Aggiungi una campata'}])}],
+    'Scegli una campata da modificare o togliere, oppure aggiungine una. Fuori dalle campate il soffitto è piano, all\'altezza dell\'ambiente ('+f(+am.h || 0)+' m).',
+    v => { if (v.c==='new') voltaTipoAsk(k); else campDialog(k, +v.c); });
+}
+function campDialog(k, ci) {
+  const am = state.ambienti[k], c = am && ambVolte(am)[ci]; if (!c) return;
+  const f2 = x => Number(x).toFixed(2), pt = Array.isArray(c.pt) ? c.pt : [], z = Array.isArray(c.z) ? c.z : [];
+  const fields = [{label:'Tipo', id:'t', type:'select', value:VOLTA_TIPI[c.tipo] ? c.tipo : 'botte', options:Object.keys(VOLTA_TIPI).map(t => ({value:t, label:voltaTipoNome(t)}))}];
+  [0, 1, 2, 3].forEach(j => {
+    fields.push({label:'Imposta in '+(pt[j] || '?')+' (m)', id:'z'+j, type:'number', value:+z[j] > 0 ? f2(z[j]) : '', half:true});
+    fields.push({label:'stimata', id:'s'+j, type:'check', value:c.zs && c.zs[j] ? '1' : '', half:true});
+  });
+  fields.push({label:'Quota in chiave (m)', id:'zc', type:'number', value:+c.zc > 0 ? f2(c.zc) : '', half:true, sec:'key'});
+  fields.push({label:'stimata', id:'sc', type:'check', value:c.zcs ? '1' : '', half:true, sec:'key'});
+  fields.push({label:'Rialzo sopra l\'imposta (m, 0 = nessuno)', id:'r', type:'number', value:+c.rialzo > 0 ? f2(c.rialzo) : '', sec:'key'});
+  fields.push({label:'Rifai i punti sul disegno', id:'redo', type:'check', value:''});
+  fields.push({label:'Togli questa campata', id:'del', type:'check', value:''});
+  askDialog('Campata '+(ci+1)+' di '+am.name, fields, 'Quote in metri dal pavimento dell\'ambiente; "stimata" = da verificare in sito. Il rialzo è il tratto verticale tra l\'imposta e l\'inizio della curva.', v => {
+    if (v.del) {
+      saveHistory(); am.volte.splice(ci, 1); if (!am.volte.length) delete am.volte;
+      commit('Campata tolta da '+am.name+'.'); return;
+    }
+    const t = VOLTA_TIPI[v.t] ? v.t : c.tipo, zc = parseFloat(v.zc), r = parseFloat(v.r);
+    saveHistory();
+    c.tipo = t; c.z = [0, 1, 2, 3].map(j => { const q = parseFloat(v['z'+j]); return q > 0 ? q : 0; });
+    const zs = [0, 1, 2, 3].map(j => !!v['s'+j]); if (zs.some(Boolean)) c.zs = zs; else delete c.zs;
+    if (t!=='falda') { if (zc > 0) c.zc = zc; if (v.sc) c.zcs = true; else delete c.zcs; if (r > 0) c.rialzo = r; else delete c.rialzo; }
+    campOrder(c);
+    if (v.redo) { commit(); voltaGraf(k, t, ci); return; }
+    const x = campInfo(c);
+    commit(x.ok ? 'Campata '+VOLTA_TIPI[t]+' di '+am.name+': H '+f2(x.hmin).replace('.', ',')+' - '+f2(x.hmax).replace('.', ',')+' m, altezza media '+f2(x.hm).replace('.', ',')+' m.' : 'Campata salvata ma incompleta: '+x.why+'.');
+  });
+  const sel = $id('dlg_t'), upd = () => showSec('key', sel.value!=='falda');
+  upd(); sel.addEventListener('change', upd);
+}
 // ── TRATTI: linee tratteggiate tra due punti (archi, riferimenti), salvate con le etichette dei punti: seguono i punti se li sposti ──
+// 2.68: un tratto puo' essere un ARCO con le quote (arco trasverso tra pilastri, senza muro sopra): t.arco = {z:[imposta in a, imposta in b],
+// zc, rialzo, sp, zs:[2 vero/falso], zcs}. Il tratto va da un'imposta all'altra; sp = spessore dell'arco in pianta, a cavallo della linea
+// (facoltativo). Quote scritte lungo la linea (video, PDF/JPG, DXF), stimate distinte; dati pronti per il rilievo 3D
 function trattoPts(t) { const A = ptByLabel(t.a), B = ptByLabel(t.b); return A && B ? [A, B] : null; }
+function arcoTxt(t, mode) {
+  const a = t.arco, zs = a.zs || [], A = zTxt(a.z[0], zs[0], mode), B = zTxt(a.z[1], zs[1], mode);
+  return 'arco '+(A===B ? A : A+' / '+B)+', chiave '+zTxt(a.zc, a.zcs, mode)+(+a.rialzo > 0 ? ', rialzo '+zTxt(a.rialzo, false, mode) : '')+(+a.sp > 0 ? ', sp. '+zTxt(a.sp, false, mode) : '');      // 2.68: anche lo spessore
+}
 function drawTratti() {
   ctx.save(); ctx.lineWidth = prLw(1.5, 0.18);
   state.tratti.forEach((t, i) => {
@@ -964,6 +1178,13 @@ function drawTratti() {
     const a = w2s(P[0].x, P[0].y), b = w2s(P[1].x, P[1].y), sel = isSel('tratto', i);
     ctx.setLineDash(PRINT ? [3*PX_MM, 1.5*PX_MM] : [8, 5]); ctx.strokeStyle = sel ? '#ffe066' : PRINT ? '#555' : '#c9a7ff';
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    if (t.arco && Array.isArray(t.arco.z)) {                       // 2.68: quote dell'arco lungo la linea, mai capovolte
+      let ang = Math.atan2(b.y-a.y, b.x-a.x); if (ang > Math.PI/2 || ang < -Math.PI/2) ang += Math.PI;
+      const st = (t.arco.zs || []).some(Boolean) || t.arco.zcs;
+      ctx.save(); ctx.translate((a.x+b.x)/2, (a.y+b.y)/2); ctx.rotate(ang); ctx.setLineDash([]);
+      ctx.font = prFont(10, 1.6); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = PRINT ? '#333' : st ? '#ffb347' : '#c9a7ff';
+      haloText(arcoTxt(t, PRINT ? 1 : 0), 0, -prU(3)); ctx.restore();
+    }
   });
   const g = !PRINT && state.arcoFrom!==null && state.segments[state.arcoFrom];       // Arco: il primo lato scelto resta evidenziato
   if (g && state.points[g.a] && state.points[g.b]) {
@@ -988,67 +1209,62 @@ function creaArco(s1, s2) {
   const straight = D(A[0], B[0]) + D(A[1], B[1]) <= D(A[0], B[1]) + D(A[1], B[0]);          // coppie di estremi che non si incrociano
   const pairs = straight ? [[A[0], B[0]], [A[1], B[1]]] : [[A[0], B[1]], [A[1], B[0]]];
   saveHistory(); pairs.forEach(([p, q]) => state.tratti.push({a:p.label, b:q.label})); state.arcoFrom = null;
-  commit('Arco tratteggiato tra '+A[0].label+'-'+A[1].label+' e '+B[0].label+'-'+B[1].label+'. Tocca due facce per un altro arco, oppure Esc per finire.', true);
+  commit('Arco tratteggiato tra '+A[0].label+'-'+A[1].label+' e '+B[0].label+'-'+B[1].label+'. Per le quote tocca una linea, "Quote dell\'arco". Tocca due facce per un altro arco, oppure Esc per finire.', true);      // 2.68
 }
-
-function voltaLines(am) { const V = voltaInfo(am); return V && V.ok ? V.lines : []; }
-
-function voltaDialog(k) {
-  const am = state.ambienti[k]; if (!am) return;
-  voltaNorm(am);
-  const n = am.indices.length, lb = j => { const p = state.points[am.indices[j]]; return p ? p.label : '?'; };
-  const old = am.volta, ob = old && old.tipo==='botte' && Array.isArray(old.pt) && old.pt.length === 4 ? old : null, oc = old && old.tipo==='crociera' && old.n === n ? old : null;
-  const prop = voltaPropose(am, 'botte'), pt0 = ob ? ob.pt : prop ? prop.pt : [];
-  const labels = state.points.map(p => p.label).sort((a, b) => (parseInt(String(a).replace(/\D/g, '')) || 0) - (parseInt(String(b).replace(/\D/g, '')) || 0) || String(a).localeCompare(String(b)));
-  const opts = labels.map(l => ({value:l, label:l}));
-  const zb = ob ? ob.z.filter(q => q > 0)[0] : null, z0 = zb || (oc ? oc.z.filter(q => q > 0)[0] : null) || (am.h > 0 ? am.h : 2.20), zc0 = (old && old.zc > 0) ? old.zc : Math.round((z0+0.8)*100)/100;
-  const num = x => Number(x).toFixed(2), zB = j => ob && ob.z[j] > 0 ? ob.z[j] : z0, zC = j => oc && oc.z[j] > 0 ? oc.z[j] : z0;
-  const fields = [{label:'Tipo di volta', id:'vt', type:'select', value:old ? old.tipo : '', options:[{value:'', label:'Nessuna (soffitto piano)'}, {value:'botte', label:'A botte'}, {value:'crociera', label:'A crociera'}]}];
-  [['Imposta 1, primo punto', 'p0', 'b0'], ['Imposta 1, secondo punto', 'p1', 'b1'], ['Imposta 2, primo punto', 'p2', 'b2'], ['Imposta 2, secondo punto', 'p3', 'b3']].forEach(([lab, ip, iz], j) => {
-    fields.push({label:lab, id:ip, type:'select', value:pt0[j] || labels[0], options:opts, half:true, sec:'botte'});
-    fields.push({label:'Quota (m)', id:iz, type:'number', value:num(zB(j)), half:true, sec:'botte'});
-  });
-  if (n === 4) [0, 1, 2, 3].forEach(j => fields.push({label:'Quota imposta in '+lb(j)+' (m)', id:'c'+j, type:'number', value:num(zC(j)), half:true, sec:'crociera'}));
-  fields.push({label:'Quota in chiave (m, dal pavimento)', id:'zc', type:'number', value:num(zc0), sec:'volta'});
-  const hint = (prop ? 'Botte: due linee d\'imposta (le pareti lungo cui poggia la volta), ognuna con i due punti estremi e la quota in quei punti. Punti proposti dall\'app, cambiali se serve: l\'asse in chiave corre tra le due linee.' : 'Botte: scegli i quattro punti d\'imposta (due per ogni parete su cui poggia la volta).')+(n !== 4 ? ' La crociera vuole un ambiente a quattro lati.' : '');
-  askDialog('Volta di '+am.name, fields, hint, v => {
-    if (v.vt === 'crociera' && n !== 4) { setTip('La crociera vuole un ambiente a quattro lati.'); return; }      // 2.65: prima di saveHistory, niente passo di Annulla a vuoto
+// 2.68: quote dell'arco (menu del tratto): imposte proposte dai pilastri sugli estremi
+function arcoDialog(i) {
+  const t = state.tratti[i], P = t && trattoPts(t); if (!P) return;
+  const a = t.arco || {}, z = a.z || [], zs = a.zs || [], f2 = x => Number(x).toFixed(2), pz = P.map(pilZAt);
+  const zv = j => +z[j] > 0 ? f2(z[j]) : pz[j] ? f2(pz[j].z) : '', sv = j => (+z[j] > 0 ? zs[j] : pz[j] && pz[j].st) ? '1' : '';
+  const fields = [
+    {label:'Imposta in '+t.a+' (m)', id:'za', type:'number', value:zv(0), half:true}, {label:'stimata', id:'sa', type:'check', value:sv(0), half:true},
+    {label:'Imposta in '+t.b+' (m)', id:'zb', type:'number', value:zv(1), half:true}, {label:'stimata', id:'sb', type:'check', value:sv(1), half:true},
+    {label:'Quota in chiave (m)', id:'zc', type:'number', value:+a.zc > 0 ? f2(a.zc) : '', half:true}, {label:'stimata', id:'sc', type:'check', value:a.zcs ? '1' : '', half:true},
+    {label:'Rialzo sopra l\'imposta (m, 0 = nessuno)', id:'r', type:'number', value:+a.rialzo > 0 ? f2(a.rialzo) : ''},
+    {label:'Spessore dell\'arco in pianta (m, 0 = non indicato)', id:'sp', type:'number', value:+a.sp > 0 ? f2(a.sp) : ''},
+  ];
+  if (t.arco) fields.push({label:'Togli le quote (resta la linea tratteggiata)', id:'del', type:'check', value:''});
+  askDialog('Arco '+t.a+' - '+t.b, fields, 'Arco tra due imposte (per esempio tra due pilastri, senza muro sopra): quote in metri dal pavimento. La linea va da un\'imposta all\'altra; lo spessore si misura a cavallo della linea.', v => {
+    if (v.del) { saveHistory(); delete t.arco; commit('Quote dell\'arco tolte: resta la linea tratteggiata.'); return; }
+    const za = parseFloat(v.za), zb = parseFloat(v.zb), zc = parseFloat(v.zc), r = Math.max(0, parseFloat(v.r) || 0), sp = Math.max(0, parseFloat(v.sp) || 0);
+    if (!(za > 0) || !(zb > 0)) { setTip('Scrivi le due quote d\'imposta.', 'warn'); return; }
+    if (!(zc > Math.max(za, zb) + r)) { setTip('La quota in chiave deve stare sopra le imposte (più il rialzo).', 'warn'); return; }
     saveHistory();
-    if (!v.vt) { delete am.volta; commit('Volta tolta da '+am.name+': soffitto piano.'); return; }
-    const zc = parseFloat(v.zc);
-    if (v.vt === 'crociera') {
-      am.volta = {tipo:'crociera', n, z:[0, 1, 2, 3].map(j => parseFloat(v['c'+j])), zc};
-    } else {
-      am.volta = {tipo:'botte', pt:[v.p0, v.p1, v.p2, v.p3], z:[v.b0, v.b1, v.b2, v.b3].map(parseFloat), zc};
-    }
-    const V = voltaInfo(am);
-    commit(V.ok ? 'Volta a '+V.tipo+' su '+am.name+': H '+ambHtxt(am)+' m, altezza media '+V.hm.toFixed(2)+' m.' : 'Volta salvata ma incompleta: '+V.why+'.');
+    t.arco = {z:[za, zb], zc};
+    if (v.sa || v.sb) t.arco.zs = [!!v.sa, !!v.sb];
+    if (v.sc) t.arco.zcs = true;
+    if (r > 0) t.arco.rialzo = r;
+    if (sp > 0) t.arco.sp = sp;
+    commit('Arco '+t.a+' - '+t.b+': '+arcoTxt(t, 0)+'.');
   });
-  const sel = $id('dlg_vt'), upd = () => { showSec('botte', sel.value==='botte'); showSec('crociera', sel.value==='crociera'); showSec('volta', !!sel.value); };
-  upd(); sel.addEventListener('change', upd);
 }
-// quote d'imposta sui vertici: compaiono solo con l'ambiente selezionato (modifica); toccandone una si cambia quella sola
+
+// quote delle campate: compaiono solo con l'ambiente selezionato (modifica); toccandone una si cambia quella sola. Anche le campate
+// incomplete con i quattro punti, cosi' le quote mancanti si danno toccandole. Stimate: "~" e fondo arancio
 function voltaQuoteTargets() {
   if (PRINT || !state.sel || state.sel.kind!=='ambiente') return [];
-  const am = state.ambienti[state.sel.idx], V = voltaInfo(am); if (!V || !V.ok) return [];
+  const k = state.sel.idx, am = state.ambienti[k]; if (!am || hid(am) || locked(am)) return [];      // 2.68: ambiente bloccato, quote non toccabili
   const out = [];
-  V.quote.forEach(j => { const p = V.pts ? V.pts[j] : state.points[am.indices[j]]; if (p) out.push({k:state.sel.idx, j, p, z:am.volta.z[j]}); });
-  out.push({k:state.sel.idx, j:-1, p:null, z:am.volta.zc, chiave:true});
+  ambVolte(am).forEach((c, ci) => {
+    const x = campInfo(c); if (!x.Q) return;
+    const ctr = {x:(x.Q[0].x+x.Q[1].x+x.Q[2].x+x.Q[3].x)/4, y:(x.Q[0].y+x.Q[1].y+x.Q[2].y+x.Q[3].y)/4};
+    c.pt.forEach((l, j) => { const p = ptByLabel(l); if (p) out.push({k, ci, j, p, ctr, z:+(c.z || [])[j] || 0, st:!!(c.zs && c.zs[j])}); });
+    if (x.tipo!=='falda') out.push({k, ci, j:-1, chiave:true, w:campKeyPos(x), z:+c.zc || 0, st:!!c.zcs});
+  });
   return out;
 }
 function voltaQuotePos(t) {
-  if (t.chiave) { const am = state.ambienti[t.k], V = voltaInfo(am), L = V.lines[0], m = {x:L[0].x+(L[1].x-L[0].x)*0.12, y:L[0].y+(L[1].y-L[0].y)*0.12}; const s = w2s(m.x, m.y); return {x:s.x, y:s.y}; }       // vicino a un'estremita' dell'asse: il centro della stanza resta libero per toccare l'ambiente
-  const am = state.ambienti[t.k], pts = am.indices.map(i => state.points[i]), c = pts.reduce((a, q) => ({x:a.x+q.x/pts.length, y:a.y+q.y/pts.length}), {x:0, y:0});
-  const s = w2s(t.p.x, t.p.y), d = w2s(c.x, c.y), dx = d.x-s.x, dy = d.y-s.y, l = Math.hypot(dx, dy) || 1;
+  if (t.chiave) return w2s(t.w.x, t.w.y);                         // vicino a un'estremita' dell'asse o tra centro e angolo: il centro resta libero per toccare l'ambiente
+  const s = w2s(t.p.x, t.p.y), d = w2s(t.ctr.x, t.ctr.y), dx = d.x-s.x, dy = d.y-s.y, l = Math.hypot(dx, dy) || 1;
   return {x:s.x + dx/l*26, y:s.y + dy/l*26};
 }
 function drawVoltaQuote() {
   const T = voltaQuoteTargets(); if (!T.length) return;
   ctx.save();
   T.forEach(t => {
-    const q = voltaQuotePos(t), txt = (t.chiave ? 'chiave ' : '')+Number(t.z).toFixed(2);
+    const q = voltaQuotePos(t), txt = (t.chiave ? 'chiave ' : '')+(t.z > 0 ? zTxt(t.z, t.st, 0) : '?');
     ctx.font = 'bold 11px Calibri, Carlito, Arial, sans-serif'; const w = ctx.measureText(txt).width + 12;
-    ctx.fillStyle = t.chiave ? '#7b3fbf' : '#14507a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+    ctx.fillStyle = t.st ? '#8a5a14' : t.chiave ? '#7b3fbf' : '#14507a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(q.x-w/2, q.y-10, w, 20, 6); else ctx.rect(q.x-w/2, q.y-10, w, 20); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, q.x, q.y+1);
     if (!t.chiave) { const s = w2s(t.p.x, t.p.y); ctx.strokeStyle = '#5ec8ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 7, 0, Math.PI*2); ctx.stroke(); }
@@ -1061,23 +1277,46 @@ function hitVoltaQuota(sx, sy) {
   return null;
 }
 function voltaQuotaDialog(t) {
-  const am = state.ambienti[t.k]; if (!am || !am.volta) return;
-  const lab = t.chiave ? 'Quota in chiave (m)' : 'Quota imposta in '+(am.volta.pt ? am.volta.pt[t.j] : state.points[am.indices[t.j]].label)+' (m)';
-  askDialog('Volta di '+am.name, [{label:lab, id:'z', type:'number', value:Number(t.z).toFixed(2)}], 'Metri dal pavimento. Per cambiare tipo o togliere la volta: tocca l\'ambiente, poi "Modifica volta".', v => {
+  const am = state.ambienti[t.k], c = am && ambVolte(am)[t.ci]; if (!c) return;
+  if (locked(am)) { lockTip(); return; }                          // 2.68
+  const lab = t.chiave ? 'Quota in chiave (m)' : 'Quota imposta in '+c.pt[t.j]+' (m)';
+  askDialog('Campata '+(t.ci+1)+' di '+am.name, [{label:lab, id:'z', type:'number', value:t.z > 0 ? Number(t.z).toFixed(2) : ''}, {label:'Quota stimata (da verificare in sito)', id:'s', type:'check', value:t.st ? '1' : ''}],
+    'Metri dal pavimento dell\'ambiente. Tipo, rialzo, punti o togliere la campata: menu dell\'ambiente, "Volte".', v => {
     const z = parseFloat(v.z); if (!(z > 0)) { setTip('Quota non valida.'); return; }
     saveHistory();
-    if (t.chiave) am.volta.zc = z; else am.volta.z[t.j] = z;
-    const V = voltaInfo(am);
-    commit(V.ok ? 'Quota aggiornata: H '+ambHtxt(am)+' m.' : 'Quota aggiornata, ma la volta è incompleta: '+V.why+'.');
+    if (t.chiave) { c.zc = z; if (v.s) c.zcs = true; else delete c.zcs; }
+    else {
+      c.z = [0, 1, 2, 3].map(j => +(c.z || [])[j] || 0); c.z[t.j] = z;
+      const zs = [0, 1, 2, 3].map(j => !!(c.zs && c.zs[j])); zs[t.j] = !!v.s;
+      if (zs.some(Boolean)) c.zs = zs; else delete c.zs;
+    }
+    const x = campInfo(c);
+    commit(x.ok ? 'Quota aggiornata: H '+ambHtxt(am, ',')+' m.' : 'Quota aggiornata, ma la campata è incompleta: '+x.why+'.');
   });
 }
-// tratteggio in pianta: asse in chiave (botte) o diagonali (crociera); come le linee tratteggiate delle scale, uguale a video, in PDF/JPG e nel DXF
+// 2.68: quote delle campate nell'esportazione (PDF/JPG mode 1, DXF mode 2): [{x, y, s}] in metri, imposte un po' dentro la campata
+function voltaQuoteExp(R, mode) {
+  const out = [];
+  R.ok.forEach(x => {
+    const m = {x:(x.Q[0].x+x.Q[1].x+x.Q[2].x+x.Q[3].x)/4, y:(x.Q[0].y+x.Q[1].y+x.Q[2].y+x.Q[3].y)/4};
+    x.Q.forEach((p, k) => { const dx = m.x-p.x, dy = m.y-p.y, l = Math.hypot(dx, dy) || 1, d = Math.min(0.3, l*0.3); out.push({x:p.x+dx/l*d, y:p.y+dy/l*d, s:zTxt(x.Z[k], x.ZS[k], mode)}); });
+    if (x.tipo!=='falda') { const kp = campKeyPos(x); out.push({x:kp.x, y:kp.y, s:'chiave '+zTxt(x.zc, !!x.c.zcs, mode)}); }
+  });
+  return out;
+}
+// tratteggio in pianta: asse in chiave (botte), diagonali (crociera e padiglione), contorno (falda); come le linee tratteggiate delle scale,
+// uguale a video, in PDF/JPG e nel DXF. In stampa anche le quote delle campate (2.68), con "stimata" dove serve
 function drawVolte() {
   state.ambienti.forEach(am => {
     if (hid(am) || (prog() && am.fase==='demo')) return;
-    const L = voltaLines(am); if (!L.length) return;
+    const R = ambVolCalc(am); if (!R.ok.length) return;
     ctx.save(); ctx.strokeStyle = PRINT ? '#555' : '#9fd8ff'; ctx.lineWidth = prLw(1.5, 0.18); ctx.setLineDash(PRINT ? [3*PX_MM, 1.5*PX_MM] : [8, 5]);
-    L.forEach(([a, b]) => { const p = w2s(a.x, a.y), q = w2s(b.x, b.y); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); });
+    R.ok.forEach(x => x.lines.forEach(([a, b]) => { const p = w2s(a.x, a.y), q = w2s(b.x, b.y); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }));
+    ctx.setLineDash([]);
+    if (PRINT && xqOn('amb', true)) {
+      ctx.font = prFont(9, 1.5); ctx.fillStyle = '#333'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      voltaQuoteExp(R, 1).forEach(q => { const s = w2s(q.x, q.y); haloText(q.s, s.x, s.y); });
+    }
     ctx.restore();
   });
 }
@@ -1147,7 +1386,9 @@ function ambBlockBox(am, c) {
   if (!xqOn('amb', true)) return { x0:c.x-w/2, x1:c.x+w/2, y0:c.y-dy-hn*0.6, y1:c.y-dy+hn*0.6 };      // esportazione col solo nome
   const showH = +am.h > 0;
   ctx.font = prFont(13, 2, true);   w = Math.max(w, ctx.measureText(ambNet(am).toFixed(2)+' m²').width, showH ? ctx.measureText('H. '+ambHtxt(am)+' m').width : 0);
-  return { x0:c.x-w/2, x1:c.x+w/2, y0:c.y-dy-hn*0.6, y1:c.y+(!showH ? 0 : ambNoVol(am) ? dy : 2*dy)+hs*0.6 };
+  const zp = ambZpOn(am);                                                                              // 2.68: riga della quota del pavimento
+  if (zp) { ctx.font = prFont(12, 1.8, true); w = Math.max(w, ctx.measureText('▼ '+zpTxt(am.zp)).width); }
+  return { x0:c.x-w/2, x1:c.x+w/2, y0:c.y-dy-hn*0.6, y1:c.y+(!showH ? 0 : ambNoVol(am) ? dy : 2*dy)+(zp ? dy : 0)+hs*0.6 };
 }
 // punto della linea S->c dove entra nel riquadro b (null se S e' gia' dentro)
 function boxEntry(S, c, b) {
@@ -1672,7 +1913,7 @@ function opAxisInfo(i, ov) {
   const p = openingPos(i), op = state.openings[i], kpx = state.zoom; if (!p || !(kpx > 1e-9)) return null;
   const k = qSty('ax'), m = {}; for (const key in k) m[key] = k[key]/kpx;                               // 2.63: misure del canvas in metri per la geometria
   const pl = ov || (PRINT && PLAY && PLAY.op[i]), sh = pl && !(op.qa > 0) ? pl.sh/kpx : Math.max(0, +op.qa || 0);
-  const tx = [num(op.width), num(opHb(op))];
+  const tx = [num(op.width), opHtxt(op, PRINT ? 1 : 0)];                                                  // 2.68: varco ad arco
   ctx.font = qFont(k.fs); const tw = Math.max(...tx.map(t => ctx.measureText(t).width));
   ctx.font = qFont(k.fs, true); const nw = ctx.measureText(op.label).width;
   const G = opAxisGeo(i, CUTS, m, tw/kpx, nw/kpx, sh); if (!G) return null;
@@ -1694,6 +1935,7 @@ function opAxisDraw(i, col, on) {                           // pittore del canva
   const xc = X(G.xc);
   ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.font = qFont(k.fs);
   ctx.textBaseline = 'bottom'; haloText(g.tx[0], xc, -k.gap);                                           // larghezza da un lato dell'asse
+  if (!PRINT && op.type==='V' && op.arco && (op.arco.zis || op.arco.zcs)) ctx.fillStyle = '#ffb347';     // 2.68: varco ad arco con quota stimata, in arancio
   ctx.textBaseline = 'top';    haloText(g.tx[1], xc, k.gap);                                            // altezza dall'altro
   const nx = X(G.nA);
   ctx.textAlign = sgn > 0 ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.font = qFont(k.fs, true); ctx.fillStyle = col; haloText(op.label, nx, 0);       // nome sulla linea, all'estremo esterno
@@ -2843,6 +3085,10 @@ function drawPilastri() {
     ctx.fillText(r.label, c.x, c.y-prU(3));
     ctx.fillStyle=PRINT ? '#333' : '#fff'; ctx.font=prFont(9, 1.6); ctx.textBaseline='top';
     if (xqOn('pil', true)) ctx.fillText(Math.round(r.w*100)+'x'+Math.round(r.h*100), c.x, c.y+1);
+    if (xqOn('pil', true) && +r.zi > 0) {                          // 2.68: quota d'imposta (stimata: "~" e arancio a video, "stimata" in stampa)
+      ctx.fillStyle = PRINT ? '#333' : r.zis ? '#ffb347' : '#fff';
+      ctx.fillText('imp. '+zTxt(r.zi, r.zis, PRINT ? 1 : 0)+(+r.hc > 0 ? ', cap. '+zTxt(r.hc, false, PRINT ? 1 : 0) : ''), c.x, c.y+1+prU(11));
+    }
   });
 }
 
@@ -3409,11 +3655,11 @@ function ambMenuAction(action) {
     return;
   }
   if (action==='qreset') { if (!amb.qd || !Object.keys(amb.qd).length) return; saveHistory(); delete amb.qd; commit('Quote nette di '+amb.name+' riportate al loro posto.'); return; }       // 2.62: azzera gli spostamenti a mano
-  if (action==='volta') { voltaDialog(s.idx); return; }
-  if (action==='vgraf') { voltaGraf(s.idx); return; }
+  if (action==='volta') { volteDialog(s.idx); return; }    // 2.68: elenco delle campate
+  if (action==='vgraf') { voltaTipoAsk(s.idx); return; }   // 2.68: campata nuova sul disegno
   if (action==='prosp') { prospView(amb); return; }        // 2.67
   if (action==='ribassi') { ribDialog(amb); return; }      // 2.67
-  if (action==='novolta') { const a = state.ambienti[s.idx]; if (!a || !a.volta) return; saveHistory(); delete a.volta; state.sel = null; commit('Volta tolta da '+a.name+': soffitto piano.'); return; }
+  if (action==='novolta') { const a = state.ambienti[s.idx]; if (!a || !ambVolte(a).length) return; saveHistory(); delete a.volte; delete a.volta; state.sel = null; commit('Volte tolte da '+a.name+': soffitto piano.'); return; }      // 2.68: tutte le campate
   if (action==='copy') { const H = ambHighlight(s.idx); clipCopy(new Set(), H ? H.edges : new Set(), new Set(), new Set([s.idx])); return; }
   if (action==='inherit') { inheritStart('ambiente', s.idx); return; }
   if (action==='zona') { zoneChangeAsk(s.idx); return; }   // 2.64
@@ -3430,10 +3676,14 @@ function ambMenuAction(action) {
     const pw = ambWalls(amb);
     askDialog('Modifica '+amb.name, roomNameFields(amb.name).concat([
       {label:'Altezza netta (m)', id:'h',    value:amb.h.toFixed(2),  type:'number'},
+      {label:'Quota del pavimento (m rispetto a ±0,00, es. +0,11 o -0,07; vuoto = non indicata)', id:'zp', value:ambZpOn(amb) ? zpTxt(amb.zp) : '', type:'text'},      // 2.68
       {label:'Categoria (le voci all\'aperto non hanno volume)', id:'cat', type:'select', value:amb.category||'',
         options:[{value:'',label:'Non classificato'}].concat(Object.keys(COMM_CAT).map(k => ({value:k, label:COMM_CAT[k].label, group:COMM_UI[k][0], short:COMM_UI[k][1]})))},
     ].concat(pvDuField(amb))), 'Superficie '+ambNet(amb).toFixed(2)+' m²'+(pw ? ', pareti '+pw.lorde.toFixed(2)+' m² lorde, '+pw.nette.toFixed(2)+' m² nette' : '')+pvFromHint(amb), v => {
+      const zs = String(v.zp || '').trim(), zp = parseFloat(zs.replace(',', '.').replace('±', ''));      // 2.68: quota del pavimento, prima di salvare la storia
+      if (zs && !isFinite(zp)) { setTip('Quota del pavimento non valida: scrivi per esempio +0,11 o -0,07.', 'warn'); return; }
       const hh = parseFloat(v.h); saveHistory();
+      if (zs) amb.zp = Math.round(zp*1000)/1000; else delete amb.zp;
       if ('du' in v) { if (v.du) amb.du = v.du; else delete amb.du; }          // 2.59: destinazione d'uso (Progetto per perimetri)
       const out = COMM_APERTO.has(v.cat);                                  // balcone, terrazzo...: prende il nome della categoria, senza numerazione, e puo' avere altezza 0
       _rnForce.add(rnKey(amb.name));                                     // l'ambiente toccato segue la regola dei nomi (anche se il nome resta)
@@ -3491,11 +3741,13 @@ function drawAmbienti() {
     ctx.fillStyle=C.ambName; ctx.font=prFont(14, 2.5, true); haloText(amb.name, c.x, c.y-dy);
     if (!xqOn('amb', true)) return;                                                // esportazione senza i dati degli ambienti: resta il nome
     ctx.fillStyle=C.ambArea; ctx.font=prFont(13, 2, true);   haloText(num(area)+' m²', c.x, c.y);
-    if (+amb.h > 0) { ctx.fillStyle=C.ambH;    ctx.font=prFont(13, 2, true);   haloText('H. '+ambHtxt(amb, ',')+' m'+(amb.volta && !(voltaInfo(amb)||{}).ok ? ' (!)' : ''), c.x, c.y+dy); }      // altezza 0 (terrazzo): la riga sparisce; (!) = volta incompleta
+    if (+amb.h > 0) { ctx.fillStyle=C.ambH;    ctx.font=prFont(13, 2, true);   haloText('H. '+ambHtxt(amb, ',')+' m'+(ambVolte(amb).length && ambVolCalc(amb).bad ? ' (!)' : ''), c.x, c.y+dy); }      // altezza 0 (terrazzo): la riga sparisce; (!) = campata incompleta (2.68)
     const volRow = +amb.h > 0 && !ambNoVol(amb);
-    if (volRow) { ctx.fillStyle=C.ambVol; ctx.font=prFont(11, 1.8); haloText(num(area*ambHe(amb))+' m³', c.x, c.y+2*dy); }
+    if (volRow) { ctx.fillStyle=C.ambVol; ctx.font=prFont(11, 1.8); haloText(num(ambVol(amb))+' m³', c.x, c.y+2*dy); }      // 2.68: ambVol
+    const nx = volRow ? 3 : +amb.h > 0 ? 2 : 1, zp = ambZpOn(amb);
+    if (zp) { ctx.fillStyle=C.ambH; ctx.font=prFont(12, 1.8, true); haloText('▼ '+zpTxt(amb.zp), c.x, c.y+nx*dy); }      // 2.68: quota del pavimento
     const rw = !PRINT && SHOWRAI ? geoRai(amb) : null;                            // avviso di lavoro: a video, non in uscita (2.63: dalla cache della geometria)
-    if (rw) { ctx.fillStyle='#ffb347'; ctx.font='bold 11px Calibri, Carlito, Arial, sans-serif'; haloText('⚠ RAI '+rw.txt+' (min 1/8)', c.x, c.y+(volRow ? 3 : 2)*dy); }
+    if (rw) { ctx.fillStyle='#ffb347'; ctx.font='bold 11px Calibri, Carlito, Arial, sans-serif'; haloText('⚠ RAI '+rw.txt+' (min 1/8)', c.x, c.y+(nx+(zp ? 1 : 0))*dy); }
   });
 }
 
@@ -3811,7 +4063,7 @@ const TIPS = {
   point:    'Clicca per aggiungere punti, quanti ne vuoi. Seleziona per uscire.',
   connect:  'Clicca il punto A, poi il punto B.',
   trilatere:'Clicca il 1° punto e dai il raggio: se la circonferenza incontra dei muri compaiono i punti numerati, altrimenti clicca un 2° punto, dai il raggio e scegli l\'intersezione.',
-  volta:    'Volta a botte sul disegno: tocca l\'ambiente voltato, poi i punti d\'imposta. Esc per annullare.',
+  volta:    'Volta sul disegno: tocca l\'ambiente voltato, scegli il tipo, poi i quattro punti d\'imposta (punti o spigoli dei pilastri). Esc per annullare.',      // 2.68
   tratto:   'Tocca due punti: li unisce una linea tratteggiata (arco, riferimento). Esc per finire.',
   arco:     'Tocca le due facce di imposta dell\'arco (i lati dei piedritti): nascono le due linee tratteggiate. Esc per finire.',
   measure:  'Tocca il punto di partenza e quello di arrivo, anche liberi: Ortho e angoli guidati come nel muro. La quota resta come misura temporanea.',
@@ -4663,7 +4915,7 @@ function gapJoin(p, q) {
   if (off(Q) > 0.02 || off(D) > 0.02 || Math.abs((D.x-Q.x)*uy - (D.y-Q.y)*ux)/L2 > 0.035) return null;      // stessa retta (2 cm, 2 gradi)
   if (pr(Q) < L1 - 0.005 || pr(D) <= pr(Q)) return null;                       // estremi affacciati: Q dopo P, D oltre Q
   const labs = new Set([P.label, Q.label]);
-  if (rilQ().some(r => labs.has(r.a) || labs.has(r.b)) || state.ambienti.some(am => am.volta && Array.isArray(am.volta.pt) && am.volta.pt.some(l => labs.has(l)))) return null;
+  if (rilQ().some(r => labs.has(r.a) || labs.has(r.b)) || state.ambienti.some(am => ambVolte(am).some(c => Array.isArray(c.pt) && c.pt.some(l => labs.has(l))))) return null;      // 2.68: campate
   const pq = new Set([p, q]), onLine = i => { const X = state.points[i]; return !!X && off(X) <= 0.02; };
   for (const am of state.ambienti) {                                            // nell'ambiente i due punti devono stare tra due vertici della stessa retta
     const r = am.indices, n = r.length;
@@ -5070,7 +5322,7 @@ function wpMerge(rid) {
   state.pilastri.forEach(p => { if (p.ancora!=null) used.add(p.ancora); });
   const refs = new Set(), rf = (...L) => L.forEach(l => { if (l!=null) refs.add(l); });      // 2.67: punti richiamati per nome (tratti, volte, quote del Rilevato, ribassi, impianto, parete di partenza): restano
   state.tratti.forEach(t => rf(t.a, t.b)); rilQ().forEach(r => rf(r.a, r.b)); (state.ribassi || []).forEach(r => rf(r.a, r.b)); (state.ieItems || []).forEach(o => rf(o.ea, o.eb));
-  state.ambienti.forEach(am => { rf(am.pp); if (am.volta && Array.isArray(am.volta.pt)) rf(...am.volta.pt); });
+  state.ambienti.forEach(am => { rf(am.pp); ambVolte(am).forEach(c => { if (Array.isArray(c.pt)) rf(...c.pt); }); });      // 2.68: campate
   const pts = new Set([...cand].filter(k => P[k] && P[k].fo && !used.has(k) && !P[k].note && !P[k].photo && !refs.has(P[k].label)));
   if (del.size || pts.size) removeItems(pts, del, new Set(), true);
   const lbi = new Map(); state.points.forEach((q, k) => { if (q && q.label!=null) lbi.set(q.label, k); });
@@ -5664,7 +5916,7 @@ function rilCopy(C) {
     const a = state.ambienti[k]; if (!rilPrep(a) || a.indices.some(i => !pm.has(i))) continue;
     const c = cp(a); c.indices = a.indices.map(i => pm.get(i)); c.fase = 'ril'; c.rid = ++mr; rm.set(a.rid, c.rid);
     if (RH && RH[a.rid] > 0) c.h = RH[a.rid];
-    if (c.volta && Array.isArray(c.volta.pt)) c.volta.pt = c.volta.pt.map(l => lm.get(l) || l);
+    ambVolte(c).forEach(v => { if (Array.isArray(v.pt)) v.pt = v.pt.map(l => lm.get(l) || l); });      // 2.68: campate sui punti copiati
     if (c.qd) c.qd = Object.fromEntries(Object.entries(c.qd).map(([k, v]) => [k[0]==='p' && lm.get(k.slice(1)) ? 'p'+lm.get(k.slice(1)) : k, v]));      // 2.63: quote nette spostate sui punti copiati
     state.ambienti.push(c); _rnObj.set(c, c.name); na++;                 // la copia tiene i nomi dello Stato di fatto (niente rinumerazione)
   }
@@ -6429,13 +6681,22 @@ function openingMenuAction(action) {
       {label:'Profondità nicchia (m, eventuale)',  id:'sp', value:op.spessore ? String(op.spessore) : '', type:'number'},
       // specchiature: gli STESSI campi dei dati energetici (op.energy.nv / no), scritti qui o li' e' uguale. Non per le porte
       {label:'Apertura della porta', id:'scorr', type:'select', sec:'door', value:op.scorr ? 's' : 'b', options:[{value:'b', label:'Battente'}, {value:'s', label:'Scorrevole'}]},
+      // 2.68: varco ad arco (op.arco = {zi, rialzo, zis, zcs}): l'altezza bucatura e' la quota in sommita', la freccia = sommita' - imposta - rialzo
+      {label:'Forma del varco', id:'vf', type:'select', sec:'varco', value:op.arco ? 'a' : 'r', options:[{value:'r', label:'Rettangolare'}, {value:'a', label:'Ad arco (l\'altezza bucatura è la quota in sommità)'}]},
+      {label:'Quota d\'imposta dell\'arco (m)', id:'vzi', type:'number', half:true, sec:'varcoA', value:op.arco && +op.arco.zi > 0 ? (+op.arco.zi).toFixed(2) : ''},
+      {label:'stimata', id:'vzis', type:'check', half:true, sec:'varcoA', value:op.arco && op.arco.zis ? '1' : ''},
+      {label:'Rialzo sopra l\'imposta (m, 0 = nessuno)', id:'vr', type:'number', sec:'varcoA', value:op.arco && +op.arco.rialzo > 0 ? (+op.arco.rialzo).toFixed(2) : ''},
+      {label:'Quota in sommità stimata', id:'vzcs', type:'check', sec:'varcoA', value:op.arco && op.arco.zcs ? '1' : ''},
       {type:'head', label:'Specchiature', sec:'spec'},
       {label:'Divisori verticali', id:'nv', type:'number', half:true, sec:'spec', value:String(op.energy && op.energy.nv!=null ? op.energy.nv : 0)},
       {label:'Divisori orizzontali', id:'no', type:'number', half:true, sec:'spec', value:String(op.energy && op.energy.no!=null ? op.energy.no : 0)},
     ].filter(f => f.id!=='h0' || op.type==='F');
     askDialog('Modifica '+op.label, fields, op.type==='P' || op.type==='V' ? '' : 'Le specchiature sono le stesse dei dati energetici: si compilano qui o lì.', v => {
       const w = parseFloat(v.w); if (!isFinite(w)||w<=0) return;
+      const ty = v.ty || op.type, va = ty==='V' && v.vf==='a', vzi = parseFloat(v.vzi), vr = Math.max(0, parseFloat(v.vr) || 0), vh = parseFloat(v.hb) > 0 ? parseFloat(v.hb) : OPENING_DEF[ty].hb;
+      if (va && !(vzi > 0 && vh > vzi + vr)) { setTip('Varco ad arco: la quota d\'imposta (più il rialzo) deve stare sotto l\'altezza in sommità ('+vh.toFixed(2).replace('.', ',')+' m).', 'warn'); return; }      // 2.68: prima di salvare la storia
       saveHistory(); op.width=w;
+      if (va) { op.arco = {zi:vzi}; if (vr > 0) op.arco.rialzo = vr; if (v.vzis) op.arco.zis = true; if (v.vzcs) op.arco.zcs = true; } else delete op.arco;      // 2.68
       if (v.ty && v.ty!==op.type) { op.type=v.ty; op.label=nextOpeningLabel(v.ty); }
       const hb = parseFloat(v.hb); op.hb = isFinite(hb) && hb>0 ? hb : null;
       const h0 = parseFloat(v.h0);
@@ -6449,8 +6710,8 @@ function openingMenuAction(action) {
       }
       commit('Serramento aggiornato.'+classifyByOpening(i));
     });
-    const tsel = $id('dlg_ty'), syncSpec = () => { showSec('spec', tsel.value!=='P' && tsel.value!=='V'); showSec('door', tsel.value==='P'); };      // 2.67: varco senza specchiature
-    tsel.addEventListener('change', syncSpec); syncSpec();
+    const tsel = $id('dlg_ty'), fsel = $id('dlg_vf'), syncSpec = () => { showSec('spec', tsel.value!=='P' && tsel.value!=='V'); showSec('door', tsel.value==='P'); showSec('varco', tsel.value==='V'); showSec('varcoA', tsel.value==='V' && fsel.value==='a'); };      // 2.67: varco senza specchiature; 2.68: varco ad arco
+    tsel.addEventListener('change', syncSpec); fsel.addEventListener('change', syncSpec); syncSpec();
   }
 }
 
@@ -6527,7 +6788,7 @@ function renumPoints(sc) {
   const m = l => typeof l!=='string' ? l : map.has(l) ? map.get(l) : '-'+l;
   state.tratti.forEach(t => { t.a = m(t.a); t.b = m(t.b); });
   state.ambienti.forEach(a => {
-    if (a.volta && Array.isArray(a.volta.pt)) a.volta.pt = a.volta.pt.map(m);
+    ambVolte(a).forEach(c => { if (Array.isArray(c.pt)) c.pt = c.pt.map(m); });      // 2.68: campate
     if (a.qd) a.qd = Object.fromEntries(Object.entries(a.qd).map(([k, v]) => [k[0]==='p' ? 'p'+m(k.slice(1)) : k, v]));
     if (a.pp) a.pp = m(a.pp);                                      // 2.67: parete di partenza dei prospetti
   });
@@ -6832,7 +7093,7 @@ function showMenu(id, x, y, above, avoid) {
     if (rs.length) { const on = rs.some(a => or90(a)); it.firstChild.textContent = (on ? '✔ ' : '')+'∠ Mantieni ortogonalità'; it.lastChild.textContent = on ? "Acceso per l'ambiente: spostando il punto i vicini scorrono ad angolo retto. Tocca per lasciarli liberi" : "Spento: il punto si muove libero. Tocca per mantenere gli angoli a 90 nell'ambiente"; }
   }
   if (id==='amb-context') {
-    const a = state.sel && state.sel.kind==='ambiente' && state.ambienti[state.sel.idx], has = !!(a && a.volta);
+    const a = state.sel && state.sel.kind==='ambiente' && state.ambienti[state.sel.idx], nv = a ? ambVolte(a).length : 0, has = nv > 0;      // 2.68: campate
     document.getElementById('am-novolta').style.display = has && !lk ? '' : 'none';
     document.getElementById('am-qreset').style.display = a && a.qd && Object.keys(a.qd).length ? '' : 'none';          // 2.62: solo se una quota netta e' stata spostata a mano
     document.getElementById('am-move').style.display = a && !lk ? '' : 'none';
@@ -6841,13 +7102,14 @@ function showMenu(id, x, y, above, avoid) {
     n9.style.display = r9 && !lk ? '' : 'none';
     n9.firstChild.textContent = (o9 ? '✔ ' : '')+'∠ Mantieni ortogonalità';
     n9.lastChild.textContent = o9 ? 'Acceso: cambiando la misura di un muro gli angoli retti restano a 90. Tocca per lasciarli liberi' : 'Spento: angoli liberi. Tocca per mantenerli a 90 quando cambi una misura';
-    document.getElementById('am-volta').firstChild.textContent = has ? '⌒ Modifica volta (finestra)' : '⌒ Volta (finestra)';
-    document.getElementById('am-vgraf').firstChild.textContent = has ? '⌒ Rifai i punti sul disegno' : '⌒ Volta sul disegno';
+    document.getElementById('am-volta').firstChild.textContent = has ? '⌒ Volte… ('+nv+(nv===1 ? ' campata)' : ' campate)') : '⌒ Volte…';      // 2.68
+    document.getElementById('am-vgraf').firstChild.textContent = has ? '⌒ Aggiungi una campata sul disegno' : '⌒ Volta sul disegno';
     const zi = document.getElementById('am-zona');          // 2.64: Cambio zona solo con piu' zone
     zi.style.display = a && zoneMulti() ? '' : 'none'; if (a && zoneMulti()) zi.firstChild.textContent = '⇄ Cambio zona (ora: '+zoneName(ambZona(a))+')';
   }
   if (id==='file-submenu') { document.getElementById('fm-imm').style.display = state.immobile ? '' : 'none'; document.getElementById('fm-ann').style.display = TELEFONO ? 'none' : ''; }          // 2.64: Scheda immobile solo se c'e'; Importa annuncio solo sul computer
-  if (id==='entity-context' && state.sel && (state.sel.kind==='pencil' || state.sel.kind==='misura' || state.sel.kind==='tratto' || state.sel.kind==='costr')) document.getElementById('ent-edit').style.display = 'none';
+  if (id==='entity-context' && state.sel) document.getElementById('ent-edit').textContent = state.sel.kind==='tratto' ? '⌒ Quote dell\'arco' : '✎ Modifica';      // 2.68: il tratto apre le quote dell'arco
+  if (id==='entity-context' && state.sel && (state.sel.kind==='pencil' || state.sel.kind==='misura' || state.sel.kind==='costr')) document.getElementById('ent-edit').style.display = 'none';
   if (id==='seg-context') {                    // muro esterno col tipo proposto dall'app: conferma con un tocco
     const g = state.sel && state.sel.kind==='segment' && state.segments[state.sel.idx], it = document.getElementById('sm-conf');
     if (g && g.cv==='dubbio') { it.style.display = ''; it.textContent = '✔ Conferma: '+wallName(g.commType||'')+(g.thick ? ' '+Math.round(g.thick*100)+' cm' : ''); }
@@ -7300,15 +7562,23 @@ function entityMenuAction(action) {
       const t=(v.t||'').trim(); if (!t) return; saveHistory(); it.text=t; commit('Testo aggiornato.');
     });
   }
+  if (s.kind==='tratto') { arcoDialog(s.idx); return; }          // 2.68: quote dell'arco
   if (s.kind==='pilastro') {
     const p = state.pilastri[s.idx]; if (!p) return;
+    const f2 = x => Number(x).toFixed(2);
     askDialog('Modifica '+p.label, [
       {label:'Base (cm)',    id:'w', value:String(Math.round(p.w*100)), type:'number'},
       {label:'Altezza (cm)', id:'h', value:String(Math.round(p.h*100)), type:'number'},
-    ], '', v => {
-      const w=parseFloat(v.w)/100, h=parseFloat(v.h)/100;
+      {label:'Quota d\'imposta, sommità del capitello (m, 0 = nessuna)', id:'zi', value:+p.zi > 0 ? f2(p.zi) : '', type:'number', half:true},      // 2.68
+      {label:'stimata', id:'zis', value:p.zis ? '1' : '', type:'check', half:true},
+      {label:'Altezza del capitello (m, 0 = nessuno)', id:'hc', value:+p.hc > 0 ? f2(p.hc) : '', type:'number'},
+    ], 'La quota d\'imposta si propone ai punti d\'imposta delle volte e degli archi che stanno sugli spigoli del pilastro.', v => {
+      const w=parseFloat(v.w)/100, h=parseFloat(v.h)/100, zi = parseFloat(v.zi), hc = parseFloat(v.hc);
       if (!isFinite(w)||!isFinite(h)||w<=0||h<=0) return;
-      saveHistory(); p.w=w; p.h=h; commit('Pilastro aggiornato.');
+      saveHistory(); p.w=w; p.h=h;
+      if (zi > 0) { p.zi = zi; if (v.zis) p.zis = true; else delete p.zis; } else { delete p.zi; delete p.zis; }      // 2.68: quota d'imposta e capitello (facoltativi)
+      if (hc > 0) p.hc = hc; else delete p.hc;
+      commit('Pilastro aggiornato.');
     });
   }
   if (s.kind==='scala') {
@@ -7628,18 +7898,18 @@ function handleClick(sx, sy, clientX, clientY, shift) {
     return;
   }
 
-  case 'volta': {                      // volta a botte sul disegno: ambiente, poi quattro punti d'imposta
+  case 'volta': {                      // 2.68: campata sul disegno: ambiente, tipo, poi quattro punti d'imposta (punti esistenti o spigoli dei pilastri)
     const vp = state.voltaPick;
     if (!vp) {
       const k = hitAmbiente(sx,sy); if (k===null) { setTip('Tocca l\'ambiente voltato.'); return; }
-      if (locked(state.ambienti[k])) { lockTip(); return; }
-      state.voltaPick = {k, pts:[]}; setTip(state.ambienti[k].name+': '+voltaPickTip(0)); draw(); return;
+      voltaTipoAsk(k); return;
     }
-    if (pi===null) { setTip('Tocca un punto esistente (P...). '+voltaPickTip(vp.pts.length)); return; }
-    const lab = state.points[pi].label;
-    if (vp.pts.includes(lab)) return;
-    vp.pts.push(lab);
-    if (vp.pts.length < 4) { setTip(voltaPickTip(vp.pts.length)); draw(); return; }
+    const pc = pi===null ? pilCornerAt(sx, sy) : null;
+    if (pi===null && !pc) { setTip('Tocca un punto esistente (P...) o lo spigolo di un pilastro. '+voltaPickTip(vp.pts.length, vp.tipo)); return; }
+    const q = pi!==null ? state.points[pi].label : {x:pc.x, y:pc.y};
+    if (vp.pts.some(o => typeof q==='string' ? o===q : typeof o!=='string' && Math.hypot(o.x-q.x, o.y-q.y) < 0.005)) return;
+    vp.pts.push(q);
+    if (vp.pts.length < 4) { setTip(voltaPickTip(vp.pts.length, vp.tipo)); draw(); return; }
     voltaFromPick(vp); return;
   }
   case 'tratto': {                     // linea tratteggiata tra due punti
@@ -8308,6 +8578,12 @@ function migrate(o) {
   const extra = dropGlass(o);                        // campi tolti senza cambio di formato: valgono per ogni progetto
   (o.openings || []).forEach(opNoSill);              // 2.65: porte e porte-finestre senza sottofinestra, porte-finestre senza pannelli ciechi (dati rimasti da versioni vecchie)
   (o.ambienti || []).forEach(a => ambQdMigrate(a, o.points || []));      // 2.63: quote nette spostate: chiave dal punto invece che dalla posizione, vettori -> {d, t}
+  const vt = {crociera:0, botte:0};                  // 2.68: volta sull'ambiente intero -> campata (am.volte), contate per tipo per la nota
+  (o.ambienti || []).forEach(a => { const t = a && a.volta && a.volta.tipo==='crociera' ? 'crociera' : 'botte'; if (a && volteMigrate(a, o.points || [])) vt[t]++; });
+  const nv = vt.crociera + vt.botte;
+  if (nv) extra.push('Volte: ora un ambiente può avere più campate, su punti qualsiasi (menu dell\'ambiente, Volte). '+(nv===1 ? 'La volta di 1 ambiente è diventata una campata' : 'Le volte di '+nv+' ambienti sono diventate campate')+', con le stesse quote.'
+    +(vt.crociera ? ' Il volume delle crociere ora è calcolato esatto: altezza media e volume cambiano.' : '')
+    +(vt.botte ? ' Botti: la volta copre solo la campata tra le due linee d\'imposta, il resto dell\'ambiente ora è soffitto piano all\'altezza dell\'ambiente; se il centro della campata cade fuori dall\'ambiente la campata resta incompleta. Controlla altezza media e volume.' : ''));
   if (from >= DATA_FMT) return extra;
   return ['Il progetto era stato salvato con la versione '+(o.app || '2.02 o precedente')+' e ora è aggiornato a questa.'].concat(notes, extra);
 }
@@ -9259,7 +9535,12 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
 
   // ambienti: poligono e un'etichetta MTEXT a piu' righe (senza cornice), alta al massimo 10 cm e ridotta
   // finche' sta nell'ingombro dell'ambiente
-  if (pianta) state.tratti.forEach(t => { const P = live(t) && trattoPts(t); if (P) line('ARCHI', P[0].x, P[0].y, P[1].x, P[1].y, 'TRATTEGGIATA'); });
+  if (pianta) state.tratti.forEach(t => {
+    const P = live(t) && trattoPts(t); if (!P) return;
+    line('ARCHI', P[0].x, P[0].y, P[1].x, P[1].y, 'TRATTEGGIATA');
+    const L = Math.hypot(P[1].x-P[0].x, P[1].y-P[0].y);                                  // 2.68: quote dell'arco lungo la linea ("stimata" dove serve)
+    if (t.arco && Array.isArray(t.arco.z) && L > 1e-6) { const d = readable((P[1].x-P[0].x)/L, (P[1].y-P[0].y)/L); txt(3, 'ARCHI', (P[0].x+P[1].x)/2 - d.y*0.08, (P[0].y+P[1].y)/2 + d.x*0.08, 0.06, arcoTxt(t, 2), {dir:d}, around([0, 0.5, -0.5], [0.1, -0.1, 0.2, -0.2])); }
+  });
   if (pianta) state.ambienti.forEach(a => {
     const pts = a.indices.map(i=>state.points[i]).filter(Boolean);
     if (pts.length<3 || !live(a)) return;
@@ -9272,8 +9553,11 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
       const tv = k.tg + k.fs/2; txt(0, 'QUOTE_AMBIENTI', q.c.x+q.up.x*tv, q.c.y+q.up.y*tv, k.fs, q.L.toFixed(2), {dir:q.d});      // testo sopra la linea
     }); }
     const cc = ambCenter(a), cx = cc.x+(a.lo?a.lo.x:0), cy = cc.y+(a.lo?a.lo.y:0), net = ambNet(a);
-    const rows = !xqOn('amb', true) ? [a.name] : [a.name, 'Sup. netta: '+net.toFixed(2)+' mq'].concat(+a.h > 0 ? ['Altezza: '+ambHtxt(a)+' m'] : [], ambNoVol(a) || !(+a.h > 0) ? [] : ['Volume: '+(net*ambHe(a)).toFixed(2)+' mc']);
-    voltaLines(a).forEach(([p, q]) => line('VOLTE', p.x, p.y, q.x, q.y, 'TRATTEGGIATA'));
+    const rows = !xqOn('amb', true) ? [a.name] : [a.name, 'Sup. netta: '+net.toFixed(2)+' mq'].concat(+a.h > 0 ? ['Altezza: '+ambHtxt(a)+' m'] : [], ambNoVol(a) || !(+a.h > 0) ? [] : ['Volume: '+ambVol(a).toFixed(2)+' mc'],
+      ambZpOn(a) ? ['Quota pavimento: '+zpTxt(a.zp, true)] : []);      // 2.68: ambVol, quota del pavimento
+    const VR = ambVolCalc(a);                                                                // 2.68: campate: tratteggio e quote ("stimata" dove serve)
+    VR.ok.forEach(x => x.lines.forEach(([p, q]) => line('VOLTE', p.x, p.y, q.x, q.y, 'TRATTEGGIATA')));
+    if (xqOn('amb', true)) voltaQuoteExp(VR, 2).forEach(q => txt(3, 'VOLTE', q.x, q.y, 0.06, q.s, {}, around([0, 0.6, -0.6], [0.08, -0.08, 0.16, -0.16])));
     const bw = Math.max(...pts.map(p=>p.x)) - Math.min(...pts.map(p=>p.x)), bh = Math.max(...pts.map(p=>p.y)) - Math.min(...pts.map(p=>p.y));
     const nc = Math.max(...rows.map(r => r.length)), LS = 5/3;          // interlinea MTEXT = 5/3 dell'altezza
     const h = Math.max(0.04, Math.min(0.10, bw*0.85/(nc*CW), bh*0.85/(rows.length*LS)));
@@ -9305,12 +9589,12 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     const nv = door || vr ? 0 : openingNv(op), nm = door ? 'PORTA_'+mm(op.width)+'_'+(op.hinge==='b' ? 'b' : 'a')+(op.side<0 ? 'm' : 'p')+(op.scorr ? '_S' : '')
       : vr ? 'VARCO_'+mm(op.width)+'_'+mm(yo)+(two ? '_2' : '_1') : 'SERR_'+op.type+'_'+mm(op.width)+'_V'+nv;      // 2.67: il varco dipende anche dallo spessore del muro
     defOp(nm, openingGeom(op.type, op.width, nv, op.hinge, op.side, op.scorr, yo, two)); D.insert(SL, nm, mx-ux*hw-uy*yo, my-uy*hw+ux*yo, rot, 1, 1);
-    const H = opHb(op), st = op.h0 ?? OPENING_DEF[op.type].h0, d = readable(ux, uy), hS = 0.08;
-    let info = op.label+' '+(+op.width).toFixed(2)+'x'+(+H).toFixed(2);
+    const st = op.h0 ?? OPENING_DEF[op.type].h0, d = readable(ux, uy), hS = 0.08;      // 2.68: l'altezza la scrive opHtxt
+    let info = op.label+' '+(+op.width).toFixed(2)+'x'+opHtxt(op, 2);                                     // 2.68: varco ad arco con l'imposta
     if (op.type==='F') info += ' dav. '+(+st).toFixed(2);
     if (xqOn('op', true) && opAxisOn()) {                                                                // 2.62: asse = mezzeria perpendicolare al muro (layer QUOTE_SERRAMENTI): linea, larghezza e altezza lungo l'asse, nome in fondo, davanzale dopo il nome
       const oi = state.openings.indexOf(op), k = qSty('ax', 1), QL = 'QUOTE_SERRAMENTI';                    // 2.63: geometria di opAxisGeo come a video, misure DXF di qSty
-      const wT = (+op.width).toFixed(2), hT = (+H).toFixed(2), tw = Math.max(wT.length, hT.length)*k.fs*CW, nl = op.label.length*k.fs*CW;
+      const wT = (+op.width).toFixed(2), hT = opHtxt(op, 2), tw = Math.max(wT.length, hT.length)*k.fs*CW, nl = op.label.length*k.fs*CW;
       const G = opAxisGeo(oi, cuts, k, tw, nl, Math.max(0, +op.qa || 0));
       if (G) {
         const P = (s2, v) => ({x:G.O.x+G.u.x*s2+G.up.x*v, y:G.O.y+G.u.y*s2+G.up.y*v}), tv = k.gap + k.fs/2;   // s2 = lungo l'asse verso l'esterno, v = a sinistra del testo
@@ -9328,7 +9612,7 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
   if (pianta) state.pilastri.forEach(p => {
     if (hid(p)) return;
     rect(lay(p, 'PILASTRI'), p.x, p.y-p.h, p.x+p.w, p.y);
-    txt(0, 'PILASTRI', p.x+p.w/2, p.y-p.h/2, 0.07, p.label+(xqOn('pil', true) ? ' '+Math.round(p.w*100)+'x'+Math.round(p.h*100) : ''));
+    txt(0, 'PILASTRI', p.x+p.w/2, p.y-p.h/2, 0.07, p.label+(xqOn('pil', true) ? ' '+Math.round(p.w*100)+'x'+Math.round(p.h*100)+(+p.zi > 0 ? ' imp. '+zTxt(p.zi, p.zis, 2)+(+p.hc > 0 ? ' cap. '+zTxt(p.hc, false, 2) : '') : '') : ''));      // 2.68: quota d'imposta
   });
 
   // scale: ingombro, gradini, freccia di salita; il testo sta in un layer a parte (SCALE_TESTO)
@@ -9498,7 +9782,7 @@ function ambTable() {
   const rooms = state.ambienti.filter(live); if (!rooms.length) return null;
   const cuts = wallCuts(), f = v => v.toFixed(2), T = {area:0, ing:0, vol:0, lorde:0, ap:0, nette:0};
   const row = a => {
-    const net = ambNet(a), ing = ambIngombro(a), pw = ambWalls(a, cuts), vol = ambNoVol(a) ? null : net*ambHe(a);
+    const net = ambNet(a), ing = ambIngombro(a), pw = ambWalls(a, cuts), vol = ambNoVol(a) ? null : ambVol(a);      // 2.68: ambVol
     T.area += net; T.ing += ing; if (vol!=null) T.vol += vol;
     if (pw) { T.lorde += pw.lorde; T.ap += pw.ap; T.nette += pw.nette; }
     return [a.name, a.category ? COMM_CAT[a.category].label : '', f(net), ing > 0.0005 ? f(ing) : '', ambHtxt(a, ','), vol!=null ? f(vol) : '-',
@@ -9644,6 +9928,10 @@ function downloadCSV(name, rows) {
 //    delle zone lo conta due volte; l'export di tutto lo conta una volta (2.64)
 //    immobile:{mq_commerciali (dell'annuncio, solo se dichiarati commerciali, altrimenti null), superficie_annuncio, tipo_superficie ('commerciale'|'calpestabile'|''),
 //              bagni, piano, ascensore (true|false|null), stato, link} = scheda immobile dell'annuncio, se il progetto l'ha
+// 2.68, campi facoltativi negli ambienti: volume (m3, quello della tabella), quota_pavimento (m rispetto a ±0,00, se indicata),
+//    sup_intradosso (sviluppo del soffitto: intradosso delle campate + parte piana), volte:[{tipo, punti, imposte, imposte_stimate, chiave,
+//    chiave_stimata, rialzo, completa, area, volume, h_min, h_max, h_media, sup_intradosso | nota}]; nei serramenti, varco ad arco:
+//    arco:{imposta, sommita, rialzo, imposta_stimata, sommita_stimata}. sup_soffitto resta la superficie in pianta
 function quantitaData() {
   const r3 = v => Math.round(v*1000)/1000, m = state.meta || {};
   const out = {formato:'quantita_v1', data:new Date().toISOString().slice(0, 10), progetto:m.oggetto || m.committente || m.indirizzo || '', app:typeof APP_VERSION==='string' && !APP_VERSION.startsWith('__') ? APP_VERSION : '', ambienti:[], muri:[], totali_muri:{}};
@@ -9661,11 +9949,24 @@ function quantitaData() {
       const ok = o => o.fase!=='ril' && (f==='nuovo' ? o.fase!=='demo' : o.fase!=='nuovo');                 // un ambiente nuovo non ha i serramenti demoliti; uno esistente o demolito non ha i nuovi
       const net = ambNet(a), pw = ambWalls(a, cuts, ok), per = pw ? pw.per : pts.reduce((t, p, k) => { const q = pts[(k+1)%pts.length]; return t + Math.hypot(q.x-p.x, q.y-p.y); }, 0);
       const ops = (pw ? pw.ops : ambOpenings(a, cuts, ok)).map(i => state.openings[i]);
+      const VR = ambVolCalc(a);                                                                            // 2.68: campate delle volte
       out.ambienti.push({fase:f, nome:a.name, du:a.du || pvDuOf(a.name), altezza:r3(+a.h || 0), altezza_calcolo:r3(+ambHe(a) || 0), sup_pavimento:r3(net), sup_soffitto:r3(net),
-        nota_soffitto:a.volta ? 'Volta '+a.volta.tipo+': superficie in pianta, sviluppo della volta non calcolato' : '', perimetro:r3(per),
+        nota_soffitto:VR.ok.length ? 'Volte: '+VR.ok.map(x => 'campata '+VOLTA_TIPI[x.tipo]).join(', ')+'; superficie in pianta, sviluppo del soffitto in sup_intradosso' : VR.L.length ? 'Volte incomplete: superficie in pianta, altezza dell\'ambiente' : '', perimetro:r3(per),
         pareti_lorde:pw ? r3(pw.lorde) : null, pareti_nette:pw ? r3(pw.nette) : null,
-        serramenti:ops.map(o => ({etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.type==='F' ? (o.h0 ?? OPENING_DEF.F.h0) : 0)}))});      // 2.65: il davanzale e' solo della finestra
-      if (sz) out.ambienti[out.ambienti.length-1].zona = zoneName(ambZona(a));                            // 2.64
+        serramenti:ops.map(o => { const s = {etichetta:o.label, tipo:o.type, larghezza:r3(o.width), altezza:r3(opHb(o)), davanzale:r3(o.type==='F' ? (o.h0 ?? OPENING_DEF.F.h0) : 0)};      // 2.65: il davanzale e' solo della finestra
+          if (o.type==='V' && o.arco) s.arco = {imposta:r3(+o.arco.zi), sommita:r3(opHb(o)), rialzo:r3(+o.arco.rialzo || 0), imposta_stimata:!!o.arco.zis, sommita_stimata:!!o.arco.zcs};      // 2.68: varco ad arco
+          return s; })});
+      const ra = out.ambienti[out.ambienti.length-1];
+      if (sz) ra.zona = zoneName(ambZona(a));                                                              // 2.64
+      if (!ambNoVol(a)) ra.volume = r3(ambVol(a));                                                         // 2.68: campi facoltativi
+      if (ambZpOn(a)) ra.quota_pavimento = r3(+a.zp);
+      if (VR.ok.length) ra.sup_intradosso = r3(VR.sup - VR.fuori + Math.max(0, net - VR.area));      // 2.68: parte piana netta come sup_soffitto (senza scale e ingombri)
+      if (VR.L.length) ra.volte = VR.L.map(x => {
+        const c = x.c, v = {tipo:x.tipo, punti:(c.pt || []).slice(), imposte:(c.z || []).map(q => r3(+q || 0)), imposte_stimate:[0, 1, 2, 3].map(j => !!(c.zs && c.zs[j])), completa:!!x.ok};
+        if (x.tipo!=='falda') { v.chiave = r3(+c.zc || 0); v.chiave_stimata = !!c.zcs; v.rialzo = r3(+c.rialzo || 0); }
+        if (x.ok) Object.assign(v, {area:r3(x.area), volume:r3(x.vol), h_min:r3(x.hmin), h_max:r3(x.hmax), h_media:r3(x.hm), sup_intradosso:r3(x.sup)}); else v.nota = x.why;
+        return v;
+      });
     });
     ['demo', 'nuovo'].forEach(fase => {                                                                    // stesse regole della tabella Demolizioni e costruzioni: le due facce di un muro contano una volta
       const used = new Set(), sp = new Map(); let tot = 0, n = 0;
@@ -10307,7 +10608,7 @@ function exportTablesMenu(mode, ok) {
 
 // ═══════════════════════════════════════════════════════════
 //  PROSPETTI PER PARETE (2.67): le pareti dell'ambiente viste dall'interno, in senso orario, alte quanto l'ambiente
-//  (volta col profilo vero), con serramenti, varchi, fascia "in vista" 0,40 sopra finestre e porte-finestre, travi e
+//  (volte col profilo vero, 2.68: campate e varchi ad arco), con serramenti, varchi, fascia "in vista" 0,40 sopra finestre e porte-finestre, travi e
 //  controsoffitti tratteggiati con la quota. Una sola geometria (prospPrims, in metri) per la finestra Prospetti e il DXF.
 //  Parete = numeri dei due punti d'angolo estremi senza "P" ("Parete 12-15"); i punti intermedi allineati non contano;
 //  la stessa parete vista dall'ambiente accanto si chiama al contrario ("15-12"). Una parete senza muro vero (confine
@@ -10390,44 +10691,13 @@ function prospOps(am, W, cuts) {
   });
   return out;
 }
-// quota in s sull'arco per tre punti (s, z): ramo alto o basso secondo il punto di mezzo (imposte anomale, chiave sotto la corda); allineati = retta
-function prospArcZ(s0, z0, sm, zm, s1, z1, s) {
-  const d = 2*(s0*(zm-z1) + sm*(z1-z0) + s1*(z0-zm));
-  if (Math.abs(d) < 1e-9) return Math.abs(s1-s0) > 1e-9 ? z0 + (z1-z0)*(s-s0)/(s1-s0) : z0;
-  const q0 = s0*s0+z0*z0, qm = sm*sm+zm*zm, q1 = s1*s1+z1*z1;
-  const cx = (q0*(zm-z1) + qm*(z1-z0) + q1*(z0-zm))/d, cz = (q0*(s1-sm) + qm*(s0-s1) + q1*(sm-s0))/d, R = Math.hypot(s0-cx, z0-cz);
-  return cz + (zm >= cz ? 1 : -1)*Math.sqrt(Math.max(0, R*R - (s-cx)*(s-cx)));
-}
-// arco per tre punti (s, z): punti da s0 a s1
-function prospArc(s0, z0, sm, zm, s1, z1, N) {
-  const out = [];
-  for (let k = 0; k <= N; k++) { const s = s0 + (s1-s0)*k/N; out.push({s, z: k===0 ? z0 : k===N ? z1 : prospArcZ(s0, z0, sm, zm, s1, z1, s)}); }
-  return out;
-}
-// profilo del soffitto lungo la parete [{s, z}]: piano (am.h); botte = sezione per tre punti (imposta di una linea, chiave sull'asse,
-// imposta dell'altra), oltre le linee d'imposta resta alla loro quota; crociera = su ogni lato l'arco dall'imposta di un vertice alla chiave
-// a meta' lato, all'imposta dell'altro
+// profilo del soffitto lungo la parete [{s, z}]: piano (am.h); con campate valide (2.68) la quota del soffitto ogni 5 cm lungo la parete
+// (ambCeilAt: la stessa superficie del volume): sotto una campata la sua volta, fuori l'altezza dell'ambiente
 function prospTop(am, w) {
-  const V = voltaInfo(am), h = +am.h || 0;
-  if (!V || !V.ok) return [{s:0, z:h}, {s:w.L, z:h}];
-  const sOf = p => (p.x-w.A.x)*w.u.x + (p.y-w.A.y)*w.u.y, z = am.volta.z.map(Number), zc = +am.volta.zc;
-  if (V.tipo==='crociera') {
-    const out = [];
-    for (let t = 0; t+1 < w.vs.length; t++) {
-      const s0 = sOf(state.points[am.indices[w.vs[t]]]), s1 = sOf(state.points[am.indices[w.vs[t+1]]]);
-      const arc = prospArc(s0, z[w.vs[t]], (s0+s1)/2, zc, s1, z[w.vs[t+1]], 24);
-      out.push(...(t ? arc.slice(1) : arc));
-    }
-    return out;
-  }
-  const a = V.lines[0][0], b = V.lines[0][1], la = Math.hypot(b.x-a.x, b.y-a.y) || 1, P = V.pts, N = 24, out = [];
-  const sd = p => ((p.x-a.x)*(b.y-a.y) - (p.y-a.y)*(b.x-a.x))/la;       // distanza con segno dall'asse in chiave
-  const t1 = sd({x:(P[0].x+P[1].x)/2, y:(P[0].y+P[1].y)/2}), t2 = sd({x:(P[2].x+P[3].x)/2, y:(P[2].y+P[3].y)/2});
-  const z1 = (z[0]+z[1])/2, z2 = (z[2]+z[3])/2, lo = Math.min(t1, t2), hi = Math.max(t1, t2);
-  for (let k = 0; k <= N; k++) {
-    const s = w.L*k/N, t = Math.max(lo, Math.min(hi, sd({x:w.A.x + w.u.x*s, y:w.A.y + w.u.y*s})));
-    out.push({s, z:prospArcZ(t1, z1, 0, zc, t2, z2, t)});
-  }
+  const h = +am.h || 0, R = ambVolCalc(am);
+  if (!R.ok.length) return [{s:0, z:h}, {s:w.L, z:h}];
+  const N = Math.max(24, Math.min(400, Math.ceil(w.L/0.05))), out = [];
+  for (let k = 0; k <= N; k++) { const s = w.L*k/N; out.push({s, z:ambCeilAt(am, w.A.x + w.u.x*s, w.A.y + w.u.y*s, R)}); }
   return out;
 }
 function prospTopAt(prof, s) {
@@ -10600,7 +10870,15 @@ function prospOpPrims(q, ox, oy, prof, Lw, Pl) {
     put('porte', open(cap(x0, y0, x1, y1)), false);
     put('porte', open(cap(x0-0.09, y0, x1+0.09, y1+0.09)), false);
     if (!op.scorr && w > 0.4) { const hx = q.hl ? x1-0.23 : x0+0.13; put('porte', cap(hx, y0+0.975, hx+0.10, y0+1.0), true); }
-  } else if (op.type==='V') put('porte', open(cap(x0, y0, x1, y1)), false);      // varco: contorno del foro, aperto in basso
+  } else if (op.type==='V') {                                     // varco: contorno del foro, aperto in basso
+    const a = op.arco, zs = a ? Math.min(H, (+a.zi || 0) + (+a.rialzo || 0)) : H, f = H - zs;
+    if (a && f > 0.005 && w > 0.01) {                             // 2.68: varco ad arco: piedritti fino all'imposta (+ rialzo), poi l'arco fino alla sommita'
+      const xm = (x0+x1)/2, P = [{x:x0, y:y0}];
+      for (let k = 0; k <= 24; k++) { const t = -1 + 2*k/24; P.push({x:xm + t*w/2, y:y0 + zs + f*archG(t, w, f)}); }
+      P.push({x:x1, y:y0});
+      put('porte', P.map(p => ({x:p.x, y:Math.min(p.y, ceil(p.x))})), false);
+    } else put('porte', open(cap(x0, y0, x1, y1)), false);
+  }
   else put('porte', cap(x0, y0, x1, y1), true);
 }
 function prospBounds(G) {
@@ -10771,7 +11049,7 @@ function ribDialog(am) {
 }
 function ribEdit(am, W, i) {
   const r = i >= 0 ? state.ribassi[i] : null, w0 = r && W.find(w => w.la===r.a && w.lb===r.b);
-  const V = voltaInfo(am), top = V && V.ok ? V.hmax : +am.h || 0, low = V && V.ok ? V.hmin : +am.h || 2.70;
+  const V = ambVolCalc(am), top = V.ok.length ? V.hmax : +am.h || 0, low = V.ok.length ? V.hmin : +am.h || 2.70;      // 2.68: campate
   const f2 = x => Number(x).toFixed(2), z0 = r ? +r.z : Math.max(0.5, Math.round((low - 0.30)*100)/100);
   const fields = [
     {label:'Tipo', id:'tipo', type:'select', value:r ? r.tipo : 'trave', options:Object.keys(RIB_TIPI).map(k => ({value:k, label:RIB_TIPI[k]}))},
@@ -10827,7 +11105,8 @@ function askDialog(title, fields, hint, onOk, onCancel) {
     else if (f.type==='check') {                         // casella: la riga intera si tocca, valore '1' o ''
       el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!f.value;
       el.style.cssText = 'width:22px;height:22px;margin:0 10px 0 0;flex:none';
-      div.style.cssText = 'display:flex;align-items:center;cursor:pointer';
+      div.style.cssText = f.half ? 'display:inline-flex;align-items:center;cursor:pointer;margin-top:22px' : 'display:flex;align-items:center;cursor:pointer';      // 2.68: a meta' riga, accanto a un numero (es. "stimata")
+      div.dataset.disp = f.half ? 'inline-flex' : 'flex';      // 2.68: display da ripristinare in showSec
       lab.style.cssText = 'margin:0;font-size:15px;color:#eee;order:1;cursor:pointer';
       lab.htmlFor = 'dlg_'+f.id;
     }
@@ -10891,7 +11170,7 @@ function pickerFor(sel, opts, host) {
   btn.onclick = () => { if (list.classList.toggle('open')) { const cur = opts.find(o => o.value===sel.value); if (cur && cur.group) showItems(opts.filter(o => o.group===cur.group), true); else showTop(); } };
   sync(); host.appendChild(btn); host.appendChild(list);
 }
-function showSec(name, on) { document.querySelectorAll('#dialog-fields [data-sec="'+name+'"]').forEach(e => { e.style.display = on ? '' : 'none'; }); }
+function showSec(name, on) { document.querySelectorAll('#dialog-fields [data-sec="'+name+'"]').forEach(e => { e.style.display = on ? e.dataset.disp || '' : 'none'; }); }      // 2.68: le caselle tornano flex/inline-flex
 function readDialog() {
   const v = {};
   (_dlgFields||[]).forEach(f => {
@@ -13631,7 +13910,7 @@ function zoneTable() {
   const f = v => v.toFixed(2), rows = [], T = {n:0, net:0, vol:0, comm:0}; let nc = 0;
   zoneList().forEach(z => withZone(z.id, () => {
     const rooms = state.ambienti.filter(live); let net = 0, vol = 0;
-    rooms.forEach(a => { const s = ambNet(a); net += s; if (!ambNoVol(a)) vol += s*ambHe(a); });
+    rooms.forEach(a => { const s = ambNet(a); net += s; if (!ambNoVol(a)) vol += ambVol(a); });      // 2.68: ambVol
     const c = commTotal();
     T.n += rooms.length; T.net += net; T.vol += vol; if (c!==null) { T.comm += c; nc++; }
     rows.push([z.nome, String(rooms.length), f(net), f(vol), c!==null ? f(c) : '-']);
@@ -15215,6 +15494,12 @@ function placePaste(ax, ay) {
     c.indices = a.indices.map(i => pn[i]); c.color = AMB_COLORS[state.ambienti.length % AMB_COLORS.length];
     c.name = rnBase(c.name) || c.name;                               // numerazione come per un ambiente nuovo (roomRenum)
     if (c.pp) { if (lm.get(c.pp)) c.pp = lm.get(c.pp); else delete c.pp; }      // 2.67: parete di partenza dei prospetti sul punto incollato
+    if (c.volta || c.volte) {                                         // 2.68: campate sui punti incollati; una campata con un punto non copiato (es. spigolo di pilastro) non segue
+      const nl = new Set(pn.map(i => state.points[i].label));
+      ambVolte(c).forEach(v => { if (Array.isArray(v.pt)) v.pt = v.pt.map(l => lm.get(l) || l); });
+      c.volte = (c.volte || []).filter(v => Array.isArray(v.pt) && v.pt.length===4 && v.pt.every(l => nl.has(l)));
+      if (!c.volte.length) delete c.volte;
+    }
     if (c.iePk!=null) { const o = state.openings[on[c.iePk]]; if (o && o.label) c.iePorta = o.label; delete c.iePk; }      // 2.67: porta di accesso dell'impianto sulla porta incollata
     if (c.qd) {                                                      // 2.63: quote nette spostate: chiavi 'p'+nome portate sui punti incollati (le altre 'p' cadono)
       c.qd = Object.fromEntries(Object.entries(c.qd).filter(([k]) => k[0]!=='p' || lm.get(k.slice(1))).map(([k, v]) => [k[0]==='p' ? 'p'+lm.get(k.slice(1)) : k, v]));
@@ -15507,8 +15792,8 @@ function verifyItems() {
   if (dup.length) out.push({t:dup.length+' ambienti con lo stesso nome', d:[...new Set(dup.map(x => x.a.name))].join(', '), ambs:ks(dup)});
   const noH = A.filter(x => !(+x.a.h > 0) && !ambNoVol(x.a));
   if (noH.length) out.push({t:noH.length+' ambienti senza altezza', d:names(noH), ambs:ks(noH)});
-  const vi = A.filter(x => x.a.volta && !(voltaInfo(x.a) || {}).ok);
-  if (vi.length) out.push({t:vi.length+' volte incomplete', d:names(vi), ambs:ks(vi)});
+  const vi = A.filter(x => ambVolte(x.a).length && ambVolCalc(x.a).bad);      // 2.68: campate incomplete
+  if (vi.length) out.push({t:vi.length+(vi.length===1 ? ' ambiente con volte incomplete' : ' ambienti con volte incomplete'), d:names(vi)+'. Menu dell\'ambiente, Volte: la campata incompleta dice cosa manca.', ambs:ks(vi)});
   const rai = A.filter(x => raiWarn(x.a, cuts));
   if (rai.length) out.push({t:rai.length+' ambienti sotto il rapporto aeroilluminante', d:rai.map(x => x.a.name+' ('+raiWarn(x.a, cuts).txt+')').join(', '), ambs:ks(rai)});
   const noE = []; state.openings.forEach((o,i) => { if (live(o) && o.type!=='P' && o.type!=='V' && !enDone(o)) noE.push(i); });      // 2.67: senza i varchi
@@ -15711,8 +15996,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.67';
-const APP_NOTE = ["Nuovo elemento Varco (apertura nel muro senza serramento): menu del muro \"Inserisci varco qui\", numeri V01, V02..., tratteggiato in pianta, nel DXF (layer VARCHI), nei prospetti, nelle tabelle (nuova tabella Varchi), in Demolizioni e costruzioni e nell'export quantita'.", "Menu del muro: anche \"Inserisci porta qui\".", "Nuovo comando \"Rinumera punti\": P1, P2... senza salti; tratti, volte, quote nette, quote del Rilevato, travi e simboli seguono i nomi nuovi.", "All'esportazione l'app controlla i salti di numerazione (punti, serramenti, varchi, pilastri, scale, ambienti) e li sistema con un tocco; i nomi scritti a mano non si toccano; dal Progetto e dal Rilevato i salti dello Stato di fatto sono solo segnalati.", "Destinazioni d'uso nuove: Ingresso, Angolo cottura, Balcone/terrazzo, Cantina/soffitta, Giardino.", "Prospetti delle pareti (menu dell'ambiente): altezza reale, volta, serramenti e varchi, fascia in vista 0,40, pareti \"n-m\" in senso orario dalla porta di accesso; un confine solo virtuale tra due ambienti non diventa prospetto.", "Travi, ribassamenti, bauletti e controsoffitti: tratteggio con la quota in pianta e nei prospetti.", "DXF: scelta Pianta, Prospetti o Entrambi, con layer e stili del template; numeri dei punti d'angolo su layer proprio.", "Modulo Impianto elettrico (File, spento di partenza, solo nel Progetto): bozza CEI 64-8 livello 2 proposta e correggibile, simboli spostabili in pianta e nei prospetti, comando con il bordo della scatola a 15 cm dallo stipite, mai comando in zona 2 del bagno, layer \"IE - elettrico\" nel DXF.", "Zone: sigla del piano (PT, P1...), i nomi degli ambienti la prendono (\"Bagno 1 PT\", \"Bagno 2 P1\").", "\"Collega a\" tra gli estremi affacciati di due linee allineate dello stesso tipo: diventano una linea sola, con i serramenti al loro posto.", "Stanze accanto: il muro di contorno non si accavalla piu', si unisce a quello della stanza vicina con linee continue.", "Corretto: dopo l'aggancio di una stanza i muri esterni appena proposti non si spostano piu' una seconda volta.", "Sicurezza: i PDF importati non possono eseguire codice; testi e immagini dei progetti ricevuti non possono eseguire script."];
+const APP_VERSION = '2.68';
+const APP_NOTE = ["Volte: un ambiente può avere più campate, ognuna su quattro punti qualsiasi del disegno (vertici, punti sui muri, spigoli dei pilastri): non serve più spezzare il locale in campata e fasce. Fuori dalle campate il soffitto è piano, all'altezza dell'ambiente. Menu dell'ambiente \"Volte…\": elenco delle campate con Aggiungi, Modifica, Togli; i punti si toccano sul disegno senza finestre sopra la pianta.", "Tipi di campata: a botte, a crociera (diagonali tratteggiate della campata), a padiglione, soffitto inclinato (quattro quote, senza chiave). Arco rialzato: tratto verticale sopra l'imposta prima della curva.", "Volume e altezza media calcolati esatti, campata per campata, anche con imposte diverse da un punto all'altro; calcolato anche lo sviluppo del soffitto. Le crociere dei progetti già fatti cambiano volume (prima era una stima).", "Altezza dell'ambiente scritta \"H min - H max\" su tutte le campate e sulla parte piana; prospetti delle pareti con il profilo vero di ogni campata.", "Pilastri: quota d'imposta (sommità del capitello) e altezza del capitello; la quota si propone ai punti d'imposta sugli spigoli del pilastro.", "Arco tra pilastri senza muro sopra: sulla linea tratteggiata \"Quote dell'arco\" (imposte, chiave, rialzo, spessore), scritte in pianta, PDF e DXF.", "Varco ad arco: quota d'imposta, rialzo e sommità; nei prospetti il foro ha la forma dell'arco. Di partenza il varco resta rettangolare.", "Quota del pavimento dell'ambiente (Modifica ambiente): in pianta \"▼ +0,11\", in PDF, DXF ed export quantità (solo JSON). Le altezze restano misurate dal proprio pavimento.", "Esporta quantità: volume, quota del pavimento e sviluppo del soffitto (sup_intradosso) sono solo nel file JSON; il CSV non cambia.", "Quote stimate (volte, pilastri, archi, varchi ad arco): a video con \"~\" e in arancio, nelle esportazioni con la dicitura \"stimata\".", "I progetti con la volta vecchia si aprono con la volta diventata una campata, con le stesse quote."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
