@@ -136,7 +136,8 @@
     #hand-btn.on, #paste-btn.on { font-size:15px; width:auto; padding:0 14px; }
     #rbtns button.off { width:auto; padding:0 14px; }
     #help-btn { font-weight:bold; }
-    #leg-box { position:fixed; top:172px; right:64px; z-index:160; display:none; background:rgba(22,33,62,.95); border:1px solid #0f3460; border-radius:8px; padding:8px 12px; font-size:12px; color:#ddd; }
+    #leg-box { position:fixed; top:172px; right:64px; z-index:160; display:none; background:rgba(22,33,62,.95); border:1px solid #0f3460; border-radius:8px; padding:8px 12px; font-size:12px; color:#ddd; max-height:calc(100vh - 190px); overflow-y:auto; max-width:min(260px, calc(100vw - 90px)); }      /* 2.70: con i simboli dell'impianto si scorre; stretta sul telefono, i nomi vanno a capo */
+    #leg-box img, #leg-box i { flex:none; }
     #leg-box div { display:flex; align-items:center; gap:8px; margin:3px 0; }
     #leg-box i { width:22px; border-top:3px solid; }
     .pick-btn { width:100%; text-align:left; background:#0f3460; border:1px solid #1a5a9a; border-radius:6px; color:#eee; font-size:15px; padding:8px 12px; font-family:inherit; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
@@ -3673,7 +3674,7 @@ function ambMenuAction(action) {
     deleteSelection(true); return;
   }
   if (action==='edit') {
-    const pw = ambWalls(amb);
+    const pw = ambWalls(amb), nm0 = amb.name, du0 = amb.du || pvDuOf(amb.name), duAuto = !amb.du || amb.du===pvDuOf(amb.name);      // 2.70: nome e destinazione d'uso all'apertura; duAuto = vuota o quella automatica del nome
     askDialog('Modifica '+amb.name, roomNameFields(amb.name).concat([
       {label:'Altezza netta (m)', id:'h',    value:amb.h.toFixed(2),  type:'number'},
       {label:'Quota del pavimento (m rispetto a ±0,00, es. +0,11 o -0,07; vuoto = non indicata)', id:'zp', value:ambZpOn(amb) ? zpTxt(amb.zp) : '', type:'text'},      // 2.68
@@ -3689,6 +3690,9 @@ function ambMenuAction(action) {
       _rnForce.add(rnKey(amb.name));                                     // l'ambiente toccato segue la regola dei nomi (anche se il nome resta)
       amb.name = out && v.rn!=='altro' ? (rnKey(amb.name)===rnKey(OUT_NAME[v.cat]) ? amb.name : OUT_NAME[v.cat]) : roomNameRead(v, amb, amb.name);
       _rnForce.add(rnKey(amb.name));
+      if ('du' in v && amb.name!==nm0 && duAuto && (v.du || '')===du0) {      // 2.70: nome cambiato, destinazione d'uso automatica e non cambiata nel dialogo: segue il nome nuovo
+        const nd = pvDuOf(amb.name); if (nd) amb.du = nd; else delete amb.du;      // una scelta a mano diversa resta com'e'
+      }
       if (isFinite(hh) && (hh>0 || (hh===0 && out))) amb.h = hh;
       amb.category = v.cat || undefined;
       commit('Ambiente aggiornato.');
@@ -8802,7 +8806,10 @@ document.getElementById('file-json').addEventListener('change', e => {
 // ═══════════════════════════════════════════════════════════
 //  EXPORT PDF / JPG: zona scelta a video, A4 in scala (1:50, 1:100, 1:200), fondo bianco, colori scuri
 // ═══════════════════════════════════════════════════════════
-function a4u() { const f = footMM(); return { port:{w:190, h:277-f}, land:{w:277, h:190-f} }; }      // area utile in mm: margini 10, piede 18 + le righe del cartiglio compilate
+function a4u(E) {                                      // area utile in mm: margini 10, piede 18 + le righe del cartiglio compilate
+  const f = E && E.both ? Math.max(withView('sdf', footMM), withView('prog', footMM)) : footMM();      // 2.70: confronto: il piede piu' alto delle due tavole (legenda dell'impianto solo nel Progetto)
+  return { port:{w:190, h:277-f}, land:{w:277, h:190-f} };
+}
 
 // ingombro di tutto il disegno (punti, etichette, matita, pilastri, scale): per Centra vista e per la zona di export
 function drawingBounds() {
@@ -8829,7 +8836,7 @@ function startExport(kind, zona) {                // 2.64: zona = id della zona 
 }
 function expFit(E, den) {                         // 'port' | 'land' | null se la zona non entra in A4 a quella scala
   const wm = (E.x1-E.x0)*1000/den, hm = (E.y0-E.y1)*1000/den;
-  const A4U = a4u(), p = wm<=A4U.port.w && hm<=A4U.port.h, l = wm<=A4U.land.w && hm<=A4U.land.h;
+  const A4U = a4u(E), p = wm<=A4U.port.w && hm<=A4U.port.h, l = wm<=A4U.land.w && hm<=A4U.land.h;
   if (p && l) return wm>=hm ? 'land' : 'port';
   return p ? 'port' : l ? 'land' : null;
 }
@@ -8927,7 +8934,7 @@ function renderExport(E, den, orient) {
     if (E.wm) drawWatermark();
     drawWallFill(); drawAmbienti(); drawVolte(); drawRibassi(); drawTratti(); drawPencil(); drawSegments(); drawAmbQuotes(); drawPilastri(); drawScale(); drawOpenings(); ieDraw(); drawLabels();      // 2.67: drawRibassi e ieDraw (impianto elettrico) come a video
     ctx.restore();
-    drawCartiglio(Wl, Hl); drawScaleBar(den, Hl); drawWallLegend(Wl, Hl);
+    drawCartiglio(Wl, Hl); drawScaleBar(den, Hl); drawWallLegend(Wl, Hl); ieLegPrint(Wl, Hl);      // 2.70: legenda dell'impianto elettrico
     ctx.save(); ctx.font = 'italic 8pt Calibri, Carlito, Arial, sans-serif'; ctx.fillStyle = '#828282'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';      // come nelle tabelle
     ctx.fillText('Aggiornato il '+new Date().toLocaleDateString('it-IT'), Wl - 10*96/25.4, Hl - 3.2*96/25.4);
     if (xqOn('qint', QINT)) { ctx.textAlign = 'left'; ctx.fillText(XQ && !XQ.nonver ? 'Quote in metri, verificate in loco.' : 'Quote in metri. In nero le misure verificate in loco, in grigio tra parentesi quelle lette dalla planimetria.', 10*96/25.4, Hl - 3.2*96/25.4); }
@@ -10992,7 +10999,7 @@ function prospIeEvents(cv) {
     const p0 = pos(e), q = prospIeHit(p0.x, p0.y), it = q && state.ieItems[q.p.i]; if (!it) return;
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     _prospDrag = {i:q.p.i, A:q.p.A, B:q.p.B, H:q.p.H, dx:q.p.dx, dy:q.p.dy, ds:q.mx - q.p.dx - q.p.s, dz:it.z==null ? null : q.my - q.p.dy - it.z, x0:e.clientX, y0:e.clientY, moved:false};
-    prospMsg(ieName(it)+': trascinalo lungo la parete o in altezza.');
+    const w = ieWarnOf(it); prospMsg(ieName(it)+': trascinalo lungo la parete o in altezza.'+(w ? ' '+w : ''));      // 2.70: avviso se e' fuori regola
   });
   cv.addEventListener('touchstart', e => { if (_prospDrag) e.preventDefault(); }, {passive:false});      // sul simbolo il dito non scorre il foglio
   cv.addEventListener('pointermove', e => {
@@ -11001,10 +11008,10 @@ function prospIeEvents(cv) {
     if (!d.moved) { d.moved = true; saveHistory(); }
     const m = mxy(e), L = Math.hypot(d.B.x-d.A.x, d.B.y-d.A.y), s = Math.max(0, Math.min(L, Math.round((m.mx - d.dx - d.ds)*100)/100));
     const z = d.dz==null ? null : Math.max(0, Math.min(d.H, Math.round((m.my - d.dy - d.dz)*100)/100));
-    ieSetWallPos(d.i, d.A, d.B, s, z);
+    const lm = ieSetWallPos(d.i, d.A, d.B, s, z);                     // 2.70: si ferma ai limiti di posa
     if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (_prospDrag===d) prospDragDraw(); });      // 2.67: un ridisegno per fotogramma, solo il simbolo cambia
-    const it = state.ieItems[d.i];
-    if (it) prospMsg(IE_K[it.k].n+': '+num(s)+' m da '+prospNum(d.A)+', '+num(L-s)+' m da '+prospNum(d.B)+(it.z!=null ? ', '+num(it.z)+' m da terra' : ''));
+    const it = state.ieItems[d.i], sa = it && L > 0 ? ((it.x-d.A.x)*(d.B.x-d.A.x) + (it.y-d.A.y)*(d.B.y-d.A.y))/L : s;      // 2.70: posizione dopo il limite
+    if (it) prospMsg(IE_K[it.k].n+': '+num(sa)+' m da '+prospNum(d.A)+', '+num(L-sa)+' m da '+prospNum(d.B)+(it.z!=null ? ', '+num(it.z)+' m da terra' : '')+(lm ? '. Fermo al limite: '+lm+'.' : ''));
   });
   cv.addEventListener('pointerup', prospIeUp); cv.addEventListener('pointercancel', prospIeUp);
 }
@@ -11015,7 +11022,7 @@ function prospIeUp() {
   if (!d.moved) return;
   commit('Simbolo spostato dal prospetto: la pianta segue.', true); prospViewDraw();
   const it = state.ieItems[d.i];
-  if (it && ieZoneBad(it)) prospMsg('Attenzione: il simbolo è nella zona 2 della doccia o della vasca (60 cm oltre il piatto, fino a 2,25 m). Prese, comandi e scatole vanno fuori.');
+  const w = it ? ieWarnOf(it) : ''; if (w) prospMsg(w);      // 2.70: zona 2 della doccia e limiti di posa
 }
 function prospStartAsk() {
   const am = _prospAm; if (!am) return;
@@ -14416,6 +14423,9 @@ function ieToggle() {
   if (!IE_ON && state.sel && state.sel.kind==='ie') state.sel = null;
   setTip(IE_ON ? (prog() ? 'Modulo impianto elettrico attivo: File > Proponi impianto in tutti gli ambienti, oppure menu dell\'ambiente > Impianto elettrico.' : 'Modulo impianto elettrico attivo: l\'impianto si fa nel Progetto (pulsante SdF).')
                : 'Modulo impianto elettrico spento: i simboli restano nel progetto, ma non si vedono e non si esportano.');
+  const lb = $id('leg-box'), lo = !!lb && lb.style.display==='block';      // 2.70: legenda aperta da sola all'accensione, richiusa allo spegnimento (se l'aveva aperta lei)
+  if (IE_ON && prog() && lb && !lo) { toggleLegend(); IE_LEGAUTO = true; }
+  else if (!IE_ON) { if (IE_LEGAUTO && lo) toggleLegend(); IE_LEGAUTO = false; }
   draw();
 }
 const IE_LAYER = 'IE - elettrico';
@@ -14425,15 +14435,23 @@ const IE_K = {
   L:{n:'Punto luce a soffitto'}, A:{n:'Punto luce a parete', z:2.00}, C:{n:'Comando luce', z:1.10}, B:{n:'Interruttore bipolare', z:1.10},
   P:{n:'Presa 10/16 A', z:0.30}, S:{n:'Presa Schuko', z:0.30}, TV:{n:'Presa TV con 6 prese', z:0.30}, T:{n:'Presa TV', z:0.30},
   D:{n:'Presa dati', z:0.30}, E:{n:'Luce di emergenza', z:2.20}, CT:{n:'Videocitofono', z:1.50}, Q:{n:'Quadro elettrico', z:1.30},      // 2.67: quadro con fondo a 1,30
+  DV:{n:'Deviatore', z:1.10}, IV:{n:'Invertitore', z:1.10}, PU:{n:'Pulsante', z:1.10}, CA:{n:'Campanello', z:1.10},      // 2.70: tipi nuovi
+  P10:{n:'Presa 10 A', z:0.30}, P16:{n:'Presa 16 A', z:0.30},                                                             // 2.70: P resta la bivalente 10/16 A
   doccia:{n:'Doccia o vasca', w:0.80, d:0.80}, lavabo:{n:'Lavabo', w:0.60, d:0.50}, piano:{n:'Piano di lavoro', w:2.40, d:0.60}, lavatrice:{n:'Lavatrice', w:0.60, d:0.60},
 };
-const IE_WALLK = ['C', 'B', 'P', 'S', 'TV', 'T', 'D', 'A', 'E', 'CT', 'Q'];
+const IE_WALLK = ['C', 'DV', 'IV', 'PU', 'B', 'P', 'P10', 'P16', 'S', 'TV', 'T', 'D', 'A', 'E', 'CT', 'CA', 'Q'];      // 2.70: con i tipi nuovi
 const IE_DATA = new Set(['doccia', 'lavabo', 'piano', 'lavatrice']);           // ingombri (dati del locale), non simboli elettrici
-const IE_KEEP = new Set(['doccia', 'lavabo', 'piano', 'lavatrice', 'TV', 'T']); // dati che una nuova proposta non sposta
+const IE_KEEP = new Set(['doccia', 'lavabo', 'piano', 'lavatrice', 'TV', 'T', 'CA']);      // dati che una nuova proposta non sposta (2.70: anche il campanello, messo a mano)
 const IE_UNIT = new Set(['D', 'E', 'CT', 'Q']);                                 // dotazioni dell'unita': solo con la proposta di tutti gli ambienti
-const IE_ZONECHK = new Set(['P', 'S', 'C', 'B', 'D', 'T', 'TV', 'Q', 'CT']);    // vietati nelle zone 0, 1, 2 del bagno
+const IE_ZONECHK = new Set(['P', 'S', 'C', 'B', 'D', 'T', 'TV', 'Q', 'CT', 'DV', 'IV', 'PU', 'CA', 'P10', 'P16']);    // vietati nelle zone 0, 1, 2 del bagno (2.70: anche i tipi nuovi)
+const IE_LTK = new Set(['L', 'A', 'C', 'DV', 'IV', 'PU']);                      // 2.70: tipi con la lettera di comando
 const IE_BOX = 0.12;                                     // larghezza della scatola (blocco "Frutto vuoto" del prospetto)
 const IE_GAP = 0.25;                                     // presa accanto al comando o alla luce a parete: interasse lungo il muro (i simboli in pianta non si toccano)
+const IE_SC = 0.6;                                       // 2.70: scala dei simboli in pianta a video e in stampa (il DXF resta alla scala dei blocchi del template; ingombri al vero)
+// 2.70: limiti di posa dei simboli a parete (regola dello studio): fondo scatola ad almeno 30 cm da terra, frutto ad almeno 10 cm dagli spigoli del lato
+const IE_ZMIN = 0.30, IE_EDGE = 0.10;
+const IE_LIMK = new Set(['P', 'S', 'C', 'B', 'TV', 'T', 'D', 'CT', 'Q', 'E', 'DV', 'IV', 'PU', 'CA', 'P10', 'P16']);
+const IE_ZONE_MSG = 'Attenzione: il simbolo è nella zona 2 della doccia o della vasca (60 cm oltre il piatto, fino a 2,25 m). Prese, comandi e scatole vanno fuori.';
 // blocchi del template "250923 Schemi IE rev.00" (metri): l = linea, a = arco (centro, raggio, angoli in gradi antiorari), c = cerchio, t = testo (basso a sinistra)
 const IE_BLK = {
   "Frutto vuoto":[["l",0.06,0.08,0.06,0.0],["l",0.06,0.0,-0.06,0.0],["l",-0.06,0.0,-0.06,0.08],["l",-0.06,0.08,0.06,0.08],["l",-0.02,0.08,-0.02,0.0],["l",0.02,0.08,0.02,0.0]],
@@ -14455,9 +14473,15 @@ const IE_BLK = {
   "Citofono":[["t",-0.0169,-0.0182,0.2,"CT"]],
   "Campanello":[["t",-0.0403,-0.0098,0.2,"CA"]],
   "Quadro elettrico generale":[["l",-0.3,0.0,0.3,0.0],["l",0.3,0.0,0.3,0.3],["l",0.3,0.3,-0.3,0.3],["l",-0.3,0.3,-0.3,0.0],["l",-0.3,0.0,0.3,0.3]],
+  // 2.70: blocchi nuovi (non nel template), derivati da "Interruttore accensione luci": deviatore = secondo braccio, invertitore = bracci uniti da un tratto, pulsante = due cerchi
+  "Deviatore accensione luci":[["l",0.0285,0.0612,0.0856,0.1835],["c",0.0,0.0,0.0675],["l",0.1468,0.155,0.0856,0.1835],["l",-0.0285,0.0612,-0.0856,0.1835],["l",-0.1468,0.155,-0.0856,0.1835]],
+  "Invertitore accensione luci":[["l",0.0285,0.0612,0.0856,0.1835],["c",0.0,0.0,0.0675],["l",0.1468,0.155,0.0856,0.1835],["l",-0.0285,0.0612,-0.0856,0.1835],["l",-0.1468,0.155,-0.0856,0.1835],["l",-0.057,0.122,0.057,0.122]],
+  "Pulsante":[["c",0.0,0.0,0.0675],["c",0.0,0.0,0.03]],
+  "Pulsante PROSPETTO":[["c",0.0,0.0,0.01],["c",0.0,0.0,0.004]],
 };
 const ieR4 = v => Math.round(v*1e4)/1e4;
 function ieReadable(r) { let a = ((r % 360) + 540) % 360 - 180; if (a > 90) a -= 180; if (a <= -90) a += 180; return a; }      // testo mai capovolto
+function ieFlip(r) { const a = ((r % 360) + 540) % 360 - 180; return a > 90 || a <= -90; }      // 2.70: rotazione con il testo capovolto (ieReadable la gira di 180)
 function iePts(am) { return am.indices.map(i => state.points[i]).filter(Boolean); }
 function ieRoomOk(am) { return !!am && liveV(am) && iePts(am).length >= 3; }
 function ieRooms() { return state.ambienti.filter(ieRoomOk); }
@@ -14481,37 +14505,40 @@ function ieName(it) { return (IE_K[it.k] ? IE_K[it.k].n : 'Simbolo')+(it.lt ? ' 
 function ieMenuSync(mn) {
   mn.querySelectorAll('[data-ie]').forEach(it => { it.style.display = ieShow() ? '' : 'none'; });
   const c = mn.querySelector('#fm-iemod .ck'); if (c) c.textContent = IE_ON ? '☑' : '☐';
+  if (mn.id==='ie-context' && state.sel && state.sel.kind==='ie') { const w = ieWarnOf(state.ieItems[state.sel.idx]); if (w) setTip(w, 'warn'); }      // 2.70: simbolo toccato fuori regola: solo avviso
 }
 
 // ── GEOMETRIA (una sola per video, PDF/JPG e DXF) ─────────────────────────────────────────────────────────────
-// G = {ins:[{b, x, y, r}], ln:[[x1, y1, x2, y2, tratteggio]], tx:[{x, y, h, s, r, c}]}: inserimenti di blocchi IE_BLK, linee e testi (r in gradi)
-function ieGeo(it) {
-  const G = {ins:[], ln:[], tx:[]}, k = it.k;
+// G = {ins:[{b, x, y, r, sc}], ln:[[x1, y1, x2, y2, tratteggio]], tx:[{x, y, h, s, r, c}]}: inserimenti di blocchi IE_BLK (sc = scala), linee e testi (r in gradi).
+// 2.70: sc = scala dei simboli (IE_SC a video e in stampa, 1 nel DXF); doccia, lavabo, piano e lavatrice sempre al vero
+function ieGeo(it, sc) {
+  const G = {ins:[], ln:[], tx:[]}, k = it.k, f = IE_DATA.has(k) ? 1 : (sc || 1);
   if (it.nx==null) {                                     // a soffitto
-    G.ins.push({b:'Punto luce a soffitto', x:it.x, y:it.y, r:0});
-    if (it.lt) G.tx.push({x:it.x+0.18, y:it.y+0.12, h:0.15, s:it.lt, r:0, c:true});
+    G.ins.push({b:'Punto luce a soffitto', x:it.x, y:it.y, r:0, sc:f});
+    if (it.lt) G.tx.push({x:it.x+0.18*f, y:it.y+0.12*f, h:0.15*f, s:it.lt, r:0, c:true});
     return G;
   }
   const nx = it.nx, ny = it.ny, rx = -ny, ry = nx;       // n verso l'interno; R = destra di chi guarda il muro dall'interno
-  const P = (u, v) => ({x:it.x + rx*u + nx*v, y:it.y + ry*u + ny*v});
+  const P = (u, v) => ({x:it.x + (rx*u + nx*v)*f, y:it.y + (ry*u + ny*v)*f});
   const r = Math.atan2(-nx, ny)*180/Math.PI, rt = ieReadable(r);       // blocco con l'asse y verso l'interno
-  const ins = (b, u, v, rr) => { const p = P(u, v); G.ins.push({b, x:p.x, y:p.y, r:rr===undefined ? r : rr}); };
-  const tx = (s, u, v, h) => { const p = P(u, v); G.tx.push({x:p.x, y:p.y, h, s, r:rt, c:true}); };
+  const ins = (b, u, v, rr) => { const p = P(u, v); G.ins.push({b, x:p.x, y:p.y, r:rr===undefined ? r : rr, sc:f}); };
+  const tx = (s, u, v, h) => { const p = P(u, v); G.tx.push({x:p.x, y:p.y, h:h*f, s, r:rt, c:true}); };
   if (IE_DATA.has(k)) {
     const w = it.w || IE_K[k].w, d = it.d || IE_K[k].d, c = [P(-w/2, 0), P(w/2, 0), P(w/2, d), P(-w/2, d)];
     c.forEach((p, j) => { const q = c[(j+1)%4]; G.ln.push([p.x, p.y, q.x, q.y, false]); });
-    if (k==='doccia') {                                  // zona 1 = piatto (con diagonale), zona 2 = 60 cm oltre, tratteggiata
-      G.ln.push([c[0].x, c[0].y, c[2].x, c[2].y, false]);
-      const z = [P(-w/2-0.6, 0), P(-w/2-0.6, d+0.6), P(w/2+0.6, d+0.6), P(w/2+0.6, 0)];
-      for (let j = 0; j < 3; j++) G.ln.push([z[j].x, z[j].y, z[j+1].x, z[j+1].y, true]);
-      tx('zona 2', 0, d+0.45, 0.08);
-    }
+    if (k==='doccia') G.ln.push([c[0].x, c[0].y, c[2].x, c[2].y, false]);      // zona 1 = piatto (con diagonale); 2.70: la zona 2 non si disegna (resta il controllo)
     tx({doccia:'doccia', lavabo:'lavabo', piano:'piano di lavoro', lavatrice:'LV'}[k], 0, d/2, 0.10);
     return G;
   }
+  const lt = (it.lt || '')+(it.spia ? ' spia' : '');
   if (k==='A') { ins('Punto luce a parete (applique)', 0, 0.10, r+180); if (it.lt) tx(it.lt, 0.24, 0.14, 0.15); }
-  else if (k==='C' || k==='B') { ins('Interruttore accensione luci', 0, 0.07); tx(k==='B' ? 'bip' : (it.lt || '')+(it.spia ? ' spia' : ''), -0.26, 0.10, k==='B' ? 0.08 : 0.15); }
-  else if (k==='P') ins('Presa 10A', 0, 0);
+  else if (k==='C' || k==='B') { ins('Interruttore accensione luci', 0, 0.07); tx(k==='B' ? 'bip' : lt, -0.26, 0.10, k==='B' ? 0.08 : 0.15); }
+  else if (k==='DV' || k==='IV') { ins(k==='DV' ? 'Deviatore accensione luci' : 'Invertitore accensione luci', 0, 0.07); tx(lt, -0.26, 0.10, 0.15); }      // 2.70
+  else if (k==='PU') { ins('Pulsante', 0, 0.07); tx(lt, -0.20, 0.10, 0.15); }                    // 2.70
+  else if (k==='CA') ins('Campanello', -0.05, 0.25, rt);                                         // 2.70: blocco del template (testo CA)
+  else if (k==='P') { ins('Presa 10A', 0, 0); tx('10/16', 0, 0.54, 0.08); }                      // 2.70: bivalente = simbolo 10 A con la scritta 10/16
+  else if (k==='P10') ins('Presa 10A', 0, 0);                                                    // 2.70
+  else if (k==='P16') ins('Presa 16A', 0, 0);                                                    // 2.70
   else if (k==='S') ins('Presa Schuko', 0, 0);
   else if (k==='TV') { ins('Presa TV', 0, 0.30, rt); ins('Presa Schuko', 0.38, 0); ins('Presa 10A', -0.38, 0); }
   else if (k==='T') { ins('Presa TV', 0, 0.30, rt); ins('Presa 10A', 0.30, 0); }
@@ -14528,7 +14555,12 @@ function ieElevGeo(it, s) {
   const tx = (t, x, y, h) => G.tx.push({x:s+x, y:z+y, h, s:t, r:0, c:true});
   const rect = (x0, y0, x1, y1, dash) => [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]].forEach(q => G.ln.push([s+q[0], z+q[1], s+q[2], z+q[3], !!dash]));
   if (k==='C' || k==='B') { ins('Frutto vuoto', 0, 0); ins('Interruttore accensione luci PROSPETTO', 0, 0.03); tx(k==='B' ? 'bip' : (it.lt || ''), 0, -0.07, 0.10); }
-  else if (k==='P') { ins('Frutto vuoto', 0, 0); ins('Presa 10A verticale', 0, 0.035); }
+  else if (k==='DV' || k==='IV') { ins('Frutto vuoto', 0, 0); ins('Interruttore accensione luci PROSPETTO', 0, 0.03); tx(k==='DV' ? 'dev' : 'inv', 0, 0.115, 0.04); tx(it.lt || '', 0, -0.07, 0.10); }      // 2.70
+  else if (k==='PU') { ins('Frutto vuoto', 0, 0); ins('Pulsante PROSPETTO', 0, 0.04); tx(it.lt || '', 0, -0.07, 0.10); }      // 2.70
+  else if (k==='CA') { ins('Frutto vuoto', 0, 0); tx('CA', 0, 0.04, 0.03); }                  // 2.70
+  else if (k==='P') { ins('Frutto vuoto', 0, 0); ins('Presa 10A verticale', 0, 0.035); tx('10/16', 0, -0.04, 0.035); }      // 2.70: bivalente con la scritta 10/16
+  else if (k==='P10') { ins('Frutto vuoto', 0, 0); ins('Presa 10A verticale', 0, 0.035); }     // 2.70
+  else if (k==='P16') { ins('Frutto vuoto', 0, 0); ins('Presa 16A verticale', 0, 0.035); }     // 2.70
   else if (k==='S') { ins('Frutto vuoto', 0, 0); ins('Presa Schuko verticale', 0, 0.02); }
   else if (k==='TV') ins('Blocco TV e prese', 0, 0);
   else if (k==='T') { ins('Frutto vuoto', 0, 0); tx('TV', 0, 0.04, 0.03); ins('Frutto vuoto', 0.30, 0); ins('Presa 10A verticale', 0.30, 0.035); }
@@ -14540,7 +14572,7 @@ function ieElevGeo(it, s) {
   else if (k==='piano') { rect(-w/2, 0, w/2, 0.90, true); tx('piano di lavoro', 0, 0.97, 0.08); }
   else if (k==='lavabo') { rect(-w/2, 0.65, w/2, 0.85); tx('lavabo', 0, 0.75, 0.06); }
   else if (k==='lavatrice') { rect(-w/2, 0, w/2, 0.85); tx('LV', 0, 0.42, 0.08); }
-  else if (k==='doccia') { rect(-w/2, 0, w/2, 2.25, true); rect(-w/2-0.6, 0, w/2+0.6, 2.25, true); tx('zona 1', 0, 2.10, 0.08); tx('zona 2', w/2+0.3, 2.10, 0.08); }
+  else if (k==='doccia') { rect(-w/2, 0, w/2, 2.25, true); rect(-w/2-0.6, 0, w/2+0.6, 2.25, true); tx('zona 1', 0, 2.10, 0.08); tx('zona 2', w/2+0.3, 2.10, 0.08); }      // 2.70: nel prospetto la zona 2 resta (in pianta no)
   return G;
 }
 // disegno su canvas: tf(x, y) = punto a schermo con la y verso l'alto ribaltata (come w2s), k = px per metro, lw = spessore;
@@ -14549,21 +14581,22 @@ function ieGeoDraw(G, tf, k, col, lw, c2) {
   const g2 = c2 || ctx;
   g2.save(); g2.strokeStyle = col; g2.fillStyle = col; g2.lineWidth = lw; g2.lineCap = 'round';
   const seg = (a, b, dash) => { const p = tf(a.x, a.y), q = tf(b.x, b.y); g2.setLineDash(dash ? [6, 4] : []); g2.beginPath(); g2.moveTo(p.x, p.y); g2.lineTo(q.x, q.y); g2.stroke(); };
-  const text = (x, y, h, s, r, c) => {
+  const text = (x, y, h, s, r, c) => {                   // c: true = al centro, 'tr' = angolo in alto a destra (2.70), altrimenti in basso a sinistra
     const p = tf(x, y); g2.save(); g2.translate(p.x, p.y); g2.rotate(-r*Math.PI/180);
     g2.font = Math.max(PRINT ? 0.5 : 7, h*k).toFixed(2)+'px Calibri, Carlito, Arial, sans-serif';
-    g2.textAlign = c ? 'center' : 'left'; g2.textBaseline = c ? 'middle' : 'alphabetic'; g2.fillText(s, 0, 0); g2.restore();
+    g2.textAlign = c==='tr' ? 'right' : c ? 'center' : 'left'; g2.textBaseline = c==='tr' ? 'top' : c ? 'middle' : 'alphabetic'; g2.fillText(s, 0, 0); g2.restore();
   };
   G.ins.forEach(n => {
     const B = IE_BLK[n.b]; if (!B) return;
-    const a = n.r*Math.PI/180, cs = Math.cos(a), sn = Math.sin(a), L = (x, y) => ({x:n.x + x*cs - y*sn, y:n.y + x*sn + y*cs});
+    const f = n.sc || 1, fl = ieFlip(n.r);               // 2.70: scala del simbolo; blocco capovolto: il suo testo si gira di 180 restando nello stesso riquadro
+    const a = n.r*Math.PI/180, cs = Math.cos(a), sn = Math.sin(a), L = (x, y) => ({x:n.x + (x*cs - y*sn)*f, y:n.y + (x*sn + y*cs)*f});
     B.forEach(q => {
       if (q[0]==='l') seg(L(q[1], q[2]), L(q[3], q[4]), false);
       else if (q[0]==='c' || q[0]==='a') {
         const c = L(q[1], q[2]), o = tf(c.x, c.y); g2.setLineDash([]); g2.beginPath();
-        if (q[0]==='c') g2.arc(o.x, o.y, q[3]*k, 0, 2*Math.PI); else g2.arc(o.x, o.y, q[3]*k, -(q[4]+n.r)*Math.PI/180, -(q[5]+n.r)*Math.PI/180, true);   // y ribaltata: antiorario nel mondo
+        if (q[0]==='c') g2.arc(o.x, o.y, q[3]*f*k, 0, 2*Math.PI); else g2.arc(o.x, o.y, q[3]*f*k, -(q[4]+n.r)*Math.PI/180, -(q[5]+n.r)*Math.PI/180, true);   // y ribaltata: antiorario nel mondo
         g2.stroke();
-      } else if (q[0]==='t') { const p = L(q[1], q[2]); text(p.x, p.y, q[3], q[4], n.r, false); }
+      } else if (q[0]==='t') { const p = L(q[1], q[2]); if (fl) text(p.x, p.y, q[3]*f, q[4], n.r+180, 'tr'); else text(p.x, p.y, q[3]*f, q[4], n.r, false); }
     });
   });
   G.ln.forEach(l => seg({x:l[0], y:l[1]}, {x:l[2], y:l[3]}, l[4]));
@@ -14575,29 +14608,87 @@ function ieGeoBox(G) {
   const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}, add = (x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
   G.ins.forEach(n => {
     const B = IE_BLK[n.b]; if (!B) return;
-    const a = n.r*Math.PI/180, cs = Math.cos(a), sn = Math.sin(a), L = (x, y) => add(n.x + x*cs - y*sn, n.y + x*sn + y*cs);
+    const f = n.sc || 1, a = n.r*Math.PI/180, cs = Math.cos(a), sn = Math.sin(a), L = (x, y) => add(n.x + (x*cs - y*sn)*f, n.y + (x*sn + y*cs)*f);      // 2.70: scala del simbolo
     B.forEach(q => { if (q[0]==='l') { L(q[1], q[2]); L(q[3], q[4]); } else if (q[0]==='c' || q[0]==='a') { L(q[1]-q[3], q[2]-q[3]); L(q[1]+q[3], q[2]+q[3]); } else if (q[0]==='t') { L(q[1], q[2]); L(q[1] + q[3]*String(q[4]).length*0.6, q[2] + q[3]); } });
   });
   G.ln.forEach(l => { add(l[0], l[1]); add(l[2], l[3]); });
   G.tx.forEach(t => { if (!t.s) return; const w = String(t.s).length*t.h*0.3; add(t.x - w, t.y - t.h/2); add(t.x + w, t.y + t.h/2); });
   return isFinite(b.x0) ? b : null;
 }
-// DXF: blocchi con i nomi del template (incollando nel template valgono i suoi), inseriti sul layer; tf(x, y) = coordinate DXF
+// DXF: blocchi con i nomi del template (incollando nel template valgono i suoi), inseriti sul layer; tf(x, y) = coordinate DXF.
+// 2.70: blocco con testo inserito capovolto (es. "Presa Schuko" su un muro in alto): la grafica va in un blocco senza testo
+// ("<nome> (senza testo)", che il template non ha) e il testo a parte, dritto, sul layer, nello stesso riquadro (aggancio in alto a destra)
 function ieGeoDxf(D, G, layer, tf) {
   G.ins.forEach(n => {
     const B = IE_BLK[n.b]; if (!B) return;
-    D.defBlock(n.b, () => B.forEach(q => {
-      if (q[0]==='l') D.line('0', q[1], q[2], q[3], q[4]);
-      else if (q[0]==='c') D.circle('0', q[1], q[2], q[3]);
-      else if (q[0]==='a') D.arc('0', q[1], q[2], q[3], q[4], q[5]);
-      else if (q[0]==='t') D.mtext('0', q[1], q[2], q[3], q[4], {att:7});
-    }));
-    const p = tf(n.x, n.y); D.insert(layer, n.b, p.x, p.y, n.r, 1, 1);
+    const f = n.sc || 1, T = ieFlip(n.r) ? B.filter(q => q[0]==='t') : [], nm = T.length ? n.b+' (senza testo)' : n.b, BB = T.length ? B.filter(q => q[0]!=='t') : B;
+    if (BB.length) {
+      D.defBlock(nm, () => BB.forEach(q => {
+        if (q[0]==='l') D.line('0', q[1], q[2], q[3], q[4]);
+        else if (q[0]==='c') D.circle('0', q[1], q[2], q[3]);
+        else if (q[0]==='a') D.arc('0', q[1], q[2], q[3], q[4], q[5]);
+        else if (q[0]==='t') D.mtext('0', q[1], q[2], q[3], q[4], {att:7});
+      }));
+      const p = tf(n.x, n.y); D.insert(layer, nm, p.x, p.y, n.r, f, f);
+    }
+    const a = n.r*Math.PI/180, cs = Math.cos(a), sn = Math.sin(a), rr = a + Math.PI;
+    T.forEach(q => { const p = tf(n.x + (q[1]*cs - q[2]*sn)*f, n.y + (q[1]*sn + q[2]*cs)*f); D.mtext(layer, p.x, p.y, q[3]*f, q[4], {att:3, dir:{x:Math.cos(rr), y:Math.sin(rr)}}); });
   });
   G.ln.forEach(l => { const a = tf(l[0], l[1]), b = tf(l[2], l[3]); D.line(layer, a.x, a.y, b.x, b.y, l[4] ? 'TRATTEGGIATA' : undefined); });
   G.tx.forEach(t => { if (!t.s) return; const p = tf(t.x, t.y), r = (t.r || 0)*Math.PI/180; D.mtext(layer, p.x, p.y, t.h, t.s, {att:t.c ? 5 : 7, dir:{x:Math.cos(r), y:Math.sin(r)}}); });
 }
-function ieDxf(D) { if (ieShow()) state.ieItems.forEach(it => { if (ieVis(it)) ieGeoDxf(D, ieGeo(it), IE_LAYER, (x, y) => ({x, y})); }); }
+function ieDxf(D) { if (ieShow()) state.ieItems.forEach(it => { if (ieVis(it)) ieGeoDxf(D, ieGeo(it, 1), IE_LAYER, (x, y) => ({x, y})); }); }      // 2.70: nel DXF i blocchi alla loro scala
+
+// ── LEGENDA (2.70): i tipi di simbolo presenti nel disegno, a video (riquadro Legenda) e nel piede della tavola ──────────────
+const IE_LEGK = ['L', 'A', 'C', 'DV', 'IV', 'PU', 'B', 'P', 'P10', 'P16', 'S', 'TV', 'T', 'D', 'E', 'CT', 'CA', 'Q'];
+const IE_LEGCOL = 4;                                     // colonne della legenda nel piede della tavola (stesse in verticale e in orizzontale)
+let IE_LEGSIG = null;                                    // tipi mostrati nella legenda a video (null = da leggere)
+let IE_LEGAUTO = false;                                  // la legenda l'ha aperta l'accensione del modulo (allo spegnimento si richiude)
+function ieLegTypes() {
+  if (!ieShow()) return [];
+  const s = new Set(); state.ieItems.forEach(it => { if (!IE_DATA.has(it.k) && ieVis(it)) s.add(it.k); });
+  return IE_LEGK.filter(k => s.has(k));
+}
+// simbolo del tipo k (stessa geometria del disegno) nel riquadro x0, y0, w, h (px) del contesto g2
+function ieLegDraw(g2, k, x0, y0, w, h, col, lw) {
+  const G = ieGeo(k==='L' ? {k, x:0, y:0} : {k, x:0, y:0, nx:0, ny:1}, IE_SC), b = ieGeoBox(G); if (!b) return;
+  const s = Math.min(w/Math.max(b.x1-b.x0, 1e-3), h/Math.max(b.y1-b.y0, 1e-3)), cx = (b.x0+b.x1)/2, cy = (b.y0+b.y1)/2;
+  ieGeoDraw(G, (px, py) => ({x:x0 + w/2 + (px-cx)*s, y:y0 + h/2 - (py-cy)*s}), s, col, lw, g2);
+}
+function ieLegImg(k) {
+  const W = 40, H = 22, d = 2, c = document.createElement('canvas'); c.width = W*d; c.height = H*d;
+  const g = c.getContext('2d'); g.scale(d, d); ieLegDraw(g, k, 2, 2, W-4, H-4, IE_COL[0], 1.2);
+  return c.toDataURL();
+}
+// sezione della legenda a video (solo a modulo attivo, nel Progetto)
+function ieLegHtml() {
+  if (!ieShow()) return '';
+  const ks = ieLegTypes();
+  return '<div style="color:#aaa;margin-top:6px">Impianto elettrico:</div>'+(ks.length ? ks.map(k => '<div><img src="'+ieLegImg(k)+'" width="40" height="22" alt="">'+IE_K[k].n+'</div>').join('')
+    : '<div style="color:#aaa">Nessun simbolo nel disegno: File &gt; Proponi impianto in tutti gli ambienti.</div>');
+}
+// legenda aperta: si riscrive quando cambiano i tipi presenti (o il modulo si accende, si spegne, si cambia fase)
+function ieLegSync() {
+  const b = $id('leg-box'); if (!b || b.style.display!=='block') { IE_LEGSIG = null; IE_LEGAUTO = false; return; }      // chiusa a mano: allo spegnimento non si tocca
+  const sg = ieShow() ? 'ie:'+ieLegTypes().join(',') : '';
+  if (IE_LEGSIG===null) { IE_LEGSIG = sg; return; }      // appena aperta: l'ha scritta toggleLegend
+  if (sg!==IE_LEGSIG) { IE_LEGSIG = sg; b.innerHTML = legHtml(); }
+}
+// piede della tavola: altezza in mm della legenda dell'impianto (0 = niente) e disegno, sopra la scala grafica
+function ieLegMM() { const n = ieLegTypes().length; return n ? 2 + 5*Math.ceil((n+1)/IE_LEGCOL) : 0; }
+function ieLegPrint(Wl, Hl) {
+  const ks = ieLegTypes(); if (!ks.length) return;
+  const pm = 96/25.4, top = Hl - (18 + ieLegMM())*pm, cw = (Wl - 20*pm)/IE_LEGCOL;
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ['Impianto elettrico'].concat(ks).forEach((k, j) => {
+    const x = 10*pm + (j % IE_LEGCOL)*cw, y = top + (3.5 + 5*Math.floor(j/IE_LEGCOL))*pm;
+    ctx.fillStyle = '#000';
+    if (!j) { ctx.font = 'bold 9px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(k, x, y); return; }
+    ieLegDraw(ctx, k, x, y - 2.2*pm, 9*pm, 4.4*pm, IE_COL[1], 0.18*pm);
+    ctx.fillStyle = '#000'; ctx.font = '9px Calibri, Carlito, Arial, sans-serif'; ctx.fillText(IE_K[k].n, x + 10.5*pm, y);
+  });
+  ctx.restore();
+}
 // punto da toccare: attacco poco dentro il locale, centro dell'ingombro, punto a soffitto
 function ieAnchor(it) {
   if (it.nx==null) return {x:it.x, y:it.y};
@@ -14616,15 +14707,64 @@ function ieZoneBad(it) {
   if (!IE_ZONECHK.has(it.k) || it.nx==null || (it.z || 0) >= 2.25) return false;
   const docce = state.ieItems.filter(d => d.k==='doccia' && d.nx!=null && !ieHid(d)); if (!docce.length) return false;
   const am = ieAmbOf(it), p = {x:it.x + it.nx*0.02, y:it.y + it.ny*0.02};
-  return docce.some(d => ieAmbOf(d)===am && ieInZona(d, p));
+  return !!am && docce.some(d => ieAmbOf(d)===am && ieInZona(d, p));      // 2.70: solo la doccia dello stesso locale (fuori da ogni locale: niente zona)
+}
+// 2.70: limiti di posa di un simbolo a parete lungo una parete lunga L (vista dall'interno, ascissa s da sinistra come nel prospetto):
+// ascissa s e quota z (null = non si controlla) riportate nei limiti. La larghezza del frutto viene dalla geometria del prospetto
+// (ieElevGeo, senza le scritte). Restituisce {s, z, side, low, short}: side/low = c'era da correggere, short = parete troppo corta
+function ieLim(it, L, s, z) {
+  const r = {s, z, side:false, low:false, short:false};
+  if (!it || !IE_LIMK.has(it.k)) return r;
+  if (L > 0) {                                           // L = 0: parete non nota, solo la quota
+    const g = ieElevGeo(it, 0), b = ieGeoBox({ins:g.ins, ln:g.ln, tx:[]}) || {x0:-IE_BOX/2, x1:IE_BOX/2};
+    const lo = IE_EDGE - b.x0, hi = L - IE_EDGE - b.x1;
+    if (lo > hi) { r.short = true; r.s = (lo + hi)/2; r.side = Math.abs(s - r.s) > 1e-3; }      // lato troppo corto: a meta'
+    else if (s < lo - 1e-3) { r.s = lo; r.side = true; }
+    else if (s > hi + 1e-3) { r.s = hi; r.side = true; }
+  }
+  if (z!=null && z < IE_ZMIN - 1e-3) { r.z = IE_ZMIN; r.low = true; }
+  return r;
+}
+function ieLimTxt(l) { return [l.side ? (l.short ? 'il lato è troppo corto per stare a 10 cm da tutti e due gli spigoli' : 'il frutto sta ad almeno 10 cm dallo spigolo della parete') : '', l.low ? 'il fondo scatola sta ad almeno 30 cm da terra' : ''].filter(Boolean).join(', '); }
+// 2.70: parete del locale su cui sta il punto p (normale n verso l'interno): i lati in linea entro PROSP_ANG sono una parete sola,
+// come nei prospetti (ambPareti), cosi' gli spigoli sono solo quelli veri
+function ieWallOf(am, p, n) {
+  let best = null;
+  if (am) ambPareti(am).forEach(w => {
+    if (n && n.x*w.n.x + n.y*w.n.y < 0.7) return;
+    const d = Math.min(...w.edges.map(([a, b]) => distPtSeg(p.x, p.y, a.x, a.y, b.x, b.y)));
+    if (d < 0.06 && (!best || d < best.d)) best = {w, d};
+  });
+  return best ? best.w : null;
+}
+// 2.70: limiti di posa nel punto p del locale am: ieLim sulla parete unita; {x, y} = punto riportato nei limiti; nowall = parete non trovata (solo la quota)
+function ieLimAt(it, am, p, n, z) {
+  if (!it || !IE_LIMK.has(it.k)) return Object.assign(ieLim(it, 0, 0, z), {x:p.x, y:p.y, nowall:false});      // tipi senza limiti: invariato
+  const w = ieWallOf(am, p, n);
+  if (!w) return Object.assign(ieLim(it, 0, 0, z), {x:p.x, y:p.y, nowall:true});
+  const l = ieLim(it, w.L, (p.x-w.A.x)*w.u.x + (p.y-w.A.y)*w.u.y, z);
+  return Object.assign(l, l.side ? {x:w.A.x + w.u.x*l.s, y:w.A.y + w.u.y*l.s} : {x:p.x, y:p.y}, {nowall:false});
+}
+// 2.70: avviso per un simbolo gia' posato fuori dai limiti (non si sposta da solo)
+function ieLimWarn(it) {
+  if (!it || !IE_LIMK.has(it.k) || it.nx==null) return '';
+  const l = ieLimAt(it, ieAmbOf(it), it, {x:it.nx, y:it.ny}, it.z==null ? null : it.z);
+  return l.side || l.low ? 'Fuori dai limiti di posa: '+ieLimTxt(l)+'. Spostalo o correggilo in Modifica.' : '';
+}
+// 2.70: avvisi di un simbolo toccato o appena spostato: zona 2 della doccia e limiti di posa; per la doccia, i simboli finiti nella sua zona
+function ieWarnOf(it) {
+  if (!it) return '';
+  if (it.k==='doccia') { const am = ieAmbOf(it), n = state.ieItems.filter(q => q!==it && !ieHid(q) && ieAmbOf(q)===am && ieZoneBad(q)).length; return n ? 'Attenzione: '+n+(n===1 ? ' simbolo è' : ' simboli sono')+' nella zona 2 della doccia o della vasca (60 cm oltre il piatto, fino a 2,25 m). Prese, comandi e scatole vanno fuori.' : ''; }
+  return [ieZoneBad(it) ? IE_ZONE_MSG : '', ieLimWarn(it)].filter(Boolean).join(' ');
 }
 function ieDraw() {
+  if (!PRINT) ieLegSync();                               // 2.70: legenda a video aggiornata con i tipi presenti
   if (!ieShow() || !state.ieItems.length) return;
   if (!PRINT && state.drag) ieSync(false);               // durante un trascinamento (Sposta ambiente, punti) i simboli seguono subito
   const col = IE_COL[PRINT ? 1 : 0], lw = prLw(1.3, 0.18), tf = (x, y) => w2s(x, y);
   state.ieItems.forEach((it, i) => {
     if (!ieVis(it)) return;
-    ieGeoDraw(ieGeo(it), tf, state.zoom, col, lw);
+    ieGeoDraw(ieGeo(it, IE_SC), tf, state.zoom, col, lw);      // 2.70: simboli in scala IE_SC
     if (PRINT) return;                                   // selezione e avviso delle zone del bagno: solo a video (come l'avviso RAI)
     const sel = state.sel && state.sel.kind==='ie' && state.sel.idx===i;
     if (!sel && !ieZoneBad(it)) return;
@@ -14653,14 +14793,17 @@ function ieDragTo(d, w, cx, cy) {
   const am = ieRoomAt(w.x, w.y) || d.am || (d.am = ieAmbOf(it)), E = am && ieRing(am); if (!E) return;
   let best = null;
   E.forEach(e => { const dx = w.x-e.A.x, dy = w.y-e.A.y, s = Math.max(0, Math.min(e.L, dx*e.ux + dy*e.uy)), dd = Math.hypot(w.x-e.A.x-e.ux*s, w.y-e.A.y-e.uy*s); if (!best || dd < best.d) best = {e, s, d:dd}; });
-  const e = best.e, half = IE_DATA.has(it.k) ? Math.min((it.w || IE_K[it.k].w)/2, e.L/2) : Math.min(0.04, e.L/2), s = Math.max(half, Math.min(e.L-half, best.s));
-  it.x = ieR4(e.A.x + e.ux*s); it.y = ieR4(e.A.y + e.uy*s); it.nx = ieR4(e.nx); it.ny = ieR4(e.ny); d.am = am; ieFix(it);
-  showTooltip(IE_K[it.k].n+': '+num(s)+' m da '+(e.A.label || '')+', '+num(e.L-s)+' m da '+(e.B.label || ''), cx, cy);
+  const e = best.e, half = IE_DATA.has(it.k) ? Math.min((it.w || IE_K[it.k].w)/2, e.L/2) : Math.min(0.04, e.L/2);
+  const s0 = Math.max(half, Math.min(e.L-half, best.s)), lm = ieLimAt(it, am, {x:e.A.x + e.ux*s0, y:e.A.y + e.uy*s0}, {x:e.nx, y:e.ny}, null);      // 2.70: si ferma a 10 cm dagli spigoli veri (la quota non cambia in pianta)
+  const s = (lm.x-e.A.x)*e.ux + (lm.y-e.A.y)*e.uy;
+  it.x = ieR4(lm.x); it.y = ieR4(lm.y); it.nx = ieR4(e.nx); it.ny = ieR4(e.ny); d.am = am; ieFix(it);
+  showTooltip(IE_K[it.k].n+': '+num(s)+' m da '+(e.A.label || '')+', '+num(e.L-s)+' m da '+(e.B.label || '')+(lm.side ? '. Fermo al limite: '+ieLimTxt(lm) : ''), cx, cy);
 }
 function ieDropped(i) {
   hideTooltip();
   const it = state.ieItems[i]; if (!it) return;
-  if (ieZoneBad(it)) setTip('Attenzione: il simbolo è nella zona 2 della doccia o della vasca (60 cm oltre il piatto, fino a 2,25 m). Prese, comandi e scatole vanno fuori.', 'warn');
+  const w = ieWarnOf(it);                                // 2.70: zona 2 (anche spostando la doccia) e limiti di posa
+  if (w) setTip(w, 'warn');
   else if (IE_DATA.has(it.k)) setTip(IE_K[it.k].n+' spostato: per rifare prese e luci attorno, tocca un simbolo del locale e scegli Rifai la proposta del locale.');
 }
 
@@ -14732,12 +14875,15 @@ function ieWallItems(am, A, B) {
   });
   return out.sort((a, b) => a.s-b.s);
 }
-// spostamento dal prospetto: ascissa s da A e quota z (null = invariata); la pianta segue perche' e' lo stesso simbolo
+// spostamento dal prospetto: ascissa s da A e quota z (null = invariata); la pianta segue perche' e' lo stesso simbolo.
+// 2.70: si ferma ai limiti di posa (ieLim; A-B e' la parete unita dei prospetti, ambPareti); restituisce il motivo se si e' fermato ('' altrimenti)
 function ieSetWallPos(i, A, B, s, z) {
-  const it = state.ieItems[i], L = A && B ? Math.hypot(B.x-A.x, B.y-A.y) : 0; if (!it || L < 1e-6) return;
-  const ux = (B.x-A.x)/L, uy = (B.y-A.y)/L, t = Math.max(0, Math.min(L, s));
+  const it = state.ieItems[i], L = A && B ? Math.hypot(B.x-A.x, B.y-A.y) : 0; if (!it || L < 1e-6) return '';
+  const lm = ieLim(it, L, Math.max(0, Math.min(L, s)), z!=null && isFinite(z) ? Math.max(0, Math.round(z*100)/100) : null);
+  const ux = (B.x-A.x)/L, uy = (B.y-A.y)/L, t = lm.s;
   it.x = ieR4(A.x + ux*t); it.y = ieR4(A.y + uy*t); it.nx = ieR4(uy); it.ny = ieR4(-ux); ieFix(it);
-  if (z!=null && isFinite(z)) it.z = Math.max(0, Math.round(z*100)/100);
+  if (lm.z!=null) it.z = lm.z;
+  return lm.side || lm.low ? ieLimTxt(lm) : '';
 }
 
 // ── REGOLE (CEI 64-8 livello 2, Guida ABB p.10-13, procedura dello studio) ────────────────────────────────────────
@@ -14746,7 +14892,7 @@ function ieRing(am) {
   let P = iePts(am); if (P.length < 3) return null;
   if (shoelace(P) < 0) P = P.slice().reverse();
   const E = [];
-  P.forEach((A, k) => { const B = P[(k+1)%P.length], L = Math.hypot(B.x-A.x, B.y-A.y); if (L < 0.05) return; const ux = (B.x-A.x)/L, uy = (B.y-A.y)/L; E.push({A, B, L, ux, uy, nx:-uy, ny:ux, occ:[]}); });
+  P.forEach((A, k) => { const B = P[(k+1)%P.length], L = Math.hypot(B.x-A.x, B.y-A.y); if (L < 0.05) return; const ux = (B.x-A.x)/L, uy = (B.y-A.y)/L; E.push({A, B, L, ux, uy, nx:-uy, ny:ux, occ:[], am}); });      // 2.70: am = locale (limiti di posa sulla parete unita)
   return E.length >= 3 ? E : null;
 }
 // serramento sul lato: il centro su una delle due facce del muro (la sua o quella opposta), muri di qualsiasi spessore;
@@ -14771,7 +14917,7 @@ function ieOpsOn(E, cuts) {
     });
   });
 }
-function ieCtx(am, cuts) { const E = ieRing(am); if (!E) return null; ieOpsOn(E, cuts); return {am, E, used:new Map(), tipo:ieTipo(am), items:[], warn:[]}; }
+function ieCtx(am, cuts) { const E = ieRing(am); if (!E) return null; ieOpsOn(E, cuts); return {am, E, used:new Map(), tipo:ieTipo(am), items:[], warn:[], zw:new Set()}; }      // 2.70: zw = simboli gia' avvisati per la zona 2
 function ieUse(X, e, a, b) { if (!X.used.has(e)) X.used.set(e, []); X.used.get(e).push([a, b]); }
 function ieClear(X, e, a, b) { return a >= 0.05 && b <= e.L-0.05 && !e.occ.some(o => o.a-0.08 < b && o.b+0.08 > a) && !(X.used.get(e) || []).some(([p, q]) => p < b && q > a); }
 function ieFree(X, e) {                                  // tratti liberi del lato: via angoli (25 cm), serramenti (+15 cm) e posti gia' usati
@@ -14784,7 +14930,8 @@ function ieFree(X, e) {                                  // tratti liberi del la
 function ieLongest(X) { return X.E.reduce((a, b) => b.L > a.L ? b : a); }
 function ieLongestFree(X) { let best = null; X.E.forEach(e => ieFree(X, e).forEach(([a, b]) => { if (!best || b-a > best.b-best.a) best = {e, a, b}; })); return best; }
 function ieMk(k, e, s, z, o) {
-  const it = Object.assign({k, x:ieR4(e.A.x + e.ux*s), y:ieR4(e.A.y + e.uy*s), nx:ieR4(e.nx), ny:ieR4(e.ny)}, o || {}, {fase:'nuovo'});
+  const p = ieLimAt({k}, e.am, {x:e.A.x + e.ux*s, y:e.A.y + e.uy*s}, {x:e.nx, y:e.ny}, null);      // 2.70: la proposta rispetta i 10 cm dagli spigoli veri
+  const it = Object.assign({k, x:ieR4(p.x), y:ieR4(p.y), nx:ieR4(e.nx), ny:ieR4(e.ny)}, o || {}, {fase:'nuovo'});
   if (z!=null) it.z = z;
   return it;
 }
@@ -14800,8 +14947,14 @@ function ieSpotNear(X, e, s0, dir, half) {
   for (const [sg, j0] of [[d0, 0], [-d0, 1]]) for (let j = j0; j <= 80; j++) { const s = s0 + sg*j*0.05; if (ieClear(X, e, s-half, s+half)) return s; }
   return null;
 }
+// 2.70: il nome dell'ambiente, se riconosciuto, prevale sulla destinazione d'uso (che serve quando il nome non dice nulla)
+function ieNameKnown(am) { return !!roomBase(am.name || '') || !!ieTipoT(am.name); }
 function ieTipo(am) {
-  const t = String(am.du || roomBase(am.name) || am.name || '').toLowerCase();
+  return (ieNameKnown(am) ? ieTipoT(roomBase(am.name || '') || am.name) : ieTipoT(am.du)) ||
+    (['giardinoApp', 'giardinoVilla', 'corti'].includes(am.category) ? 'giardino' : isBalcone(am) ? 'balcone' : 'altro');
+}
+function ieTipoT(s) {                                    // tipo dal testo (nome o destinazione d'uso); '' = non riconosciuto
+  const t = String(s || '').toLowerCase();
   if (/soggiorno.*(cucina|cottura)|(cucina|cottura).*soggiorno/.test(t)) return 'socu';
   if (/angolo cottura|cucinotto/.test(t)) return 'ac';
   if (/cucina/.test(t)) return 'cucina';
@@ -14815,9 +14968,9 @@ function ieTipo(am) {
   if (/ripostiglio|guardaroba|cabina armadio/.test(t)) return 'rip';
   if (/cantina|soffitta|sottotetto/.test(t)) return 'cantina';
   if (/box|garage|autorimessa/.test(t)) return 'box';
-  if (/giardino|corte/.test(t) || ['giardinoApp', 'giardinoVilla', 'corti'].includes(am.category)) return 'giardino';
-  if (/balcon|terrazz|loggia|portico/.test(t) || isBalcone(am)) return 'balcone';
-  return 'altro';
+  if (/giardino|corte/.test(t)) return 'giardino';
+  if (/balcon|terrazz|loggia|portico/.test(t)) return 'balcone';
+  return '';
 }
 function ieElong(X) { const L = ieLongest(X).L, A = ambNet(X.am); return A > 0 && L*L/A > 2.5; }      // ingresso stretto e lungo = corridoio (Guida p.10)
 // dotazione del locale, livello 2 (Guida p.11): pr = punti presa, lu = punti luce, tv = prese TV, pl = prese sul piano di lavoro.
@@ -14848,7 +15001,7 @@ function ieLavAuto(am) {
 // locale del gruppo TV con 6 prese (Guida p.49): il soggiorno dell'unita', altrimenti il locale di soggiorno piu' grande
 function ieMain(am) {
   const z = ambZona(am), rs = ieRooms().filter(a => ambZona(a)===z && ['altro', 'socu'].includes(ieTipo(a)));
-  const sg = rs.filter(a => /soggiorno|salotto|living|pranzo/i.test(a.du || a.name || ''));
+  const re = /soggiorno|salotto|living|pranzo/i, sg = rs.filter(a => re.test(a.name || '') || (!ieNameKnown(a) && re.test(a.du || '')));      // 2.70: il nome riconosciuto prevale sulla destinazione d'uso
   return (sg.length ? sg : rs).sort((p, q) => ambNet(q) - ambNet(p))[0]===am;
 }
 function ieOther(am, e, o) {                             // locale dall'altra parte del serramento (null = esterno o non disegnato), oltre lo spessore del muro
@@ -14874,10 +15027,32 @@ function ieOpName(o) { return o.op.label || 'serramento '+(o.i+1); }
 // comando: bordo della scatola a 15 cm dal bordo del varco, lato maniglia (centro a 15 cm + mezza scatola), come nel prospetto;
 // se non c'e' posto, dal lato della cerniera
 function ieDoorSides(o) { const d = 0.15 + IE_BOX/2; return o.mh > 0 ? [o.b + d, o.a - d] : [o.a - d, o.b + d]; }
-function ieDoorOk(e, o, s) { return s >= 0.06 && s <= e.L-0.06 && !e.occ.some(q => q!==o && s > q.a-0.06 && s < q.b+0.06); }
-function ieDoorSpot(e, o) {
+// 2.70: posto valido per un comando: sulla parete unita, a 10 cm dagli spigoli veri (ieLimAt), fuori dagli altri serramenti
+function ieDoorOk(e, o, s) {
+  if (e.occ.some(q => q!==o && s > q.a-0.06 && s < q.b+0.06)) return false;
+  const l = ieLimAt({k:'C'}, e.am, {x:e.A.x + e.ux*s, y:e.A.y + e.uy*s}, {x:e.nx, y:e.ny}, null);
+  return !l.nowall && !l.side;
+}
+// posto del comando della porta o: {e, s} (2.70: anche su un altro lato). Se nessuno dei due lati va bene: il punto valido piu' vicino
+// fuori dal vano sullo stesso lato, poi il lato accanto vicino allo spigolo; mai dentro il vano, con l'avviso in X.warn (X facoltativo)
+function ieDoorSpot(e, o, X) {
   const [s1, s2] = ieDoorSides(o);
-  return ieDoorOk(e, o, s1) ? s1 : ieDoorOk(e, o, s2) ? s2 : Math.max(0.06, Math.min(e.L-0.06, s1));
+  if (ieDoorOk(e, o, s1)) return {e, s:s1};
+  if (ieDoorOk(e, o, s2)) return {e, s:s2};
+  if (!X) return {e, s:s1};                              // senza contesto (dotazioni dell'unita'): solo il riferimento lungo il lato
+  X.warn.push(X.am.name+': comando della porta '+ieOpName(o)+': lato troppo corto, spostalo a mano.');
+  const out = s => s <= o.a - IE_BOX/2 + 1e-9 || s >= o.b + IE_BOX/2 - 1e-9;
+  let best = null;
+  for (let s = 0; s <= e.L + 1e-9; s += 0.01) if (out(s) && ieDoorOk(e, o, s) && (best===null || Math.abs(s - s1) < Math.abs(best - s1))) best = s;
+  if (best!==null) return {e, s:best};
+  const k = X.E.indexOf(e), n = X.E.length, atA = o.s < e.L/2, e2 = k < 0 ? null : X.E[(k + (atA ? n-1 : 1)) % n];      // lato accanto, dalla parte dello spigolo piu' vicino al vano
+  if (e2 && e2!==e) {
+    let b2 = null; const c = atA ? e2.L : 0;
+    for (let s = 0; s <= e2.L + 1e-9; s += 0.01) if (ieDoorOk(e2, null, s) && (b2===null || Math.abs(s - c) < Math.abs(b2 - c))) b2 = s;
+    if (b2!==null) return {e:e2, s:b2};
+  }
+  const fb = [s1, s2].concat(o.mh > 0 ? [o.b + IE_BOX/2, o.a - IE_BOX/2] : [o.a - IE_BOX/2, o.b + IE_BOX/2]).find(s => s >= 0.06 && s <= e.L-0.06 && out(s));      // ultimo ripiego: appena fuori dal vano
+  return {e, s:fb!==undefined ? fb : (o.a > e.L - o.b ? o.a/2 : (o.b + e.L)/2)};
 }
 function iePair(ds) {                                    // le due porte piu' lontane (corridoio: comandi alle estremita')
   let best = [ds[0], ds[1]], bd = -1;
@@ -14961,8 +15136,8 @@ function ieRoomPropose(X, U) {
   let pr = dot.pr;
   if (t==='balcone' || t==='giardino') {                 // comando con spia dentro il locale vicino (Guida p.47), luce a parete e presa accanto alla porta-finestra
     const X2 = acc && acc.other ? U.ctxOf(acc.other) : null, q = X2 ? X2.E.flatMap(e => e.occ.filter(o => o.i===acc.o.i).map(o => ({e, o})))[0] : null;
-    if (q) { const s = ieDoorSpot(q.e, q.o); U.extra.push(ieMk('C', q.e, s, 1.10, {lt, spia:1})); ieUse(X2, q.e, s-0.2, s+0.2); }
-    else if (acc) { const s = ieDoorSpot(acc.e, acc.o); items.push(ieMk('C', acc.e, s, 1.10, {lt, spia:1})); ieUse(X, acc.e, s-0.2, s+0.2); }
+    if (q) { const n0 = X2.warn.length, p = ieDoorSpot(q.e, q.o, X2); U.extra.push(ieMk('C', p.e, p.s, 1.10, {lt, spia:1})); ieUse(X2, p.e, p.s-0.2, p.s+0.2); X.warn.push(...X2.warn.splice(n0)); }      // 2.70: {e, s}; l'avviso va con il locale proposto
+    else if (acc) { const p = ieDoorSpot(acc.e, acc.o, X); items.push(ieMk('C', p.e, p.s, 1.10, {lt, spia:1})); ieUse(X, p.e, p.s-0.2, p.s+0.2); }
     else {                                               // porta-finestra non trovata: comando sul muro piu' lungo, da spostare
       const e = ieLongest(X), s = ieSpotNear(X, e, 0.5, 1, 0.06), sc = s==null ? e.L/2 : s;
       items.push(ieMk('C', e, sc, 1.10, {lt, spia:1})); ieUse(X, e, sc-0.2, sc+0.2);
@@ -14978,11 +15153,12 @@ function ieRoomPropose(X, U) {
     return;
   }
   const lt2 = t==='bagno' ? U.lt() : null, ltC = lt2 ? lt+' '+lt2 : lt, cmd = [];
-  if (corr) { const ps = doors.filter(d => d.o.op.type==='P' || d.o.op.type==='V'); cmd.push(...(ps.length >= 2 ? iePair(ps) : acc ? [acc] : [])); }      // corridoio: comandi alle due porte (o varchi, 2.67) piu' lontane (deviatori)
+  let kC = 'C';                                          // 2.70: tipo dei comandi alle porte (Deviatore nel corridoio con due porte)
+  if (corr) { const ps = doors.filter(d => d.o.op.type==='P' || d.o.op.type==='V'); if (ps.length >= 2) kC = 'DV'; cmd.push(...(ps.length >= 2 ? iePair(ps) : acc ? [acc] : [])); }      // corridoio: comandi alle due porte (o varchi, 2.67) piu' lontane (deviatori)
   else if (acc) cmd.push(acc);
   let at = null;                                         // posto del comando alla porta di accesso
   const cmdIt = [];                                      // comandi alle porte: {it, d, s}
-  cmd.forEach(d => { const s = ieDoorSpot(d.e, d.o), it = ieMk('C', d.e, s, 1.10, {lt:ltC}); items.push(it); cmdIt.push({it, d, s}); ieUse(X, d.e, s-0.2, s+0.2); if (!at) at = {e:d.e, s, o:d.o}; });
+  cmd.forEach(d => { const p = ieDoorSpot(d.e, d.o, X), it = ieMk(kC, p.e, p.s, 1.10, {lt:ltC}); items.push(it); cmdIt.push({it, d, e:p.e, s:p.s}); ieUse(X, p.e, p.s-0.2, p.s+0.2); if (!at) at = {e:p.e, s:p.s, o:p.e===d.e ? d.o : null}; });      // 2.70: il ripiego puo' stare sul lato accanto
   if (!at) { const e = ieLongest(X), s = ieSpotNear(X, e, 0.5, 1, 0.06); at = {e, s:s==null ? e.L/2 : s}; items.push(ieMk('C', e, at.s, 1.10, {lt:ltC})); ieUse(X, e, at.s-0.2, at.s+0.2); }
   if (pr > 0 && t!=='bagno') {                           // presa vicino alla porta, accanto al comando dal lato lontano dalla porta (Guida p.48);
     const dir = at.o ? Math.sign(at.s - at.o.s) || 1 : 1;  // dal lato della lettera del comando va oltre la lettera: in pianta non si sovrappongono
@@ -14994,9 +15170,9 @@ function ieRoomPropose(X, U) {
     if (!D) { const p = ieDocciaSpot(X, acc); if (p) { D = ieMk('doccia', p.e, p.s, null, {w:0.80, d:0.80}); items.push(D); ieUse(X, p.e, p.s-0.45, p.s+0.45); } }
     const bad = (e, s) => !!D && ieInZona(D, {x:e.A.x + e.ux*s + e.nx*0.02, y:e.A.y + e.uy*s + e.ny*0.02});
     cmdIt.forEach(c => {                                 // comando mai nella zona 2: dall'altro lato della porta, altrimenti avviso
-      const e = c.d.e; if (!bad(e, c.s)) return;
-      const alt = ieDoorSides(c.d.o).find(s => s!==c.s && ieDoorOk(e, c.d.o, s) && !bad(e, s));
-      if (alt===undefined) { X.warn.push(am.name+': il comando della porta '+ieOpName(c.d.o)+' cade nella zona 2 della doccia da tutti e due i lati: spostalo a mano.'); return; }
+      const e = c.e; if (!bad(e, c.s)) return;                                                     // 2.70: lato del comando (anche quello accanto)
+      const alt = e===c.d.e ? ieDoorSides(c.d.o).find(s => s!==c.s && ieDoorOk(e, c.d.o, s) && !bad(e, s)) : undefined;
+      if (alt===undefined) { X.warn.push(am.name+': il comando della porta '+ieOpName(c.d.o)+' cade nella zona 2 della doccia da tutti e due i lati: spostalo a mano.'); X.zw.add(c.it); return; }      // 2.70: gia' avvisato (ieZoneNew non lo ripete)
       Object.assign(c.it, {x:ieR4(e.A.x + e.ux*alt), y:ieR4(e.A.y + e.uy*alt)});
       const u = X.used.get(e) || [], k = u.findIndex(([p, q]) => p===c.s-0.2 && q===c.s+0.2); if (k >= 0) u[k] = [alt-0.2, alt+0.2];
       c.s = alt;
@@ -15057,7 +15233,7 @@ function ieUnit(xs) {
   if (!ent) { const X = inner.find(q => q.tipo==='ingresso') || inner.slice().sort((p, q) => ambNet(q.am) - ambNet(p.am))[0], d = ieAccess(X, ieDoors(X)); if (d) ent = {X, d}; }
   const fatti = [];
   if (ent) {
-    const {X, d} = ent, s0 = ieDoorSpot(d.e, d.o), dir = Math.sign(s0 - d.o.s) || 1;
+    const {X, d} = ent, s0 = ieDoorSpot(d.e, d.o).s, dir = Math.sign(s0 - d.o.s) || 1;      // 2.70: ieDoorSpot restituisce {e, s}
     const s1 = ieSpotNear(X, d.e, s0 + dir*0.30, dir, 0.08); if (s1!=null) { put(X, 'CT', d.e, s1, 1.50); fatti.push('videocitofono'); }
     const s2 = ieSpotNear(X, d.e, (s1==null ? s0 : s1) + dir*0.55, dir, 0.32); if (s2!=null) { put(X, 'Q', d.e, s2, IE_K.Q.z); fatti.push('quadro'); }
   }
@@ -15073,7 +15249,7 @@ function ieUnit(xs) {
   return 'Superficie interna '+num(A)+' m², livello 2. Almeno '+nC+' circuiti e 2 interruttori differenziali; SPD se il rischio di fulminazione (CRL) è sotto 1000, da verificare; '
     +nE+' lampade di emergenza ('+nEp+' sul disegno); '+nD+(nD===1 ? ' presa dati' : ' prese dati')+' ('+nDp+' sul disegno); videocitofono e campanello; almeno 2 funzioni tra sicurezza, comfort ed efficienza energetica; STOA e QDSA. '
     +(fatti.length ? fatti.join(' e ')+' accanto alla porta '+ieOpName(ent.d.o)+' ('+ent.X.am.name+'). ' : 'Ingresso dell\'unità non trovato: quadro e videocitofono da mettere a mano. ')
-    +'Il campanello va fuori dalla porta di ingresso: mettilo a mano.';
+    +'Il campanello va fuori dalla porta di ingresso: mettilo a mano con il tipo Campanello (tocca un simbolo, Modifica, Tipo).';      // 2.70: tipo nuovo
 }
 
 // ── COMANDI ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -15089,7 +15265,13 @@ function ieProposeRoom(am) {
   const U = ieU(oldL, [X]); U.keep.set(am, keep);
   ieRoomPropose(X, U);
   state.ieItems.push(...X.items, ...U.extra);
-  return {n:X.items.length + U.extra.length, w:X.warn};
+  return {n:X.items.length + U.extra.length, w:X.warn.concat(ieZoneNew(X.items.concat(U.extra), X.zw))};      // 2.70: controllo della zona 2 su tutti i simboli nuovi
+}
+// 2.70: simboli nuovi finiti nella zona 2 della doccia: un avviso per locale; skip = simboli gia' avvisati dalla proposta (una riga sola per simbolo)
+function ieZoneNew(items, skip) {
+  const m = new Map();
+  items.forEach(it => { if ((skip && skip.has(it)) || !ieZoneBad(it)) return; const a = ieAmbOf(it), n = a ? a.name : ''; m.set(n, (m.get(n) || 0) + 1); });
+  return [...m].map(([n, k]) => n+': '+k+(k===1 ? ' simbolo è' : ' simboli sono')+' nella zona 2 della doccia o della vasca, '+(k===1 ? 'spostalo' : 'spostali')+' fuori.');
 }
 // messaggio dopo una proposta: con avvisi resta in giallo
 function ieDone(msg, w) { commit(msg, true); if (w && w.length) setTip(msg+' Da sistemare: '+w.join(' '), 'warn'); }
@@ -15107,6 +15289,7 @@ function iePropAll() {
   const notes = []; byZ.forEach((xs, z) => { const r = ieUnit(xs); if (r) notes.push({type:'head', label:(zoneMulti() ? zoneName(z)+': ' : 'Unità: ')+r}); });
   let n = U.extra.length; XS.forEach(X => { n += X.items.length; state.ieItems.push(...X.items); }); state.ieItems.push(...U.extra);
   XS.forEach(X => X.warn.forEach(w => notes.push({type:'head', label:'Da sistemare: '+w})));
+  ieZoneNew(XS.flatMap(X => X.items).concat(U.extra), new Set(XS.flatMap(X => [...X.zw]))).forEach(w => notes.push({type:'head', label:'Da sistemare: '+w}));      // 2.70: zona 2 della doccia
   state.sel = null;
   commit('Impianto proposto: '+n+' simboli in '+XS.length+(XS.length===1 ? ' ambiente' : ' ambienti')+'. Trascina i simboli per correggerli, toccali per modificarli; Annulla torna a prima.', true);
   if (notes.length) askDialog('Impianto elettrico: dotazioni dell\'unità', notes, 'Bozza CEI 64-8 livello 2 da verificare: posizioni proposte dall\'app (doccia, lavabo, piano di lavoro, lavatrice, TV, porta di accesso) da controllare prima di esportare.', () => {});
@@ -15146,7 +15329,9 @@ function ieMenuAction(a) {
     else if (c.nx==null && c.cx!=null) c.cx = ieR4(+c.cx + 0.30);     // a soffitto: resta dentro il locale
     else { if (c.nx!=null) { c.x = ieR4(c.x - c.ny*0.30); c.y = ieR4(c.y + c.nx*0.30); } else c.x = ieR4(c.x + 0.30); ieFix(c); }
     state.ieItems.push(c); state.sel = {kind:'ie', idx:state.ieItems.length-1};
-    commit('Simbolo duplicato accanto: trascinalo dove serve.', true); return;
+    commit('Simbolo duplicato accanto: trascinalo dove serve.', true);
+    const w = state.ieItems.includes(c) ? ieWarnOf(c) : ''; if (w) setTip('Simbolo duplicato accanto. '+w, 'warn');      // 2.70: zona 2 e limiti di posa
+    return;
   }
   if (a==='redo') {
     const am = ieAmbOf(it); if (!am) { setTip('Il simbolo non è dentro un ambiente del Progetto.', 'warn'); return; }
@@ -15161,14 +15346,21 @@ function ieMenuAction(a) {
   if (data) fields.push({label:'Larghezza (cm)', id:'w', type:'number', value:String(Math.round((it.w || IE_K[it.k].w)*100))}, {label:'Profondità (cm)', id:'d', type:'number', value:String(Math.round((it.d || IE_K[it.k].d)*100))});
   askDialog('Modifica: '+IE_K[it.k].n, fields, data ? 'Le prese e le luci attorno non si spostano da sole: dopo, Rifai la proposta del locale.' : 'Stessa lettera = stesso comando: va accanto al comando e ai punti luce che accende.', v => {
     saveHistory();
+    const no = [];                                       // 2.70: valori fuori dai limiti di posa: non si salvano
     if (wall) {
       const zc = parseFloat(v.z), zOld = Math.round((it.z || 0)*100), nk = IE_K[v.k] ? v.k : it.k;
-      if (nk!==it.k) { it.k = nk; it.z = isFinite(zc) && Math.round(zc)!==zOld ? Math.max(0, zc/100) : (IE_K[nk].z ?? it.z); }
-      else if (isFinite(zc)) it.z = Math.max(0, zc/100);
+      let k2 = it.k, z2 = it.z;
+      if (nk!==it.k) { k2 = nk; z2 = isFinite(zc) && Math.round(zc)!==zOld ? Math.max(0, zc/100) : (IE_K[nk].z ?? it.z); }
+      else if (isFinite(zc)) z2 = Math.max(0, zc/100);
+      if (k2!==it.k && ieLimAt({k:k2}, ieAmbOf(it), it, {x:it.nx, y:it.ny}, null).side) { no.push('il tipo '+IE_K[k2].n+' qui non sta ad almeno 10 cm dallo spigolo della parete'); k2 = it.k; z2 = isFinite(zc) ? Math.max(0, zc/100) : it.z; }      // 2.70: parete unita, spigoli veri
+      if (IE_LIMK.has(k2) && z2!=null && z2 < IE_ZMIN - 1e-3 && Math.round(z2*100)!==zOld) { no.push('il fondo scatola sta ad almeno 30 cm da terra'); z2 = it.z; }
+      it.k = k2; if (z2!=null) it.z = z2;
     }
-    if ('lt' in v) { const l = String(v.lt).trim().toUpperCase().replace(/\s+/g, ' '); if (l && ['L', 'A', 'C'].includes(it.k)) it.lt = l; else delete it.lt; }
+    if ('lt' in v) { const l = String(v.lt).trim().toUpperCase().replace(/\s+/g, ' '); if (l && IE_LTK.has(it.k)) it.lt = l; else delete it.lt; }      // 2.70: anche deviatore, invertitore e pulsante
     if (data) { const w = parseFloat(v.w)/100, d = parseFloat(v.d)/100; if (w > 0.1) it.w = Math.round(w*100)/100; if (d > 0.1) it.d = Math.round(d*100)/100; }
     commit('Simbolo aggiornato.', true);
+    const wn = ieWarnOf(it);                             // 2.70: zona 2 della doccia e limiti di posa
+    if (no.length) setTip('Non salvato: '+no.join(', ')+'.'+(wn ? ' '+wn : ''), 'warn'); else if (wn) setTip('Simbolo aggiornato. '+wn, 'warn');
   });
 }
 // ═══════════════════════════════════════════════════════════
@@ -15645,7 +15837,7 @@ function cartiglioRows() {
   return [[m.oggetto || '', m.committente ? 'Committente: '+m.committente : '', true],
           [metaLine(), [m.tecnico ? 'Tecnico: '+m.tecnico : '', m.sopralluogo ? 'Sopralluogo del '+m.sopralluogo : ''].filter(Boolean).join(' - '), false]].filter(r => r[0] || r[1]);
 }
-function footMM() { const n = cartiglioRows().length; return 18 + (n ? 4 + 5*n : 0); }
+function footMM() { const n = cartiglioRows().length; return 18 + (n ? 4 + 5*n : 0) + ieLegMM(); }      // 2.70: piu' la legenda dell'impianto elettrico (tra cartiglio e scala)
 function drawCartiglio(Wl, Hl) {
   const rows = cartiglioRows(); if (!rows.length) return;
   const pm = 96/25.4, x0 = 10*pm, x1 = Wl - 10*pm, y = Hl - footMM()*pm;
@@ -15844,13 +16036,17 @@ function validateAllGo(list) {
 
 function toggleLegend() {
   const b = $id('leg-box'), open = b.style.display!=='block';
-  if (open) b.innerHTML = Object.keys(WALL_STYLE).map(k => '<div><i style="border-top-color:'+COL_SCREEN[WALL_STYLE[k].col]+(k==='nd' ? ';border-top-style:dashed' : '')+'"></i>'+WALL_STYLE[k].name+'</div>').join('')+
+  if (open) b.innerHTML = legHtml();
+  b.style.display = open ? 'block' : 'none';
+}
+function legHtml() {                                     // 2.70: contenuto della legenda (riscritto anche da ieLegSync), con la sezione dell'impianto elettrico
+  return Object.keys(WALL_STYLE).map(k => '<div><i style="border-top-color:'+COL_SCREEN[WALL_STYLE[k].col]+(k==='nd' ? ';border-top-style:dashed' : '')+'"></i>'+WALL_STYLE[k].name+'</div>').join('')+
     (prog() ? '<div><i style="border-top-color:'+FASE_COL.demo[0]+'"></i>Demolizione</div><div><i style="border-top-color:'+FASE_COL.nuovo[0]+'"></i>Costruzione</div>' : '')+
     '<div style="color:#aaa;margin-top:6px">Con un ambiente selezionato:</div>'+
     '<div><i style="border-top-color:'+AH_COL.comp+'"></i>Pareti del contorno</div>'+
     '<div><i style="border-top-color:'+AH_COL.conf+';border-top-style:dashed"></i>Lato in comune con un altro ambiente</div>'+
-    '<div><i style="border-top-color:'+AH_COL.cont+';border-top-style:dotted"></i>Muro dentro l\'ambiente</div>';
-  b.style.display = open ? 'block' : 'none';
+    '<div><i style="border-top-color:'+AH_COL.cont+';border-top-style:dotted"></i>Muro dentro l\'ambiente</div>'+
+    ieLegHtml();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -15997,8 +16193,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.69';
-const APP_NOTE = ["Menu dell'ambiente: la voce \"Impianto elettrico\" non compare più nello Stato di fatto né a modulo spento; compare solo a modulo attivo nel Progetto. Correzione: \"Proponi impianto\" e \"Dati per l'impianto\" ora rispondono solo dove sono attive.", "Se una di queste voci viene comunque toccata fuori dal Progetto o a modulo spento, l'app mostra un avviso invece di non rispondere."];
+const APP_VERSION = '2.70';
+const APP_NOTE = ["Impianto elettrico: le scritte dei simboli restano sempre dritte a video, in stampa e nel DXF (nel DXF la presa Schuko capovolta diventa un blocco senza testo più la scritta a parte).", "In pianta è tolto il disegno della zona 2 della doccia (resta nei prospetti); resta l'avviso, che scatta in tutti i modi di posa.", "Legenda dei simboli presenti nel disegno: a video si apre all'accensione del modulo e si richiude allo spegnimento; compare anche nel piede della tavola. Simboli in pianta al 60%; nel DXF alla scala del template.", "Il nome dell'ambiente prevale sulla destinazione d'uso; rinominando l'ambiente, la destinazione d'uso automatica segue il nome (una scelta fatta a mano resta).", "Limiti di posa: fondo scatola ad almeno 30 cm da terra, lato del frutto ad almeno 10 cm dagli spigoli veri della parete. Il trascinamento si ferma al limite, Modifica rifiuta i valori fuori limite, i simboli già posati fuori limite danno solo un avviso.", "Nuovi tipi di simbolo: deviatore, invertitore, pulsante, campanello, presa 10 A e presa 16 A; la presa bivalente mostra la scritta 10/16; nei corridoi i comandi alle due porte diventano deviatori.", "Correzioni: il comando della porta non finisce più dentro il vano; il campanello messo a mano resta quando si rifà la proposta; un solo avviso per simbolo in zona 2; nel PDF del confronto la legenda non taglia più il disegno."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
