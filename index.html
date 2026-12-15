@@ -9464,28 +9464,24 @@ function dxfWriter(layers, styles) {                // 2.67: layers [nome, color
   return W;
 }
 
-// prima del DXF si scelgono cosa esportare (2.67: pianta, prospetti o entrambi) e le quote (come per PDF e JPG); la Vista non cambia
-let _dxfCosa = 'pianta';
+// prima del DXF si scelgono le quote (come per PDF e JPG) e la zona; la Vista non cambia. 2.72: un solo file con tutto, pianta e prospetti
+// di tutti gli ambienti (anche dal pulsante DXF della finestra Prospetti)
 function exportDXF(ok) {
   hideAllMenus();
   if (!drawingBounds()) { setTip('Niente da esportare.'); return; }
   if (!ok && numGapAsk(() => exportDXF(true))) return;                    // 2.67: salti di numerazione
-  const cosa = {label:'Cosa esportare', id:'cosa', type:'select', value:_dxfCosa, options:[{value:'pianta', label:'Pianta'}, {value:'prosp', label:'Prospetti delle pareti'}, {value:'tutto', label:'Pianta e prospetti'}]};
-  askDialog('Esporta DXF', [cosa].concat(quoteFields(), zoneField()), 'Scegli cosa esportare e le quote da mettere nel DXF. Vale solo per questa esportazione: la Vista resta com\'è.', v => {
-    _dxfCosa = v.cosa || 'pianta';
+  askDialog('Esporta DXF', quoteFields().concat(zoneField()), 'Un solo file con la pianta, i prospetti di tutti gli ambienti e, sotto, le tabelle e l\'abaco dei serramenti (layer TAB). Scegli le quote da mettere nel DXF: vale solo per questa esportazione, la Vista resta com\'è.', v => {
     const old = XQ; XQ = quoteRead(v);
-    try { withZone(zoneRead(v), () => exportDXFRun(_dxfCosa)); } finally { XQ = old; }      // 2.64: tutto o una zona
-  }, () => draw());
+    try { withZone(zoneRead(v), exportDXFRun); } finally { XQ = old; }      // 2.64: tutto o una zona
+  }, () => { draw(); if (_prospAm) prospViewDraw(); });      // 2.72: annullato dopo "Sistemo i numeri": i prospetti aperti si rifanno
 }
-function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'prosp' | 'tutto'
+function exportDXFRun() {                          // 2.72: sempre tutto: pianta e, a destra, i prospetti
   refreshGW();
-  const pianta = cosa!=='prosp', prosp = cosa==='prosp' || cosa==='tutto';
-  const PAMB = prosp ? state.ambienti.filter(a => live(a) && prospOk(a)) : [];
-  if (prosp && !PAMB.length && !pianta) { setTip('Nessun ambiente con pareti, muri e altezza da mettere nei prospetti.', 'warn'); return; }
+  const PAMB = state.ambienti.filter(a => live(a) && prospOk(a));
   // layer: [nome, colore]; colore negativo = spento all'apertura (QUOTE_CORTE: quote che non stanno nel loro muro)
   const LAYERS = [['MURI',5],['MURI_EST',6],['MURI_COM',3],['MURI_NONRISC',30],['MURI_ND',200],['MURI_GRAFICI',8],['QUOTE',2],['QUOTE_CORTE',-2],['SERRAMENTI',5],
                   ['PORTE',4],['VARCHI',4],['AMBIENTI',4],['AMBIENTI_TESTO',7],['VOLTE',5],['ARCHI',6],['PILASTRI',8],['SCALE',6],['SCALE_TESTO',8],['QUOTE_SPESSORI',3],['QUOTE_SERRAMENTI',2],['QUOTE_AMBIENTI',3],['ETICHETTE',1],['MATITA',30],['DEMOLIZIONI',2],['COSTRUZIONI',1],
-                  ['RIBASSI',8],['NUMERI_PUNTI',1]].concat(PAMB.length ? PROSP_LAYERS : [], ieShow() ? [[IE_LAYER,1]] : []);      // 2.67: travi e controsoffitti, numeri dei punti d'angolo; layer del template per i prospetti
+                  ['RIBASSI',8],['NUMERI_PUNTI',1]].concat(PAMB.length ? PROSP_LAYERS : [], ieShow() ? [[IE_LAYER,1]] : [], ieShow() && PAMB.length ? [[PROSP_QLAYER,1]] : []);      // 2.67: travi e controsoffitti, numeri dei punti d'angolo; layer del template per i prospetti; 2.72: quote dell'impianto nei prospetti
   const D = dxfWriter(LAYERS, PAMB.length ? PROSP_STYLES : []), {line, poly, mtext, rect, dot} = D;
   const CW = 0.7;                                   // larghezza media di un carattere in altezze di testo (stima degli ingombri, larga: i CAD sostituiscono il carattere)
   const readable = (ux, uy) => (ux < -1e-9 || (Math.abs(ux) < 1e-9 && uy < 0)) ? {x:-ux, y:-uy} : {x:ux, y:uy};   // testo lungo il muro, mai capovolto
@@ -9523,7 +9519,7 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     });
     TX.forEach(t => mtext(t.layer, t.x, t.y, t.h, t.lines, t.o));
   };
-  if (pianta) state.segments.forEach((s,i) => {      // 2.67: if (pianta) = solo se si esporta la pianta
+  state.segments.forEach((s,i) => {
     const A=state.points[s.a], B=state.points[s.b]; if(!A||!B||hid(s)) return;
     segPieces(i, cuts).forEach(([t0,t1]) => line(lay(s, wallLayer(s)), A.x+(B.x-A.x)*t0, A.y+(B.y-A.y)*t0, A.x+(B.x-A.x)*t1, A.y+(B.y-A.y)*t1));
     if (s.layer==='MURI_EST') return;               // i muri esterni non portano quota
@@ -9538,17 +9534,17 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
       txt(3, 'QUOTE_SPESSORI', e.x+s.thN.x*0.09, e.y+s.thN.y*0.09, 0.07, Math.round(s.thick*100)+' cm', {}, around([0,1,-1,2,-2], [0.1,-0.1]));
     }
   });
-  if (pianta) cuts.jambs.forEach(j => { const s = state.segments[j.si]; line(s ? lay(s, wallLayer(s)) : 'MURI', j.a.x, j.a.y, j.b.x, j.b.y); });
+  cuts.jambs.forEach(j => { const s = state.segments[j.si]; line(s ? lay(s, wallLayer(s)) : 'MURI', j.a.x, j.a.y, j.b.x, j.b.y); });
 
   // ambienti: poligono e un'etichetta MTEXT a piu' righe (senza cornice), alta al massimo 10 cm e ridotta
   // finche' sta nell'ingombro dell'ambiente
-  if (pianta) state.tratti.forEach(t => {
+  state.tratti.forEach(t => {
     const P = live(t) && trattoPts(t); if (!P) return;
     line('ARCHI', P[0].x, P[0].y, P[1].x, P[1].y, 'TRATTEGGIATA');
     const L = Math.hypot(P[1].x-P[0].x, P[1].y-P[0].y);                                  // 2.68: quote dell'arco lungo la linea ("stimata" dove serve)
     if (t.arco && Array.isArray(t.arco.z) && L > 1e-6) { const d = readable((P[1].x-P[0].x)/L, (P[1].y-P[0].y)/L); txt(3, 'ARCHI', (P[0].x+P[1].x)/2 - d.y*0.08, (P[0].y+P[1].y)/2 + d.x*0.08, 0.06, arcoTxt(t, 2), {dir:d}, around([0, 0.5, -0.5], [0.1, -0.1, 0.2, -0.2])); }
   });
-  if (pianta) state.ambienti.forEach(a => {
+  state.ambienti.forEach(a => {
     const pts = a.indices.map(i=>state.points[i]).filter(Boolean);
     if (pts.length<3 || !live(a)) return;
     poly('AMBIENTI', pts, true);
@@ -9585,7 +9581,7 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     G.polys.forEach(pl => poly('0', pl, true));
     G.arcs.forEach(a => D.arc('0', a.cx||0, a.cy||0, a.r, a.a0, a.a1, a.dash ? 'TRATTEGGIATA' : ''));
   });
-  if (pianta) state.openings.forEach(op => {
+  state.openings.forEach(op => {
     const s = state.segments[op.segIdx]; if(!s || hid(op)) return;
     const A=state.points[s.a], B=state.points[s.b]; if(!A||!B) return;
     const len = Math.hypot(B.x-A.x, B.y-A.y); if (len===0) return;
@@ -9616,7 +9612,7 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
   });
 
   // pilastri
-  if (pianta) state.pilastri.forEach(p => {
+  state.pilastri.forEach(p => {
     if (hid(p)) return;
     rect(lay(p, 'PILASTRI'), p.x, p.y-p.h, p.x+p.w, p.y);
     txt(0, 'PILASTRI', p.x+p.w/2, p.y-p.h/2, 0.07, p.label+(xqOn('pil', true) ? ' '+Math.round(p.w*100)+'x'+Math.round(p.h*100)+(+p.zi > 0 ? ' imp. '+zTxt(p.zi, p.zis, 2)+(+p.hc > 0 ? ' cap. '+zTxt(p.hc, false, 2) : '') : '') : ''));      // 2.68: quota d'imposta
@@ -9630,7 +9626,7 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     line('SCALE', b.x, b.y, b.x-ux*hs-uy*hs/2, b.y-uy*hs+ux*hs/2); line('SCALE', b.x, b.y, b.x-ux*hs+uy*hs/2, b.y-uy*hs-ux*hs/2);
   };
   const doneG = new Set(), SLV = stairLevels();
-  if (pianta) state.scale.forEach(c => {
+  state.scale.forEach(c => {
     if (hid(c)) return;
     const SG = stairGeom(c, SLV.get(c));                     // taglio a 1,50 m come a video: sopra il taglio tratteggiato, doppia linea obliqua
     SG.solid.concat(SG.cut).forEach(q => line('SCALE', q[0], q[1], q[2], q[3]));
@@ -9639,17 +9635,17 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     const ct = stairCenter(c);
     txt(0, 'SCALE_TESTO', ct.x, ct.y, 0.08, [c.label].concat(xqOn('scale', true) ? stairInfo(c).map(t => t.replace(/ {2,}/g,'  ')) : []));
   });
-  if (pianta) stairArrows().forEach(arrow);         // la stessa freccia che si vede a video: continua nelle scale composte
+  stairArrows().forEach(arrow);         // la stessa freccia che si vede a video: continua nelle scale composte
 
   // etichette e note dei punti (i nomi dei punti non si esportano, 2.67: tranne i numeri dei punti d'angolo delle pareti, layer NUMERI_PUNTI)
-  if (pianta) state.labels.forEach(l => !hid(l) && txt(0, 'ETICHETTE', l.x, l.y, 0.15, String(l.text).split('\n'), {att:7}));
-  if (pianta) state.points.forEach(p => {
+  state.labels.forEach(l => !hid(l) && txt(0, 'ETICHETTE', l.x, l.y, 0.15, String(l.text).split('\n'), {att:7}));
+  state.points.forEach(p => {
     if (zoneOut(p)) return;                         // 2.64: export di una zona
     if (p.note)  txt(0, 'ETICHETTE', p.x+0.06, p.y-0.14, 0.08, 'NOTA: '+p.note, {att:7});
     if (p.photo) txt(0, 'ETICHETTE', p.x+0.06, p.y-0.26, 0.08, '[FOTO]', {att:7});
   });
-  if (pianta) prospCorners().forEach(c => txt(4, 'NUMERI_PUNTI', c.x, c.y, 0.10, c.s, {att:5}, around([0,1,-1], [0.1,-0.1,0.2,-0.2])));      // 2.67: numero vicino all'angolo, sistemato dopo le quote (che non si spostano per lui)
-  if (pianta) (state.ribassi || []).forEach(r => {   // 2.67: travi, ribassamenti, bauletti, controsoffitti: stessa geometria del video (ribPlan), layer di fase nel Progetto
+  prospCorners().forEach(c => txt(4, 'NUMERI_PUNTI', c.x, c.y, 0.10, c.s, {att:5}, around([0,1,-1], [0.1,-0.1,0.2,-0.2])));      // 2.67: numero vicino all'angolo, sistemato dopo le quote (che non si spostano per lui)
+  (state.ribassi || []).forEach(r => {   // 2.67: travi, ribassamenti, bauletti, controsoffitti: stessa geometria del video (ribPlan), layer di fase nel Progetto
     const G = ribPlan(r); if (!G) return;
     const RL = lay(r, 'RIBASSI');
     G.H.forEach(([a, b]) => line(RL, a.x, a.y, b.x, b.y));
@@ -9657,18 +9653,93 @@ function exportDXFRun(cosa) {                      // 2.67: cosa = 'pianta' | 'p
     txt(1, RL, G.c.x, G.c.y, 0.08, G.txt, {}, around([0,1,-1], [0.12,-0.12,0.24,-0.24]));
   });
 
-  if (pianta) state.pencilLines.forEach(l => !hid(l) && poly('MATITA', l.pts, false));
-  if (pianta) ieDxf(D);                             // 2.67: impianto elettrico (stessa geometria del video, blocchi con i nomi del template)
+  state.pencilLines.forEach(l => !hid(l) && poly('MATITA', l.pts, false));
+  ieDxf(D);                             // 2.67: impianto elettrico (stessa geometria del video, blocchi con i nomi del template)
 
   resolveTexts();
-  if (PAMB.length) {                                 // 2.67: prospetti (stessa geometria della finestra Prospetti): a destra della pianta, o dall'origine se da soli
-    const b = pianta ? drawingBounds() : null;
-    prospDxf(D, prospPrims(PAMB, cuts).G, b ? b.maxX + 3 : 0, b ? b.maxY : 0);
+  const DB = drawingBounds(); let PB = null;
+  if (PAMB.length) {                                 // 2.67: prospetti (stessa geometria della finestra Prospetti): 3 m a destra dell'ingombro della pianta, verso il basso dal suo bordo alto
+    const PG = prospPrims(PAMB, cuts).G, px = DB ? DB.maxX + 3 : 0, py = DB ? DB.maxY : 0, q = prospBounds(PG);
+    prospDxf(D, PG, px, py); PB = {x1:q.x1 + px, y0:q.y0 + py};      // 2.72: ingombro dei prospetti, per mettere sotto le tabelle
   }
-  download(stamp()+'_rilievo'+(hasProject() ? (prog() ? '_progetto' : '_stato_di_fatto') : '')+zoneSfx()+(cosa==='prosp' ? '_prospetti' : cosa==='tutto' ? '_pianta_prospetti' : '')+'.dxf', D.finish(), 'application/dxf');      // 2.64: zoneSfx = nome della zona esportata
-  setTip(cosa==='prosp' ? 'DXF dei prospetti esportato: '+PAMB.length+(PAMB.length===1 ? ' ambiente' : ' ambienti')+', layer e stili di testo del template.'
-    : 'DXF esportato (R2000, unità metri, testi MTEXT). Layer separati per muri, quote, serramenti, pilastri, scale, ambienti; le tabelle non si esportano nel DXF (restano in PDF, JPG e CSV); le quote che non stanno nel muro sono nel layer QUOTE_CORTE, spento.'
-      +(cosa==='tutto' ? (PAMB.length ? ' Prospetti a destra della pianta.' : ' Nessun ambiente con pareti, muri e altezza: prospetti non esportati.') : ''));
+  // 2.72: tabelle e abaco sotto pianta e prospetti, a sinistra come la pianta, staccati di almeno 10 m (o un quarto dell'ingombro)
+  const tx0 = DB ? DB.minX : 0, tyb = Math.min(DB ? DB.minY : 0, PB ? PB.y0 : Infinity), text = Math.max((PB ? PB.x1 : DB ? DB.maxX : 0) - tx0, (DB ? DB.maxY : 0) - tyb);
+  const NT = dxfTables(D, LAYERS, tx0, tyb - Math.max(10, text*0.25));
+  download(stamp()+'_rilievo'+(hasProject() ? (prog() ? '_progetto' : '_stato_di_fatto') : '')+zoneSfx()+'.dxf', D.finish(), 'application/dxf');      // 2.64: zoneSfx = nome della zona esportata; 2.72: un solo file con tutto
+  const t = 'DXF esportato (R2000, unità metri, testi MTEXT). Layer separati per muri, quote, serramenti, pilastri, scale, ambienti; le quote che non stanno nel muro sono nel layer QUOTE_CORTE, spento.'
+    +(PAMB.length ? ' Prospetti di '+PAMB.length+(PAMB.length===1 ? ' ambiente' : ' ambienti')+' a destra della pianta.' : ' Nessun ambiente con pareti, muri e altezza: niente prospetti.')
+    +(NT ? ' Sotto, '+NT+(NT===1 ? ' tabella' : ' tabelle')+' sui layer "TAB - ...".' : '');      // 2.72: tabelle e abaco nel DXF
+  setTip(t); prospMsg(t);                            // 2.72: anche nella barra della finestra Prospetti, se l'export parte da li'
+  if (_prospAm) prospViewDraw();                     // 2.72: numeri dei punti sistemati prima dell'export: i prospetti aperti si rifanno
+}
+// 2.72: tabelle e abaco dei serramenti nel DXF, dall'angolo (x0, y) verso il basso, una sotto l'altra. Stesse tabelle e stessi dati
+// dell'export delle tabelle (TABLES, tableView come in pagina, con un progetto le due viste come in bothTables, per zona con zoneEach):
+// griglia di linee e testi MTEXT in Calibri, layer "TAB - <tabella>", titolo sopra e note sotto. Abaco: abacoCell disegnata con
+// dxfCanvas (disegni al vero, in metri), layer "TAB - Abaco serramenti". LY = layer del file (si aggiungono prima di finish). Restituisce quante tabelle
+function dxfTables(D, LY, x0, y) {
+  const th = 0.25, tt = 0.35, tn = 0.18, CWF = 0.6, pad = 0.12, rh = th*1.8, isNum = s => /^-?[\d.,]+%?( \(\d+\))?$/.test(s);
+  const lay = n => { const nm = 'TAB - '+n; if (!LY.some(l => l[0]===nm)) LY.push([nm, 7]); return nm; };
+  let nt = 0;
+  const one = (t, title) => {
+    const d = t.data(); if (!d) return;
+    const tv = tableView(d, true), n = tv.head.length; if (!n) return;
+    const ly = lay(t.title), rows = [tv.head].concat(tv.rows), K = ['h'].concat(tv.kinds);
+    const W = tv.head.map((h, j) => Math.max(...rows.map((r, i) => K[i]==='g' ? 0 : String(r[j]).length))*th*CWF + 2*pad), tw = W.reduce((a, b) => a + b, 0);      // colonne larghe quanto il testo piu' lungo
+    D.mtext(ly, x0, y, tt, title, {att:7}); y -= tt*0.6;
+    rows.forEach((r, i) => {
+      const yt = y - i*rh, yb = yt - rh, ym = (yt + yb)/2;
+      D.line(ly, x0, yt, x0 + tw, yt);
+      if (K[i]==='g') { D.line(ly, x0, yt, x0, yb); D.line(ly, x0 + tw, yt, x0 + tw, yb); if (r[0]) D.mtext(ly, x0 + pad, ym, th, r[0], {att:4}); return; }      // titolo di un blocco: tutta la riga
+      let x = x0; D.line(ly, x, yt, x, yb);
+      r.forEach((s, j) => { const v = String(s), num = i > 0 && isNum(v); if (v) D.mtext(ly, num ? x + W[j] - pad : x + pad, ym, th, v, {att:num ? 6 : 4}); x += W[j]; D.line(ly, x, yt, x, yb); });      // numeri a destra
+    });
+    y -= rows.length*rh; D.line(ly, x0, y, x0 + tw, y);
+    (TABLE_NOTES[t.id] || []).forEach(s => { y -= tn*1.8; D.mtext(ly, x0, y, tn, s, {att:7}); });
+    y -= 2; nt++;
+  };
+  const ids = TABLES.filter(t => t.data()).map(t => t.id);      // 2.72: TUTTE quelle che il rilievo ha, anche Misure validate (spenta di partenza nella finestra Esporta tabelle): nel DXF c'e' tutto, poi si decide in CAD
+  (hasProject() ? tableGroups(ids) : [{v:state.view, ids}]).forEach(g => withViewGeom(g.v, () => zoneEach(g.ids, l => TABLES.filter(t => l.includes(t.id)).forEach(t => one(t, zonePre()+(g.titleFn || tableTitle)(t))))));
+  withViewGeom(hasProject() ? 'prog' : state.view, () => {      // abaco: come nella relazione, del Progetto se c'e'
+    const A = abacoLayout(); if (!A) return;
+    const ly = lay('Abaco serramenti'), cells = A.G.win.map(g => [g, false]).concat(A.G.door.map(g => [g, true])), cw = A.cw/A.s, ch = A.ch/A.s, per = 4;
+    D.mtext(ly, x0, y, tt, (hasProject() ? viewName() : 'Rilievo')+' - Abaco serramenti (disegni al vero, misure in metri: vano murario larghezza x altezza)', {att:7}); y -= tt*0.6;
+    cells.forEach(([g, door], k) => abacoCell(dxfCanvas(D, ly, A.s, x0 + (k % per)*cw, y - Math.floor(k/per)*ch), g, door, A.s, A.cw, A.ch));
+    y -= Math.ceil(cells.length/per)*ch + 2; nt++;
+  });
+  return nt;
+}
+// 2.72: contesto di disegno che scrive nel DXF quello che abacoCell disegna sul canvas (la stessa funzione, niente doppioni): linee,
+// contorni, cerchi e testi sul layer ly. Pixel del canvas (y verso il basso, k px al metro) -> metri del modello, angolo in alto a sinistra in (ox, oy).
+// I fondi colorati non entrano; i riempimenti neri (cerniere, maniglia) diventano contorni
+function dxfCanvas(D, ly, k, ox, oy) {
+  let m = [1, 0, 0, 1, 0, 0], path = [], cur = null, fpx = 10, fnt = '';
+  const st = [], P = (x, y) => ({x:ox + (m[0]*x + m[2]*y + m[4])/k, y:oy - (m[1]*x + m[3]*y + m[5])/k});
+  const dark = c => /^#0{3}(0{3})?$/.test(String(c));
+  const out = () => path.forEach(q => { if (q.c) D.circle(ly, q.c.x, q.c.y, q.r); else D.line(ly, q.a.x, q.a.y, q.b.x, q.b.y); });
+  const rect = (x, y, w, h) => { const C = [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)]; C.forEach((p, i) => { const q = C[(i+1)%4]; D.line(ly, p.x, p.y, q.x, q.y); }); };
+  return {
+    lineWidth:1, lineJoin:'miter', strokeStyle:'#000', fillStyle:'#000', textAlign:'start', textBaseline:'alphabetic',
+    set font(f) { fnt = f; const r = /([\d.]+)px/.exec(f); if (r) fpx = +r[1]; }, get font() { return fnt; },
+    save() { st.push({m:m.slice(), fpx, fnt, ta:this.textAlign, tb:this.textBaseline, fs:this.fillStyle}); },
+    restore() { const s = st.pop(); if (!s) return; m = s.m; fpx = s.fpx; fnt = s.fnt; this.textAlign = s.ta; this.textBaseline = s.tb; this.fillStyle = s.fs; },
+    translate(x, y) { m[4] += m[0]*x + m[2]*y; m[5] += m[1]*x + m[3]*y; },
+    rotate(a) { const c = Math.cos(a), s = Math.sin(a), [a0, b0, c0, d0] = m; m[0] = a0*c + c0*s; m[1] = b0*c + d0*s; m[2] = c0*c - a0*s; m[3] = d0*c - b0*s; },
+    beginPath() { path = []; cur = null; },
+    moveTo(x, y) { cur = P(x, y); },
+    lineTo(x, y) { const p = P(x, y); if (cur) path.push({a:cur, b:p}); cur = p; },
+    arc(x, y, r) { path.push({c:P(x, y), r:r*Math.hypot(m[0], m[1])/k}); },      // abacoCell usa solo cerchi interi
+    stroke() { out(); },
+    fill() { if (dark(this.fillStyle)) out(); },
+    strokeRect(x, y, w, h) { rect(x, y, w, h); },
+    fillRect(x, y, w, h) { if (dark(this.fillStyle)) rect(x, y, w, h); },
+    measureText(s) { return {width:String(s).length*fpx*0.5}; },
+    fillText(s, x, y) {
+      s = String(s); if (!s) return;
+      const p = P(x, y), ta = this.textAlign, tb = this.textBaseline, sc = Math.hypot(m[0], m[1]) || 1;
+      const col = ta==='right' || ta==='end' ? 3 : ta==='center' ? 2 : 1, row = tb==='top' || tb==='hanging' ? 1 : tb==='middle' ? 2 : 3;
+      D.mtext(ly, p.x, p.y, fpx*0.7*sc/k, s, {att:(row - 1)*3 + col, dir:{x:m[0]/sc, y:-m[1]/sc}});      // y del canvas ribaltata
+    },
+  };
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -10396,14 +10467,19 @@ function abacoCell(c, g, door, s, cw, ch) {
   if (h0 > 0) abacoDim(c, xd, y0 + H*s, xd, y0 + h, m2(h0));
 }
 // celle del disegno (una tela per gruppo), con la scala comune piu' grande tra 1:20, 1:25, 1:50, 1:100 in cui entrano tutti
-function abacoItems() {
+// 2.72: gruppi, scala e misure delle celle (anche per il DXF, dxfTables)
+function abacoLayout() {
   const G = abacoGroups(), all = G.win.concat(G.door); if (!all.length) return null;
   const M = Math.round(12*ABK), pw = Math.round(210*ABK), ph = Math.round(297*ABK), top = M + Math.round(16*ABK);
   const cw = Math.floor((pw - 2*M)/2), ch = Math.floor((ph - top - M)/3), A = abacoArea(cw, ch);
   const ext = g => ({w:+g.op.width, h:opHb(g.op) + (g.op.type==='F' ? Math.max(0, +g.op.h0 || 0) : 0)});
   let den = 200;
   for (const d of [20, 25, 50, 100]) { const s = 1000/d*ABK; if (all.every(g => { const e = ext(g); return e.w*s <= A.aw && e.h*s <= A.ah; })) { den = d; break; } }
-  const s = 1000/den*ABK;
+  return {G, den, M, pw, ph, top, cw, ch, s:1000/den*ABK};
+}
+function abacoItems() {
+  const L = abacoLayout(); if (!L) return null;
+  const {G, den, M, pw, ph, top, cw, ch, s} = L;
   const mk = (g, door) => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cw, ch); abacoCell(c, g, door, s, cw, ch); return {cv, door, g}; };
   return {den, M, pw, ph, top, cw, ch, win:G.win.map(g => mk(g, false)), door:G.door.map(g => mk(g, true))};
 }
@@ -10616,7 +10692,8 @@ function exportTablesMenu(mode, ok) {
 // ═══════════════════════════════════════════════════════════
 //  PROSPETTI PER PARETE (2.67): le pareti dell'ambiente viste dall'interno, in senso orario, alte quanto l'ambiente
 //  (volte col profilo vero, 2.68: campate e varchi ad arco), con serramenti, varchi, fascia "in vista" 0,40 sopra finestre e porte-finestre, travi e
-//  controsoffitti tratteggiati con la quota. Una sola geometria (prospPrims, in metri) per la finestra Prospetti e il DXF.
+//  controsoffitti tratteggiati con la quota. Una sola geometria (prospPrims, in metri) per la finestra Prospetti e il DXF (2.72: e per
+//  PDF e JPG dell'ambiente, prospExport, con prospWallPrims; quote dei simboli dell'impianto: prospIeQuotes, misure scritte: prospIeAsk).
 //  Parete = numeri dei due punti d'angolo estremi senza "P" ("Parete 12-15"); i punti intermedi allineati non contano;
 //  la stessa parete vista dall'ambiente accanto si chiama al contrario ("15-12"). Una parete senza muro vero (confine
 //  virtuale con un altro ambiente, es. cucina aperta sul soggiorno) ha il suo nome ma nessun prospetto (prospVirt).
@@ -10634,7 +10711,9 @@ const RIB_TIPI = {controsoffitto:'Controsoffitto', ribassamento:'Ribassamento', 
 // layer e stili di testo del template degli schemi (nomi, colori e spessori uguali: incollando nel template prendono i suoi)
 const PROSP_LAYERS = [['Linea di terra',38,40],['finestre',5,9],['porte',4,5],['in vista',102,9],['retini',250,9],['a.testo',7]];
 const PROSP_STYLES = [['Cartiglio_50','swissel.ttf',0.125],['Cantiere_0.1','swissl.ttf',0.1],['100 NOTE','swissel.ttf',0.2]];
-const PROSP_COL = {'0':'#000', 'Linea di terra':'#000', finestre:'#1f4fbf', porte:'#0a6f7d', 'in vista':'#5a7a1a', retini:'#8a8a8a', 'a.testo':'#000'};
+const PROSP_QLAYER = 'IE - quote';                // 2.72: layer DXF delle quote dei simboli dell'impianto nei prospetti (rosso, come IE - elettrico)
+const PROSP_QROW = 1.8;                           // 2.72: passo delle righe delle quote sotto il pavimento, in altezze di testo
+const PROSP_COL = {'0':'#000', 'Linea di terra':'#000', finestre:'#1f4fbf', porte:'#0a6f7d', 'in vista':'#5a7a1a', retini:'#8a8a8a', 'a.testo':'#000', 'IE - quote':'#e00000'};      // 2.72: quote dell'impianto
 function prospNum(p) { return String(p && p.label || '?').replace(/^P\s*/i, ''); }
 function prospFmt(v) { return Number(v).toFixed(2).replace('.', ','); }
 
@@ -10806,49 +10885,128 @@ function prospCorners() {
 //    | {t:'IE', geo, dx, dy, i, A, B, s, H} (2.67: simbolo dell'impianto elettrico, geometria ieElevGeo spostata di dx, dy; i, A, B, s, H per trascinarlo)
 //    | {t:'F', pts, fill} (2.71: fondo colorato dei serramenti, solo canvas, sotto tutto il resto; il DXF lo salta). P.lw = spessore a video;
 //    T.fw, T.fh = posto in metri (a video il testo che non ci sta si salta), T.col = colore a video
+//    | {t:'QW', x, base, L, ob} (2.72: dati della parete per rifare le quote dell'impianto durante il trascinamento; non si disegna).
+//    Le quote dell'impianto (linee e testi sul layer PROSP_QLAYER) e i simboli della parete hanno qw = il suo QW
 // Ambienti uno sotto l'altro, due pareti per riga (come nel template), y verso l'alto con l'origine in alto a sinistra.
-function prospPrims(ams, cuts) {
-  cuts = cuts || wallCuts();
-  const G = [], Lw = (ly, x1, y1, x2, y2) => G.push({t:'L', ly, x1, y1, x2, y2}), Pl = (ly, pts, cl, lw) => G.push(lw ? {t:'P', ly, pts, cl:!!cl, lw} : {t:'P', ly, pts, cl:!!cl});      // 2.71: lw facoltativo
-  const Add = p => G.push(p);                                       // 2.71: primitive dei serramenti (fondi, testo con il posto)
-  const Tx = (ly, x, y, h, s, st, att) => G.push({t:'T', ly, x, y, h, s, st, att});
+// 2.72: th = altezza del testo delle quote dell'impianto in metri (0,10; a video e in stampa almeno 10 px)
+function prospPrims(ams, cuts, th) {
+  cuts = cuts || wallCuts(); th = th || 0.10;
+  const G = [], Tx = (ly, x, y, h, s, st, att) => G.push({t:'T', ly, x, y, h, s, st, att});
   let y = 0;
   ams.forEach(am => {
     const {W, OP} = prospWalls(am, cuts); if (!W.length) return;          // 2.67: i confini virtuali non diventano prospetti
-    const RB = (state.ribassi || []).map(r => { const F = liveV(r) ? ribFind(r) : null; return F && F.am===am ? {r, P:ribPoly(r, F)} : null; }).filter(o => o && o.P);
+    const RB = prospRB(am);
     Tx('a.testo', 0, y, 0.30, am.name+(hasProject() ? ' - '+viewName() : ''), '100 NOTE', 1);
     y -= 0.75;
     for (let k = 0; k < W.length; k += 2) {
       const row = W.slice(k, k+2).map((w, j) => ({w, ops:OP[k+j], prof:prospTop(am, w)}));
       const base = y - Math.max(...row.map(o => Math.max(...o.prof.map(p => p.z))));
-      let x = 0;
-      row.forEach(o => {
-        const {w, prof} = o, L = w.L;
-        Lw('Linea di terra', x, base, x+L, base);
-        Pl('0', [{x, y:base}].concat(prof.map(p => ({x:x+p.s, y:base+p.z})), [{x:x+L, y:base}]), false);
-        o.ops.forEach(q => prospOpPrims(q, x, base, prof, Lw, Pl, Add));      // 2.71: Add per fondi e scritta del sottofinestra
-        RB.forEach(({r, P}) => {                                       // travi e controsoffitti che toccano la parete: fascia tratteggiata dall'intradosso al soffitto
-          const sv = P.map(p => ({s:(p.x-w.A.x)*w.u.x + (p.y-w.A.y)*w.u.y, t:(p.x-w.A.x)*w.n.x + (p.y-w.A.y)*w.n.y})).filter(q => Math.abs(q.t) <= 0.05 && q.s >= -0.05 && q.s <= L+0.05);
-          if (sv.length < 2) return;
-          const a = Math.max(0, Math.min(...sv.map(q => q.s))), b = Math.min(L, Math.max(...sv.map(q => q.s))), z = +r.z;
-          if (b - a < 0.01) return;
-          const up = [{s:b, z:prospTopAt(prof, b)}].concat(prof.filter(p => p.s > a && p.s < b).reverse(), [{s:a, z:prospTopAt(prof, a)}]);
-          if (Math.max(...up.map(p => p.z)) <= z + 0.005) return;
-          const band = [{x:x+a, y:base+z}, {x:x+b, y:base+z}].concat(up.map(p => ({x:x+p.s, y:base+Math.max(z, p.z)})));
-          Pl('retini', band, true);
-          prospHatch(band, 0.10, Math.PI/4).forEach(([p, q]) => Lw('retini', p.x, p.y, q.x, q.y));
-          Tx('a.testo', x+(a+b)/2, base+z-0.09, 0.10, ribName(r), 'Cantiere_0.1', 5);
-        });
-        const H = Math.max(...prof.map(p => p.z));
-        ieWallItems(am, w.A, w.B).forEach(q => G.push({t:'IE', geo:q.geo, dx:x, dy:base, i:q.i, A:w.A, B:w.B, s:q.s, H}));      // 2.67: impianto elettrico (modulo attivo, Progetto)
-        Tx('0', x+L/2, base-0.25, 0.125, 'Parete '+w.name, 'Cartiglio_50', 5);
-        x += L + 1.0;
-      });
-      y = base - 0.8;
+      let x = 0, nr = 0;
+      row.forEach(o => { nr = Math.max(nr, prospWallPrims(G, am, o.w, o.ops, o.prof, RB, x, base, th)); x += o.w.L + 1.0; });
+      y = base - 0.8 - nr*th*PROSP_QROW;                                // 2.72: piu' le righe delle quote dell'impianto
     }
     y -= 0.7;
   });
   return {G};
+}
+// travi e controsoffitti dell'ambiente con la loro zona in pianta
+function prospRB(am) { return (state.ribassi || []).map(r => { const F = liveV(r) ? ribFind(r) : null; return F && F.am===am ? {r, P:ribPoly(r, F)} : null; }).filter(o => o && o.P); }
+// 2.72: una parete con l'angolo sinistro del pavimento in (x, base): primitive in G (finestra, DXF, PDF e JPG); restituisce le righe di quote sotto il pavimento
+function prospWallPrims(G, am, w, ops, prof, RB, x, base, th) {
+  const Lw = (ly, x1, y1, x2, y2) => G.push({t:'L', ly, x1, y1, x2, y2}), Pl = (ly, pts, cl, lw) => G.push(lw ? {t:'P', ly, pts, cl:!!cl, lw} : {t:'P', ly, pts, cl:!!cl});      // 2.71: lw facoltativo
+  const Add = p => G.push(p);                                       // 2.71: primitive dei serramenti (fondi, testo con il posto)
+  const Tx = (ly, x, y, h, s, st, att) => G.push({t:'T', ly, x, y, h, s, st, att});
+  const L = w.L;
+  Lw('Linea di terra', x, base, x+L, base);
+  Pl('0', [{x, y:base}].concat(prof.map(p => ({x:x+p.s, y:base+p.z})), [{x:x+L, y:base}]), false);
+  ops.forEach(q => prospOpPrims(q, x, base, prof, Lw, Pl, Add));        // 2.71: Add per fondi e scritta del sottofinestra
+  RB.forEach(({r, P}) => {                                         // travi e controsoffitti che toccano la parete: fascia tratteggiata dall'intradosso al soffitto
+    const sv = P.map(p => ({s:(p.x-w.A.x)*w.u.x + (p.y-w.A.y)*w.u.y, t:(p.x-w.A.x)*w.n.x + (p.y-w.A.y)*w.n.y})).filter(q => Math.abs(q.t) <= 0.05 && q.s >= -0.05 && q.s <= L+0.05);
+    if (sv.length < 2) return;
+    const a = Math.max(0, Math.min(...sv.map(q => q.s))), b = Math.min(L, Math.max(...sv.map(q => q.s))), z = +r.z;
+    if (b - a < 0.01) return;
+    const up = [{s:b, z:prospTopAt(prof, b)}].concat(prof.filter(p => p.s > a && p.s < b).reverse(), [{s:a, z:prospTopAt(prof, a)}]);
+    if (Math.max(...up.map(p => p.z)) <= z + 0.005) return;
+    const band = [{x:x+a, y:base+z}, {x:x+b, y:base+z}].concat(up.map(p => ({x:x+p.s, y:base+Math.max(z, p.z)})));
+    Pl('retini', band, true);
+    prospHatch(band, 0.10, Math.PI/4).forEach(([p, q]) => Lw('retini', p.x, p.y, q.x, q.y));
+    Tx('a.testo', x+(a+b)/2, base+z-0.09, 0.10, ribName(r), 'Cantiere_0.1', 5);
+  });
+  const H = Math.max(...prof.map(p => p.z));
+  const Q = {t:'QW', x, base, L, ob:ops.map(q => {                // 2.72: ingombri dei serramenti (con coprifilo e fascia in vista) che le quote non coprono
+    const op = q.op, ow = +op.width || 0, top = (op.type==='F' ? +(op.h0 ?? OPENING_DEF.F.h0) : 0) + (+opHb(op) || 0) + (op.type==='F' || op.type==='PF' ? PROSP_VISTA : 0.09);
+    return {x0:q.s - ow/2 - 0.09, y0:0, x1:q.s + ow/2 + 0.09, y1:top};
+  })};
+  G.push(Q);
+  const its = ieWallItems(am, w.A, w.B);
+  its.forEach(q => G.push({t:'IE', geo:q.geo, dx:x, dy:base, i:q.i, A:w.A, B:w.B, s:q.s, H, qw:Q}));      // 2.67: impianto elettrico (modulo attivo, Progetto)
+  const QQ = prospIeQuotes(Q, its, th); QQ.P.forEach(p => G.push(p));                                     // 2.72: quote dei simboli
+  const nr = its.some(o => o.it.z!=null && IE_WALLK.includes(o.it.k)) ? QQ.rows + 1 : 0;                 // 2.72: una riga di riserva per le quote rifatte durante il trascinamento
+  Tx('0', x+L/2, base-0.25-nr*th*PROSP_QROW, 0.125, 'Parete '+w.name, 'Cartiglio_50', 5);                // 2.72: sotto le righe delle quote
+  return nr;
+}
+// 2.72: quote dei simboli dell'impianto in un prospetto. Ogni simbolo a parete con la quota (tipi IE_WALLK, non gli ingombri doccia,
+// lavabo, piano, lavatrice): l'altezza del fondo scatola da terra, quota verticale accanto al simbolo (a sinistra, o a destra se a
+// sinistra non c'e' posto) con il testo dritto a lato; la distanza dal lato piu' vicino del frutto (ieBoxX, come il limite dei 10 cm)
+// allo spigolo piu' vicino della parete, su righe sotto il pavimento (le piu' corte vicine al pavimento, scalate se non stanno insieme).
+// Quote con i trattini a 45 gradi come abacoDim, misure in metri come le altre quote. Q = QW della parete; its = [{i, it, s, geo}];
+// th = altezza del testo (m). Restituisce {P: linee e testi sul layer PROSP_QLAYER con qw = Q, rows: righe usate sotto il pavimento}
+function prospIeQuotes(Q, its, th) {
+  const P = [], ly = PROSP_QLAYER, X = Q.x, Y = Q.base, tk = th*0.25, cw = th*0.6, m = th*0.1;
+  const Ln = (xa, ya, xb, yb) => P.push({t:'L', ly, x1:X+xa, y1:Y+ya, x2:X+xb, y2:Y+yb, qw:Q});
+  const Tk = (x, y) => Ln(x-tk, y-tk, x+tk, y+tk);
+  const Tt = (x, y, s, att) => P.push({t:'T', ly, x:X+x, y:Y+y, h:th, s, st:'Cantiere_0.1', att, qw:Q});
+  const box = (xa, ya, xb, yb) => ({x0:Math.min(xa, xb), y0:Math.min(ya, yb), x1:Math.max(xa, xb), y1:Math.max(ya, yb)});
+  const hit = (a, b, g) => a.x0 < b.x1 + g && b.x0 < a.x1 + g && a.y0 < b.y1 + g && b.y0 < a.y1 + g;
+  const tbox = (x, y, s, att) => {                                 // riquadro del testo (att come MTEXT: 1-3 in alto, 7-9 in basso; 1-4-7 a sinistra, 3-6-9 a destra)
+    const w = String(s).length*cw, l = att % 3===1 ? x : att % 3===0 ? x - w : x - w/2, b = att >= 7 ? y : att <= 3 ? y - th : y - th/2;
+    return {x0:l, y0:b, x1:l + w, y1:b + th};
+  };
+  const Q2 = its.filter(o => o.it && o.it.z!=null && IE_WALLK.includes(o.it.k)).sort((a, b) => a.s - b.s);
+  // altezze: non coprono simboli, serramenti e quote gia' messe, e restano dentro la parete
+  const ob = Q.ob.slice(); its.forEach(o => { const b = ieGeoBox(o.geo); if (b) ob.push(b); });
+  Q2.forEach(o => {
+    const z = +o.it.z; if (!(z >= 0.005)) return;
+    const b = ieGeoBox(o.geo) || {x0:o.s - IE_BOX/2, x1:o.s + IE_BOX/2}, f = ieBoxX(o.it), s = prospFmt(z), ylo = th*0.6, yhi = Math.max(ylo, z - th*0.6);
+    let best = null;
+    [-1, 1].forEach(sd => [z/2, z - th, th].forEach(yc => {
+      const xv = sd < 0 ? b.x0 - th*0.4 : b.x1 + th*0.4, att = sd < 0 ? 6 : 4, ty = Math.min(yhi, Math.max(ylo, yc));
+      const tb = tbox(xv + sd*th*0.3, ty, s, att), lb = box(xv, 0, xv, z);
+      const n = ob.filter(q => hit(tb, q, m) || hit(lb, q, 0)).length + (tb.x0 < 0 || tb.x1 > Q.L || xv <= 0 || xv >= Q.L ? 1 : 0);
+      if (!best || n < best.n) best = {n, sd, xv, att, ty, tb, lb};
+    }));
+    const {sd, xv, att, ty} = best;
+    Ln(xv, 0, xv, z); Tk(xv, 0); Tk(xv, z);
+    Ln(xv + sd*tk, z, o.s + (sd < 0 ? f.x0 : f.x1), z);                // richiamo dal fondo scatola alla quota
+    Tt(xv + sd*th*0.3, ty, s, att);
+    ob.push(best.tb, best.lb);
+  });
+  // distanze dagli spigoli: righe sotto il pavimento; una riga e' libera se linee, testi e richiami non si toccano
+  const D = [];
+  Q2.forEach(o => {
+    const f = ieBoxX(o.it), xl = o.s + f.x0, xr = o.s + f.x1, left = xl <= Q.L - xr, v = left ? xl : Q.L - xr;
+    if (v >= 0.005) D.push(left ? {a:0, b:xl, v, left} : {a:xr, b:Q.L, v, left});      // frutto sullo spigolo o oltre: niente quota
+  });
+  D.sort((p, q) => p.v - q.v);
+  const yr = r => -(th*2 + r*th*PROSP_QROW), done = [];
+  let rows = 0;
+  D.forEach(d => {
+    const s = prospFmt(d.v), w = s.length*cw, ins = w + th*0.4 <= d.b - d.a;
+    const tx = ins ? (d.a + d.b)/2 : d.left ? d.b + th*0.3 : d.a - th*0.3, att = ins ? 8 : d.left ? 7 : 9;
+    const at = r => { const y = yr(r); return {r, y, tb:tbox(tx, y + th*0.15, s, att), lb:box(d.a, y, d.b, y), eb:[box(d.a, -th*0.2, d.a, y - th*0.3), box(d.b, -th*0.2, d.b, y - th*0.3)]}; };
+    let c = null;
+    for (let r = 0; r <= done.length && !c; r++) {
+      const t = at(r);
+      if (done.every(p => !hit(t.tb, p.tb, m) && !p.eb.some(e => hit(t.tb, e, m)) && !t.eb.some(e => hit(e, p.tb, m))
+        && !(p.r===r && (hit(t.lb, p.lb, th*0.3) || hit(t.tb, p.lb, m) || hit(p.tb, t.lb, m))))) c = t;
+    }
+    if (!c) c = at(done.length);                                     // nessuna riga libera: una riga nuova in fondo
+    done.push(c); rows = Math.max(rows, c.r + 1);
+    Ln(d.a, c.y, d.b, c.y); Tk(d.a, c.y); Tk(d.b, c.y);
+    Ln(d.a, -th*0.2, d.a, c.y - th*0.3); Ln(d.b, -th*0.2, d.b, c.y - th*0.3);
+    Tt(tx, c.y + th*0.15, s, att);
+  });
+  return {P, rows};
 }
 // serramento nel prospetto, tagliato al profilo del soffitto, con la grafica dell'abaco dei serramenti (abacoCell, 2.71):
 // finestra e porta-finestra = bucatura (linea spessa) e specchiature di glassGrid, cioe' doppia linea con lo scarto del profilo del
@@ -10927,17 +11085,17 @@ function prospOpPrims(q, ox, oy, prof, Lw, Pl, Add) {
 function prospBounds(G) {
   const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}, add = (x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
   G.forEach(p => {
-    if (p.t==='IE' || p.t==='F') return;           // 2.67: i simboli dell'impianto stanno sulla parete: l'impaginazione non cambia quando si spostano; 2.71: i fondi stanno dentro i contorni
+    if (p.t==='IE' || p.t==='F' || p.t==='QW') return;      // 2.67: i simboli dell'impianto stanno sulla parete: l'impaginazione non cambia quando si spostano; 2.71: i fondi stanno dentro i contorni
     if (p.t==='L') { add(p.x1, p.y1); add(p.x2, p.y2); }
     else if (p.t==='P') p.pts.forEach(q => add(q.x, q.y));
-    else { const tw = String(p.s).length*p.h*0.6, x = p.att===1 ? p.x : p.x - tw/2; add(x, p.y - p.h); add(x + tw, p.y + (p.att===1 ? 0 : p.h)); }
+    else { const tw = String(p.s).length*p.h*0.6, x = p.att % 3===1 ? p.x : p.att % 3===0 ? p.x - tw : p.x - tw/2; add(x, p.y - p.h); add(x + tw, p.y + (p.att===1 ? 0 : p.h)); }      // 2.72: testi allineati a destra (quote)
   });
   return isFinite(b.x0) ? b : {x0:0, y0:-1, x1:1, y1:0};
 }
 // DXF: le stesse primitive, spostate di dx, dy
 function prospDxf(D, G, dx, dy) {
   G.forEach(p => {
-    if (p.t==='F') return;                         // 2.71: nel DXF solo le linee, niente fondi
+    if (p.t==='F' || p.t==='QW') return;           // 2.71: nel DXF solo le linee, niente fondi
     if (p.t==='L') D.line(p.ly, p.x1+dx, p.y1+dy, p.x2+dx, p.y2+dy);
     else if (p.t==='P') D.poly(p.ly, p.pts.map(q => ({x:q.x+dx, y:q.y+dy})), p.cl);
     else if (p.t==='IE') ieGeoDxf(D, p.geo, IE_LAYER, (x, y) => ({x:x+p.dx+dx, y:y+p.dy+dy}));      // 2.67: blocchi del template sul layer dell'impianto
@@ -10952,7 +11110,7 @@ function prospRender(c2, G, k, ox, oy) {
     c2.fillStyle = p.fill; c2.beginPath(); p.pts.forEach((q, j) => j ? c2.lineTo(X(q.x), Y(q.y)) : c2.moveTo(X(q.x), Y(q.y))); c2.closePath(); c2.fill();
   });
   G.forEach(p => {
-    if (p.t==='F') return;
+    if (p.t==='F' || p.t==='QW') return;
     c2.strokeStyle = c2.fillStyle = PROSP_COL[p.ly] || '#000'; c2.lineWidth = p.ly==='Linea di terra' ? 2 : (p.lw || 1);      // 2.71: lw = linea spessa
     if (p.t==='L') { c2.beginPath(); c2.moveTo(X(p.x1), Y(p.y1)); c2.lineTo(X(p.x2), Y(p.y2)); c2.stroke(); }
     else if (p.t==='P') { c2.beginPath(); p.pts.forEach((q, j) => j ? c2.lineTo(X(q.x), Y(q.y)) : c2.moveTo(X(q.x), Y(q.y))); if (p.cl) c2.closePath(); c2.stroke(); }
@@ -10962,7 +11120,7 @@ function prospRender(c2, G, k, ox, oy) {
       c2.font = fp.toFixed(1)+'px Calibri, Carlito, Arial, sans-serif';      // 2.67: sul telefono almeno 10 px
       if (p.fw && (c2.measureText(p.s).width > p.fw*k || fp > p.fh*k)) return;      // 2.71: scritta che a questa scala non ci sta: si salta
       if (p.col) c2.fillStyle = p.col;
-      c2.textAlign = p.att===1 || p.att===7 ? 'left' : 'center'; c2.textBaseline = p.att===1 ? 'top' : p.att===7 ? 'bottom' : 'middle';
+      c2.textAlign = p.att % 3===1 ? 'left' : p.att % 3===0 ? 'right' : 'center'; c2.textBaseline = p.att <= 3 ? 'top' : p.att >= 7 ? 'bottom' : 'middle';      // 2.72: tutti i punti di aggancio dell'MTEXT (quote)
       c2.fillText(p.s, X(p.x), Y(p.y));
     }
   });
@@ -10981,13 +11139,15 @@ function prospView(am) {
     const bs = 'min-height:44px;padding:6px 12px;font-size:14px;border-radius:6px;border:1px solid #556;background:#0f3460;color:#fff;cursor:pointer';
     ov = document.createElement('div'); ov.id = 'prosp-ov';
     ov.style.cssText = 'position:fixed;inset:0;z-index:250;background:#fff;display:none;flex-direction:column';
-    ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:6px 10px;background:#16213e;color:#eee;flex:none"><b id="prosp-tit" style="flex:1;font-size:14px"></b>'
+    ov.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 10px;background:#16213e;color:#eee;flex:none"><b id="prosp-tit" style="flex:1 1 220px;min-width:0;font-size:14px"></b>'      // 2.72: sul telefono i pulsanti vanno a capo, Chiudi resta sullo schermo
+      +'<button type="button" id="prosp-pdf" style="'+bs+'">PDF</button><button type="button" id="prosp-jpg" style="'+bs+'">JPG</button><button type="button" id="prosp-dxf" style="'+bs+'">DXF</button>'      // 2.72: prospetti dell'ambiente su A4; DXF = tutto il disegno (File > Esporta DXF)
       +'<button type="button" id="prosp-pp" style="'+bs+'">Parete di partenza</button><button type="button" id="prosp-x" style="'+bs+'">Chiudi</button></div>'
       +'<div id="prosp-msg" style="display:none;flex:none;padding:6px 10px;background:#2a2410;color:#ffe066;font-size:14px"></div>'
       +'<div id="prosp-box" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch"><canvas id="prosp-cv" style="display:block"></canvas></div>';
     document.body.appendChild(ov);
     $id('prosp-x').onclick = () => { prospIeUp(); ov.style.display = 'none'; _prospAm = null; _prospDrag = null; };      // 2.67: un trascinamento in corso si chiude (commit e salvataggio) prima
     $id('prosp-pp').onclick = prospStartAsk;
+    $id('prosp-pdf').onclick = () => prospExport('pdf'); $id('prosp-jpg').onclick = () => prospExport('jpg'); $id('prosp-dxf').onclick = () => exportDXF();      // 2.72
     prospIeEvents($id('prosp-cv'));                                   // 2.67: simboli dell'impianto trascinabili
     window.addEventListener('resize', () => { if (_prospAm) prospViewDraw(); });
     document.addEventListener('keydown', e => {                       // in cattura: prima delle scorciatoie del disegno
@@ -11005,21 +11165,28 @@ function prospMsg(t) { const m = $id('prosp-msg'); if (!m) return; m.textContent
 function prospViewDraw() {
   const am = _prospAm, cv = $id('prosp-cv'), box = $id('prosp-box'), ov = $id('prosp-ov'); if (!am || !cv) return;
   if (!state.ambienti.includes(am) || !live(am) || !prospOk(am)) { ov.style.display = 'none'; _prospAm = null; return; }
-  const cuts = wallCuts(), PW = prospWalls(am, cuts), G = prospPrims([am], cuts).G, b = prospBounds(G), pad = 12;
+  const cuts = wallCuts(), PW = prospWalls(am, cuts), pad = 12;
+  let G = prospPrims([am], cuts).G, b = prospBounds(G), th = 0.10;
   $id('prosp-tit').textContent = am.name+' ('+viewName()+'): '+PW.W.length+(PW.W.length===1 ? ' parete' : ' pareti')+' in senso orario dalla '+PW.W[0].name
     +(PW.virt.length ? '; senza muro, nessun prospetto: '+PW.virt.join(', ') : '');
   const k = Math.max(70, Math.min(160, Math.max(200, box.clientWidth - 2*pad) / Math.max(0.5, b.x1 - b.x0)));      // 2.67: almeno 70 px al metro (telefono), si scorre
+  if (10/k > th + 1e-6) { th = 10/k; G = prospPrims([am], cuts, th).G; b = prospBounds(G); }      // 2.72: quote dell'impianto con il testo di almeno 10 px, posto calcolato a quell'altezza
   const cw = (b.x1-b.x0)*k + 2*pad, ch = (b.y1-b.y0)*k + 2*pad, dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6/(cw*ch)));      // area del canvas entro i limiti del telefono
   cv.style.width = cw+'px'; cv.style.height = ch+'px'; cv.width = Math.round(cw*dpr); cv.height = Math.round(ch*dpr);
   const c2 = cv.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cw, ch);
   prospRender(c2, G, k, pad - b.x0*k, pad + b.y1*k);
-  _prospT = {k, ox:pad - b.x0*k, oy:pad + b.y1*k, IE:G.filter(p => p.t==='IE'), G, cw, ch, dpr};      // 2.67: per toccare i simboli dell'impianto; G e misure per il trascinamento
+  _prospT = {k, ox:pad - b.x0*k, oy:pad + b.y1*k, IE:G.filter(p => p.t==='IE'), G, cw, ch, dpr, th};      // 2.67: per toccare i simboli dell'impianto; G e misure per il trascinamento (2.72: th delle quote)
 }
 // 2.67: ridisegno durante il trascinamento: le primitive dell'ultimo disegno completo (niente wallCuts ne' prospPrims), il simbolo mosso al posto nuovo
+// 2.72: e le quote dell'impianto della sua parete rifatte con la posizione nuova (prospIeQuotes)
 function prospDragDraw() {
   const T = _prospT, d = _prospDrag, cv = $id('prosp-cv'), it = d && state.ieItems[d.i]; if (!T || !T.G || !cv || !it) return;
   const L = Math.hypot(d.B.x-d.A.x, d.B.y-d.A.y) || 1, s = ((it.x-d.A.x)*(d.B.x-d.A.x) + (it.y-d.A.y)*(d.B.y-d.A.y))/L;
-  const G = T.G.filter(p => !(p.t==='IE' && p.i===d.i)).concat([{t:'IE', geo:ieElevGeo(it, s), dx:d.dx, dy:d.dy, i:d.i, A:d.A, B:d.B, s, H:d.H}]);
+  let G = T.G.filter(p => !(p.t==='IE' && p.i===d.i)).concat([{t:'IE', geo:ieElevGeo(it, s), dx:d.dx, dy:d.dy, i:d.i, A:d.A, B:d.B, s, H:d.H, qw:d.qw}]);
+  if (d.qw) {                                       // 2.72: quote dal vivo
+    const its = G.filter(p => p.t==='IE' && p.qw===d.qw).map(p => ({i:p.i, it:state.ieItems[p.i], s:p.s, geo:p.geo}));
+    G = G.filter(p => p.qw!==d.qw || p.t==='IE').concat(prospIeQuotes(d.qw, its, T.th || 0.10).P);
+  }
   const c2 = cv.getContext('2d'); c2.setTransform(T.dpr, 0, 0, T.dpr, 0, 0); c2.fillStyle = '#fff'; c2.fillRect(0, 0, T.cw, T.ch);
   prospRender(c2, G, T.k, T.ox, T.oy);
 }
@@ -11043,31 +11210,152 @@ function prospIeEvents(cv) {
   cv.addEventListener('pointerdown', e => {
     const p0 = pos(e), q = prospIeHit(p0.x, p0.y), it = q && state.ieItems[q.p.i]; if (!it) return;
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    _prospDrag = {i:q.p.i, A:q.p.A, B:q.p.B, H:q.p.H, dx:q.p.dx, dy:q.p.dy, ds:q.mx - q.p.dx - q.p.s, dz:it.z==null ? null : q.my - q.p.dy - it.z, x0:e.clientX, y0:e.clientY, moved:false};
-    const w = ieWarnOf(it); prospMsg(ieName(it)+': trascinalo lungo la parete o in altezza.'+(w ? ' '+w : ''));      // 2.70: avviso se e' fuori regola
+    _prospDrag = {i:q.p.i, A:q.p.A, B:q.p.B, H:q.p.H, dx:q.p.dx, dy:q.p.dy, ds:q.mx - q.p.dx - q.p.s, dz:it.z==null ? null : q.my - q.p.dy - it.z, x0:e.clientX, y0:e.clientY, moved:false, qw:q.p.qw};      // 2.72: qw = parete, per le quote dal vivo
+    const w = ieWarnOf(it); prospMsg(ieName(it)+': trascinalo lungo la parete o in altezza'+(IE_DATA.has(it.k) ? '.' : ', oppure toccalo per scrivere le misure.')+(w ? ' '+w : ''));      // 2.70: avviso se e' fuori regola
   });
   cv.addEventListener('touchstart', e => { if (_prospDrag) e.preventDefault(); }, {passive:false});      // sul simbolo il dito non scorre il foglio
   cv.addEventListener('pointermove', e => {
     const d = _prospDrag; if (!d || !_prospT) return;
-    if (!d.moved && Math.hypot(e.clientX-d.x0, e.clientY-d.y0) < 4) return;
+    if (!d.moved && Math.hypot(e.clientX-d.x0, e.clientY-d.y0) < (COARSE ? 10 : 4)) return;      // 2.72: sul telefono un tocco non diventa uno spostamento
     if (!d.moved) { d.moved = true; saveHistory(); }
     const m = mxy(e), L = Math.hypot(d.B.x-d.A.x, d.B.y-d.A.y), s = Math.max(0, Math.min(L, Math.round((m.mx - d.dx - d.ds)*100)/100));
     const z = d.dz==null ? null : Math.max(0, Math.min(d.H, Math.round((m.my - d.dy - d.dz)*100)/100));
     const lm = ieSetWallPos(d.i, d.A, d.B, s, z);                     // 2.70: si ferma ai limiti di posa
     if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (_prospDrag===d) prospDragDraw(); });      // 2.67: un ridisegno per fotogramma, solo il simbolo cambia
     const it = state.ieItems[d.i], sa = it && L > 0 ? ((it.x-d.A.x)*(d.B.x-d.A.x) + (it.y-d.A.y)*(d.B.y-d.A.y))/L : s;      // 2.70: posizione dopo il limite
-    if (it) prospMsg(IE_K[it.k].n+': '+num(sa)+' m da '+prospNum(d.A)+', '+num(L-sa)+' m da '+prospNum(d.B)+(it.z!=null ? ', '+num(it.z)+' m da terra' : '')+(lm ? '. Fermo al limite: '+lm+'.' : ''));
+    const f = it && ieBoxX(it);                                       // 2.72: distanze dal lato del frutto, come le quote
+    if (it) prospMsg(IE_K[it.k].n+': '+num(sa + f.x0)+' m da '+prospNum(d.A)+', '+num(L - sa - f.x1)+' m da '+prospNum(d.B)+' (dal lato del frutto)'+(it.z!=null ? ', '+num(it.z)+' m da terra' : '')+(lm ? '. Fermo al limite: '+lm+'.' : ''));
   });
   cv.addEventListener('pointerup', prospIeUp); cv.addEventListener('pointercancel', prospIeUp);
 }
 // fine del trascinamento (dito alzato o finestra chiusa): un passo di Annulla, salvataggio, ridisegno completo
-function prospIeUp() {
+// 2.72: dito alzato senza trascinamento (e = pointerup) = tocco: finestra delle misure scritte a mano
+function prospIeUp(e) {
   const d = _prospDrag; _prospDrag = null; if (!d) return;
   if (d.raf) cancelAnimationFrame(d.raf);
-  if (!d.moved) return;
+  if (!d.moved) { if (e && e.type==='pointerup') prospIeAsk(d); return; }
   commit('Simbolo spostato dal prospetto: la pianta segue.', true); prospViewDraw();
   const it = state.ieItems[d.i];
   const w = it ? ieWarnOf(it) : ''; if (w) prospMsg(w);      // 2.70: zona 2 della doccia e limiti di posa
+}
+// 2.72: misure scritte a mano per il simbolo toccato: fondo scatola da terra e distanze dagli spigoli sinistro e destro della parete,
+// misurate dal lato del frutto (ieBoxX, come le quote). Si scrive un campo e all'OK l'app ricalcola gli altri; se cambiano sinistra e
+// destra vale l'ultima scritta. Un valore fuori dai limiti di posa (ieLim) non si salva e il motivo va nella barra della finestra
+function prospIeAsk(d) {
+  const it = state.ieItems[d.i]; if (!it || it.nx==null || IE_DATA.has(it.k)) return;
+  const L = Math.hypot(d.B.x-d.A.x, d.B.y-d.A.y); if (L < 1e-6) return;
+  const s0 = ((it.x-d.A.x)*(d.B.x-d.A.x) + (it.y-d.A.y)*(d.B.y-d.A.y))/L, f = ieBoxX(it), cm = v => Math.round(v*100);
+  const def = {z:it.z==null ? null : cm(it.z), sl:cm(s0 + f.x0), sr:cm(L - s0 - f.x1)}, fields = [];
+  if (def.z!=null) fields.push({label:'Fondo scatola da terra (cm)', id:'z', type:'number', value:String(def.z)});
+  fields.push({label:'Dallo spigolo sinistro '+prospNum(d.A)+' (cm)', id:'sl', type:'number', value:String(def.sl), half:true},
+    {label:'Dallo spigolo destro '+prospNum(d.B)+' (cm)', id:'sr', type:'number', value:String(def.sr), half:true},
+    {label:'Dopo, apri la Modifica del simbolo (tipo, lettera)', id:'ed', type:'check', value:''});
+  let last = '';                                    // campo delle distanze scritto per ultimo
+  askDialog('Misure: '+IE_K[it.k].n+(it.lt ? ' '+it.lt : '')+', parete '+prospNum(d.A)+'-'+prospNum(d.B), fields,
+    'Scrivi una misura: all\'OK l\'app ricalcola le altre. Le distanze dagli spigoli si misurano dal lato del frutto; se cambi sinistra e destra vale l\'ultima che hai scritto.'
+    +(IE_LIMK.has(it.k) ? ' Limiti: fondo scatola ad almeno 30 cm da terra, frutto ad almeno 10 cm dagli spigoli.' : ''), v => {
+      const k = state.ieItems.indexOf(it); if (k < 0) return;
+      const nv = id => { const x = parseFloat(v[id]); return isFinite(x) ? x : null; };
+      const ch = id => def[id]!=null && nv(id)!=null && Math.abs(nv(id) - def[id]) > 1e-6;
+      const cl = ch('sl'), cr = ch('sr'), no = [];
+      let sN = null, zN = null;
+      if (cl || cr) {
+        const s = cr && (!cl || last==='sr') ? L - nv('sr')/100 - f.x1 : nv('sl')/100 - f.x0, l = ieLim(it, L, s, null);
+        if (s < -1e-6 || s > L + 1e-6) no.push('con questa distanza il simbolo esce dalla parete');
+        else if (l.side) no.push(ieLimTxt(l));
+        else sN = s;
+      }
+      if (ch('z')) {
+        const z = Math.round(nv('z'))/100, l = ieLim(it, 0, 0, z);
+        if (z < 0) no.push('il fondo scatola non sta sotto il pavimento');
+        else if (l.low) no.push(ieLimTxt(l));
+        else if (d.H > 0 && z > d.H + 1e-6) no.push('il fondo scatola sta sotto il soffitto ('+prospFmt(d.H)+' m)');
+        else zN = z;
+      }
+      if (sN!=null || zN!=null) {
+        saveHistory();
+        if (sN!=null) ieSetWallPos(k, d.A, d.B, sN, zN); else it.z = zN;      // la pianta segue; la sola quota non sposta il simbolo
+        commit('Misure del simbolo salvate dal prospetto: la pianta segue.', true);
+      }
+      prospViewDraw();
+      const w = state.ieItems.includes(it) ? ieWarnOf(it) : '';
+      const ok = [sN!=null ? 'distanza dagli spigoli' : '', zN!=null ? 'fondo scatola' : ''].filter(Boolean);      // 2.72: cosa e' stato salvato e cosa no
+      prospMsg([ok.length ? 'Salvato: '+ok.join(' e ')+'.' : '', no.length ? 'Non salvato: '+no.join(', ')+'.' : '', w].filter(Boolean).join(' '));
+      if (v.ed) prospIeEdit(it);
+    });
+  ['sl', 'sr'].forEach(id => { const el = $id('dlg_'+id); if (el) el.addEventListener('input', () => { last = id; }); });
+}
+// 2.72: Modifica del simbolo (tipo, lettera) dal prospetto: la finestra di sempre (ieMenuAction), poi il prospetto si ridisegna e il messaggio va nella sua barra
+function prospIeEdit(it) {
+  const k = state.ieItems.indexOf(it); if (k < 0) return;
+  const sel = state.sel; state.sel = {kind:'ie', idx:k};
+  ieMenuAction('edit'); state.sel = sel;
+  const ok = _dlgOk; if (!ok) return;
+  _dlgOk = v => { ok(v); prospViewDraw(); prospMsg(_tipFull); };
+}
+// 2.72: prospetti dell'ambiente aperto in PDF o JPG: tutte le pareti su A4 orizzontale a scala comune (1:50; 1:100 o 1:200 se una parete
+// non ci sta), affiancate finche' ci stanno, con la grafica della finestra (prospWallPrims e prospRender: serramenti, simboli dell'impianto,
+// zona doccia, quote). In testa ambiente, scala e data; nel piede cartiglio, legenda dell'impianto (modulo attivo, solo i tipi di questi
+// prospetti) e scala grafica. Il messaggio "Preparo..." compare prima del disegno delle pagine
+function prospExport(kind) {
+  const am = _prospAm; if (!am || !state.ambienti.includes(am) || !live(am) || !prospOk(am)) return;
+  prospMsg(kind==='jpg' ? 'Preparo le immagini...' : 'Preparo il PDF...');
+  setTimeout(() => { try { prospExportRun(kind, am); } catch (err) { prospMsg('Esportazione non riuscita: il browser non ce la fa.'); } }, 30);      // 2.72: mai fermo su "Preparo..."
+}
+function prospExportRun(kind, am) {
+  const ko = t => prospMsg('Esportazione non riuscita: '+t);      // 2.72: ogni uscita anticipata lo dice
+  if (!state.ambienti.includes(am) || !live(am) || !prospOk(am)) { ko('l\'ambiente non c\'è più.'); return; }
+  const cuts = wallCuts(), PW = prospWalls(am, cuts); if (!PW.W.length) { ko('nessuna parete da esportare.'); return; }
+  const ks = new Set(); PW.W.forEach(w => ieWallItems(am, w.A, w.B).forEach(q => { if (!IE_DATA.has(q.it.k)) ks.add(q.it.k); }));      // tipi della legenda
+  const R = ieLegWith(ks, () => prospPages(am, cuts, PW)); if (!R) { ko('il browser non ce la fa.'); return; }
+  const {cvs, den} = R;
+  const slug = String(am.name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'ambiente';
+  const base = fileBase()+'_prospetti_'+slug+(hasProject() ? (prog() ? '_progetto' : '_stato_di_fatto') : '');
+  Promise.all(cvs.map(canvasJpg)).then(pp => {
+    if (!pp.length || pp.some(p => !p)) { prospMsg('Esportazione non riuscita: il browser non ce la fa.'); return; }
+    if (kind==='jpg') pp.forEach((p, j) => download(base+(pp.length > 1 ? '_'+String(j+1).padStart(2, '0') : '')+'.jpg', p.jpg, 'image/jpeg'));
+    else download(base+'.pdf', makePdf(pp), 'application/pdf');
+    prospMsg((kind==='jpg' ? 'JPG' : 'PDF')+' dei prospetti: '+PW.W.length+(PW.W.length===1 ? ' parete' : ' pareti')+' su '+pp.length+(pp.length===1 ? ' pagina' : ' pagine')+' A4 in scala 1:'+den+'.');
+  });
+}
+// pagine A4 (canvas a 300 dpi) dei prospetti dell'ambiente: {cvs, den}
+function prospPages(am, cuts, PW) {
+  const RB = prospRB(am), pm = 96/25.4, Wl = 297*pm, Hl = 210*pm, mg = 10*pm, top = 27*pm, aw = Wl - 2*mg, ah = Hl - top - (footMM() + 3)*pm, gx = 12*pm, gy = 8*pm;
+  let den = 200, k = 1000/den*pm, B = [];
+  for (const d of [50, 100, 200]) {                 // scala comune: la piu' grande in cui ogni parete sta nella pagina
+    const kd = 1000/d*pm, th = Math.max(0.10, 10/kd);      // testo delle quote di almeno 10 px (2,6 mm), come a video
+    B = PW.W.map((w, j) => { const G = []; prospWallPrims(G, am, w, PW.OP[j], prospTop(am, w), RB, 0, 0, th); return {G, b:prospBounds(G)}; });
+    den = d; k = kd;
+    if (B.every(o => (o.b.x1 - o.b.x0)*k <= aw && (o.b.y1 - o.b.y0)*k <= ah)) break;
+  }
+  const rows = []; let r = null, cx = 0;            // righe di pareti con il pavimento allineato, poi pagine
+  B.forEach(o => {
+    const bw = (o.b.x1 - o.b.x0)*k;
+    if (!r || (r.it.length && cx + bw > aw)) { r = {it:[], y0:Infinity, y1:-Infinity}; rows.push(r); cx = 0; }
+    r.it.push({o, x:cx}); r.y0 = Math.min(r.y0, o.b.y0); r.y1 = Math.max(r.y1, o.b.y1); cx += bw + gx;
+  });
+  const pages = []; let pg = null, cy = 0;
+  rows.forEach(rw => { const h = (rw.y1 - rw.y0)*k; if (!pg || (pg.length && cy + h > ah)) { pg = []; pages.push(pg); cy = 0; } pg.push({rw, y:cy}); cy += h + gy; });
+  const dpi = 300, sc = dpi/96, day = new Date().toLocaleDateString('it-IT'), n = pages.length, cvs = [], sv = {ctx, PRINT};
+  try {
+    PRINT = true;
+    pages.forEach((P, pi) => {
+      const cv = document.createElement('canvas'); cv.width = Math.round(297*dpi/25.4); cv.height = Math.round(210*dpi/25.4);
+      const c2 = cv.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv.width, cv.height); c2.setTransform(sc, 0, 0, sc, 0, 0);
+      P.forEach(({rw, y}) => rw.it.forEach(({o, x}) => prospRender(c2, o.G, k, mg + x - o.b.x0*k, top + y + rw.y1*k)));
+      ctx = c2; drawCartiglio(Wl, Hl); drawScaleBar(den, Hl); ieLegPrint(Wl, Hl);      // piede come nella tavola
+      c2.save(); c2.textBaseline = 'middle'; c2.textAlign = 'left'; c2.fillStyle = '#000'; c2.font = 'bold 14pt '+FONT;
+      c2.fillText(am.name+' - prospetti delle pareti'+(hasProject() ? ' - '+viewName() : ''), mg, 14*pm);
+      c2.font = 'italic 8pt '+FONT; c2.fillStyle = '#828282';
+      c2.fillText('Scala 1:'+den+'. Pareti viste dall\'interno in senso orario dalla '+PW.W[0].name+'. Misure in metri.'+(PW.virt.length ? ' Senza muro, nessun prospetto: '+PW.virt.join(', ')+'.' : ''), mg, 19.5*pm);
+      const ml = metaHead(); if (ml) c2.fillText(ml, mg, 23.5*pm);
+      c2.textAlign = 'right'; c2.fillText('Aggiornato il '+day, Wl - mg, 14*pm);
+      if (n > 1) c2.fillText('Pagina '+(pi+1)+' di '+n, Wl - mg, 19.5*pm);
+      c2.restore();
+      cvs.push(cv);
+    });
+  } finally { ctx = sv.ctx; PRINT = sv.PRINT; }
+  return {cvs, den};
 }
 function prospStartAsk() {
   const am = _prospAm; if (!am) return;
@@ -14689,8 +14977,11 @@ const IE_LEGK = ['L', 'A', 'C', 'DV', 'IV', 'PU', 'B', 'P', 'P10', 'P16', 'S', '
 const IE_LEGCOL = 4;                                     // colonne della legenda nel piede della tavola (stesse in verticale e in orizzontale)
 let IE_LEGSIG = null;                                    // tipi mostrati nella legenda a video (null = da leggere)
 let IE_LEGAUTO = false;                                  // la legenda l'ha aperta l'accensione del modulo (allo spegnimento si richiude)
+let IE_LEGONLY = null;                                   // 2.72: tipi da mostrare in un elaborato a parte (prospetti di un ambiente); null = tutto il disegno
+function ieLegWith(ks, fn) { const o = IE_LEGONLY; IE_LEGONLY = ks; try { return fn(); } finally { IE_LEGONLY = o; } }
 function ieLegTypes() {
   if (!ieShow()) return [];
+  if (IE_LEGONLY) return IE_LEGK.filter(k => IE_LEGONLY.has(k));      // 2.72: piede, legenda e cartiglio restano coerenti (footMM, ieLegMM, ieLegPrint)
   const s = new Set(); state.ieItems.forEach(it => { if (!IE_DATA.has(it.k) && ieVis(it)) s.add(it.k); });
   return IE_LEGK.filter(k => s.has(k));
 }
@@ -14761,7 +15052,7 @@ function ieLim(it, L, s, z) {
   const r = {s, z, side:false, low:false, short:false};
   if (!it || !IE_LIMK.has(it.k)) return r;
   if (L > 0) {                                           // L = 0: parete non nota, solo la quota
-    const g = ieElevGeo(it, 0), b = ieGeoBox({ins:g.ins, ln:g.ln, tx:[]}) || {x0:-IE_BOX/2, x1:IE_BOX/2};
+    const b = ieBoxX(it);                                // 2.72: stessa larghezza del frutto delle quote del prospetto
     const lo = IE_EDGE - b.x0, hi = L - IE_EDGE - b.x1;
     if (lo > hi) { r.short = true; r.s = (lo + hi)/2; r.side = Math.abs(s - r.s) > 1e-3; }      // lato troppo corto: a meta'
     else if (s < lo - 1e-3) { r.s = lo; r.side = true; }
@@ -14770,6 +15061,8 @@ function ieLim(it, L, s, z) {
   if (z!=null && z < IE_ZMIN - 1e-3) { r.z = IE_ZMIN; r.low = true; }
   return r;
 }
+// 2.72: ingombro orizzontale del frutto nel prospetto rispetto all'attacco (ieElevGeo senza le scritte): {x0, x1} in metri
+function ieBoxX(it) { const g = ieElevGeo(it, 0), b = ieGeoBox({ins:g.ins, ln:g.ln, tx:[]}); return b ? {x0:b.x0, x1:b.x1} : {x0:-IE_BOX/2, x1:IE_BOX/2}; }
 function ieLimTxt(l) { return [l.side ? (l.short ? 'il lato è troppo corto per stare a 10 cm da tutti e due gli spigoli' : 'il frutto sta ad almeno 10 cm dallo spigolo della parete') : '', l.low ? 'il fondo scatola sta ad almeno 30 cm da terra' : ''].filter(Boolean).join(', '); }
 // 2.70: parete del locale su cui sta il punto p (normale n verso l'interno): i lati in linea entro PROSP_ANG sono una parete sola,
 // come nei prospetti (ambPareti), cosi' gli spigoli sono solo quelli veri
@@ -16238,8 +16531,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.71';
-const APP_NOTE = ["Prospetti: serramenti con la grafica dell'abaco della relazione. Telaio a doppia linea con le specchiature vere e i pannelli ciechi dai dati energetici; sottofinestra da terra al davanzale a doppia linea, con la scritta; porte con anta, cerniere, maniglia dal lato giusto e freccia per le scorrevoli. A video i fondi sono colorati, nel DXF ci sono solo le linee."];
+const APP_VERSION = '2.72';
+const APP_NOTE = ["Prospetti: ogni simbolo dell'impianto a parete ha la quota del fondo scatola da terra e la distanza dal lato del frutto allo spigolo più vicino (a video, nel DXF sul layer \"IE - quote\", in PDF/JPG). Le quote si aggiornano mentre si trascina.", "Prospetti: toccando un simbolo si scrivono a mano fondo scatola e distanze dagli spigoli; l'app ricalcola le altre misure, rispetta i limiti di posa e la pianta segue.", "Prospetti: pulsanti PDF, JPG e DXF. PDF e JPG portano tutte le pareti dell'ambiente su A4 orizzontale, in scala, con cartiglio e legenda dei simboli dell'ambiente.", "DXF unico: File > Esporta DXF esporta sempre tutto in un file, cioè pianta, prospetti di tutti gli ambienti, impianto elettrico con le quote; sotto, tutte le tabelle e l'abaco dei serramenti a griglia di linee e testi in Calibri, ognuna sul suo layer \"TAB - ...\". Campiture e fondi colorati restano fuori.", "Telefono: nei prospetti un tocco non diventa più uno spostamento; i pulsanti della barra vanno a capo."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
