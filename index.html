@@ -516,9 +516,9 @@
   <div class="menu-item" onclick="ambMenuAction('inherit')">🖌 Eredita proprietà<small class="md">Copia categoria e altezza su altri ambienti</small></div>
   <div class="menu-item" data-lock onclick="ambMenuAction('merge')">⊕ Unisci con un altro ambiente<small class="md">Tocca l'altro: diventano uno, se hanno un lato in comune</small></div>
   <div class="menu-item" id="am-zona" style="display:none" onclick="ambMenuAction('zona')">⇄ Cambio zona<small class="md">Sposta l'ambiente in un'altra zona: muri e serramenti lo seguono</small></div>
-  <div class="menu-grp" data-ie style="display:none"><div class="menu-item grp-h" onclick="toggleGrp(this)">Impianto elettrico</div><div class="grp-b">
-    <div class="menu-item" onclick="ieAmbAction('propose')">⚡ Proponi impianto<small class="md">Bozza CEI 64-8 livello 2 del locale: prese, punti luce e comandi, da correggere trascinando i simboli</small></div>
-    <div class="menu-item" onclick="ieAmbAction('data')">⚡ Dati per l'impianto<small class="md">Porta di accesso; attacco lavatrice del bagno</small></div>
+  <div class="menu-grp"><div class="menu-item grp-h" onclick="toggleGrp(this)">Impianto elettrico</div><div class="grp-b">
+    <div class="menu-item" data-ie onclick="ieAmbAction('propose')">⚡ Proponi impianto<small class="md">Bozza CEI 64-8 livello 2 del locale: prese, punti luce e comandi, da correggere trascinando i simboli</small></div>
+    <div class="menu-item" data-ie onclick="ieAmbAction('data')">⚡ Dati per l'impianto<small class="md">Porta di accesso; attacco lavatrice del bagno</small></div>
   </div></div>
   <div class="menu-grp"><div class="menu-item grp-h danger" onclick="toggleGrp(this)">Elimina</div><div class="grp-b">
     <div class="menu-item danger" data-lock onclick="ambMenuAction('delete')">🗑 Elimina solo l'ambiente<small class="md">Le linee restano</small></div>
@@ -15114,7 +15114,8 @@ function iePropAll() {
 function ieAmbAction(a) {
   hideAllMenus();
   const s = state.sel, am = s && s.kind==='ambiente' ? state.ambienti[s.idx] : null;
-  if (!am || !ieShow()) return;
+  if (!am) return;
+  if (!ieShow()) { setTip(IE_ON ? 'L\'impianto elettrico si fa nel Progetto: passa al Progetto (pulsante SdF).' : 'Modulo impianto elettrico spento: accendilo dal menu File.', 'warn'); return; }      // 2.68.1: mai senza risposta
   if (!ieRoomOk(am)) { setTip('Questo ambiente non fa parte del Progetto (demolito o senza contorno chiuso): niente impianto.', 'warn'); return; }
   if (a==='propose') { saveHistory(); const r = ieProposeRoom(am); ieDone(r.n ? 'Impianto di '+am.name+': '+r.n+' simboli. Trascinali per correggerli; Annulla torna a prima.' : 'Nessun simbolo proposto per '+am.name+'.', r.w); return; }
   if (a==='data') ieDataDialog(am);
@@ -15996,8 +15997,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.68';
-const APP_NOTE = ["Volte: un ambiente può avere più campate, ognuna su quattro punti qualsiasi del disegno (vertici, punti sui muri, spigoli dei pilastri): non serve più spezzare il locale in campata e fasce. Fuori dalle campate il soffitto è piano, all'altezza dell'ambiente. Menu dell'ambiente \"Volte…\": elenco delle campate con Aggiungi, Modifica, Togli; i punti si toccano sul disegno senza finestre sopra la pianta.", "Tipi di campata: a botte, a crociera (diagonali tratteggiate della campata), a padiglione, soffitto inclinato (quattro quote, senza chiave). Arco rialzato: tratto verticale sopra l'imposta prima della curva.", "Volume e altezza media calcolati esatti, campata per campata, anche con imposte diverse da un punto all'altro; calcolato anche lo sviluppo del soffitto. Le crociere dei progetti già fatti cambiano volume (prima era una stima).", "Altezza dell'ambiente scritta \"H min - H max\" su tutte le campate e sulla parte piana; prospetti delle pareti con il profilo vero di ogni campata.", "Pilastri: quota d'imposta (sommità del capitello) e altezza del capitello; la quota si propone ai punti d'imposta sugli spigoli del pilastro.", "Arco tra pilastri senza muro sopra: sulla linea tratteggiata \"Quote dell'arco\" (imposte, chiave, rialzo, spessore), scritte in pianta, PDF e DXF.", "Varco ad arco: quota d'imposta, rialzo e sommità; nei prospetti il foro ha la forma dell'arco. Di partenza il varco resta rettangolare.", "Quota del pavimento dell'ambiente (Modifica ambiente): in pianta \"▼ +0,11\", in PDF, DXF ed export quantità (solo JSON). Le altezze restano misurate dal proprio pavimento.", "Esporta quantità: volume, quota del pavimento e sviluppo del soffitto (sup_intradosso) sono solo nel file JSON; il CSV non cambia.", "Quote stimate (volte, pilastri, archi, varchi ad arco): a video con \"~\" e in arancio, nelle esportazioni con la dicitura \"stimata\".", "I progetti con la volta vecchia si aprono con la volta diventata una campata, con le stesse quote."];
+const APP_VERSION = '2.69';
+const APP_NOTE = ["Menu dell'ambiente: la voce \"Impianto elettrico\" non compare più nello Stato di fatto né a modulo spento; compare solo a modulo attivo nel Progetto. Correzione: \"Proponi impianto\" e \"Dati per l'impianto\" ora rispondono solo dove sono attive.", "Se una di queste voci viene comunque toccata fuori dal Progetto o a modulo spento, l'app mostra un avviso invece di non rispondere."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
