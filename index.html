@@ -10804,10 +10804,13 @@ function prospCorners() {
 
 // ── geometria dei prospetti: primitive in metri {t:'L', ly, x1,y1,x2,y2} | {t:'P', ly, pts, cl} | {t:'T', ly, x, y, h, s, st, att}
 //    | {t:'IE', geo, dx, dy, i, A, B, s, H} (2.67: simbolo dell'impianto elettrico, geometria ieElevGeo spostata di dx, dy; i, A, B, s, H per trascinarlo)
+//    | {t:'F', pts, fill} (2.71: fondo colorato dei serramenti, solo canvas, sotto tutto il resto; il DXF lo salta). P.lw = spessore a video;
+//    T.fw, T.fh = posto in metri (a video il testo che non ci sta si salta), T.col = colore a video
 // Ambienti uno sotto l'altro, due pareti per riga (come nel template), y verso l'alto con l'origine in alto a sinistra.
 function prospPrims(ams, cuts) {
   cuts = cuts || wallCuts();
-  const G = [], Lw = (ly, x1, y1, x2, y2) => G.push({t:'L', ly, x1, y1, x2, y2}), Pl = (ly, pts, cl) => G.push({t:'P', ly, pts, cl:!!cl});
+  const G = [], Lw = (ly, x1, y1, x2, y2) => G.push({t:'L', ly, x1, y1, x2, y2}), Pl = (ly, pts, cl, lw) => G.push(lw ? {t:'P', ly, pts, cl:!!cl, lw} : {t:'P', ly, pts, cl:!!cl});      // 2.71: lw facoltativo
+  const Add = p => G.push(p);                                       // 2.71: primitive dei serramenti (fondi, testo con il posto)
   const Tx = (ly, x, y, h, s, st, att) => G.push({t:'T', ly, x, y, h, s, st, att});
   let y = 0;
   ams.forEach(am => {
@@ -10823,7 +10826,7 @@ function prospPrims(ams, cuts) {
         const {w, prof} = o, L = w.L;
         Lw('Linea di terra', x, base, x+L, base);
         Pl('0', [{x, y:base}].concat(prof.map(p => ({x:x+p.s, y:base+p.z})), [{x:x+L, y:base}]), false);
-        o.ops.forEach(q => prospOpPrims(q, x, base, prof, Lw, Pl));
+        o.ops.forEach(q => prospOpPrims(q, x, base, prof, Lw, Pl, Add));      // 2.71: Add per fondi e scritta del sottofinestra
         RB.forEach(({r, P}) => {                                       // travi e controsoffitti che toccano la parete: fascia tratteggiata dall'intradosso al soffitto
           const sv = P.map(p => ({s:(p.x-w.A.x)*w.u.x + (p.y-w.A.y)*w.u.y, t:(p.x-w.A.x)*w.n.x + (p.y-w.A.y)*w.n.y})).filter(q => Math.abs(q.t) <= 0.05 && q.s >= -0.05 && q.s <= L+0.05);
           if (sv.length < 2) return;
@@ -10847,11 +10850,13 @@ function prospPrims(ams, cuts) {
   });
   return {G};
 }
-// serramento nel prospetto, tagliato al profilo del soffitto: finestra e porta-finestra = telaio, ante (divisori verticali dei dati
-// energetici) e fascia "in vista" 0,40 sopra; porta = luce, coprifilo 9 cm e maniglia dal lato opposto alle cerniere; varco = solo il
-// contorno del foro (nessun vetro, anta o coprifilo), alto quanto la sua altezza. Polilinee, non blocchi: i blocchi del template hanno
-// misure fisse e scalati si deformerebbero (telaio, fascia in vista, maniglia)
-function prospOpPrims(q, ox, oy, prof, Lw, Pl) {
+// serramento nel prospetto, tagliato al profilo del soffitto, con la grafica dell'abaco dei serramenti (abacoCell, 2.71):
+// finestra e porta-finestra = bucatura (linea spessa) e specchiature di glassGrid, cioe' doppia linea con lo scarto del profilo del
+// telaio (e.spTelaio, 8 cm se manca), pannelli ciechi, fascia "in vista" 0,40 sopra; finestra con davanzale = sottofinestra fino a
+// terra, a doppia linea con lo stesso scarto e la scritta se c'e' posto. Porta = luce, coprifilo 9 cm, anta, cerniere dal lato visto da
+// questo ambiente (q.hl), maniglia a 1 m dall'altro lato, freccia verso le cerniere se scorrevole. Varco = solo il contorno del foro.
+// Fondi colorati (t:'F') solo a video, sotto le linee. Polilinee, non blocchi: i blocchi del template hanno misure fisse e scalati si deformerebbero
+function prospOpPrims(q, ox, oy, prof, Lw, Pl, Add) {
   const op = q.op, w = +op.width || 0, x0 = ox + q.s - w/2, x1 = x0 + w, H = +opHb(op) || 0;
   const y0 = oy + (op.type==='F' ? +(op.h0 ?? OPENING_DEF.F.h0) : 0), y1 = y0 + H;                       // davanzale solo per la finestra, come in pianta
   const ceil = x => oy + prospTopAt(prof, x - ox);
@@ -10866,17 +10871,48 @@ function prospOpPrims(q, ox, oy, prof, Lw, Pl) {
     return [{x:xa, y:ya}, {x:xb, y:ya}].concat(T.reverse().map(p => ({x:p.x, y:Math.max(ya, p.y)})));
   };
   const open = C => C && [C[0]].concat(C.slice(2).reverse(), [C[1]]);      // stesso contorno senza il lato in basso
-  const put = (ly, C, cl) => { if (C) Pl(ly, C, cl); };
+  const put = (ly, C, cl, lw) => { if (C) Pl(ly, C, cl, lw); };
+  const fill = (C, col) => { if (C && C.length > 2) Add({t:'F', pts:C, fill:col}); };      // 2.71: fondo, solo a video
   if (op.type==='F' || op.type==='PF') {
-    put('finestre', cap(x0, y0, x1, y1), true);
-    const n = openingNv(op) + 1, pw = w/n;
-    for (let k = 1; k < n; k++) { const xm = x0+k*pw, yt = Math.min(y1, ceil(xm)); if (yt > y0) Lw('finestre', xm, y0, xm, yt); }
-    if (pw > 0.16 && y1-y0 > 0.16) for (let k = 0; k < n; k++) put('finestre', cap(x0+k*pw+0.05, y0+0.05, x0+(k+1)*pw-0.05, y1-0.05), true);
+    const e = op.energy || {}, gg = glassGrid(w, H, e), ts = telS(e);      // 2.71: come abacoCell; senza dati energetici un'anta sola con il telaio
+    if (gg) {
+      const blind = op.type==='F' ? Math.min(Math.max(0, Math.round(+e.pannelli || 0)), gg.n) : 0;      // 2.71: gli ultimi sono i pannelli ciechi
+      fill(cap(x0, y0, x1, y1), '#d9d9d9');                          // 2.71: telaio
+      for (let k = 0; k < gg.n; k++) {                               // 2.71: specchiature dall'alto a sinistra, righe verso il basso
+        const i = k % (gg.nv+1), j = Math.floor(k/(gg.nv+1)), xa = x0 + gg.s + i*(gg.w + gg.s), yb = y1 - gg.s - j*(gg.h + gg.s), C = cap(xa, yb - gg.h, xa + gg.w, yb);
+        fill(C, k >= gg.n - blind ? '#a9aeb5' : '#e3f1fb'); put('finestre', C, true);
+      }
+    }
+    put('finestre', cap(x0, y0, x1, y1), true, 2);                   // 2.71: bucatura, linea spessa
+    const h0 = y0 - oy;
+    if (op.type==='F' && h0 > 0.005 && w > 0.005) {                  // 2.71: sottofinestra da terra al davanzale, doppia linea con lo scarto del telaio
+      const C = cap(x0, oy, x1, y0); fill(C, '#f3f3f3'); if (C) put('finestre', [C[C.length-1], C[0], C[1], C[2]], false);      // 2.71: aperto in alto, il davanzale e' gia' il lato basso della bucatura (niente linea doppia nel DXF)
+      if (w - 2*ts > 0.02 && h0 - 2*ts > 0.02) put('finestre', cap(x0 + ts, oy + ts, x1 - ts, y0 - ts), true);
+      const th = 0.08, fw = w - 2*ts - 0.04, fh = h0 - 2*ts, xm = (x0+x1)/2, ym = oy + h0/2;      // 2.71: scritta dritta, al centro, solo se c'e' posto
+      if (C && 13*th*0.6 <= fw && 2*th <= fh && Math.min(ceil(xm - fw/2), ceil(xm), ceil(xm + fw/2)) >= ym + th)
+        Add({t:'T', ly:'a.testo', x:xm, y:ym, h:th, s:'sottofinestra', st:'Cantiere_0.1', att:5, fw, fh, col:'#666'});
+    }
     put('in vista', cap(x0, y1, x1, y1 + PROSP_VISTA), true);
   } else if (op.type==='P') {
-    put('porte', open(cap(x0, y0, x1, y1)), false);
+    const st = Math.min(0.06, w*0.1), A = cap(x0 + st, y0, x1 - st, y1 - st), pc = PROSP_COL.porte;      // 2.71: anta dentro il telaio, come nell'abaco
+    fill(A, '#f4efe6');
+    put('porte', open(cap(x0, y0, x1, y1)), false, 2);
+    put('porte', open(A), false);
     put('porte', open(cap(x0-0.09, y0, x1+0.09, y1+0.09)), false);
-    if (!op.scorr && w > 0.4) { const hx = q.hl ? x1-0.23 : x0+0.13; put('porte', cap(hx, y0+0.975, hx+0.10, y0+1.0), true); }
+    if (op.scorr) {                                                  // 2.71: freccia verso dove scorre (lato delle cerniere visto da qui)
+      const d = q.hl ? -1 : 1, xa = (x0+x1)/2, ya = y1 - 0.45*H, al = Math.min(w*0.3, 0.30);
+      if (al > 0.05 && Math.min(ceil(xa - al), ceil(xa + al)) > ya + 0.06) {
+        Lw('porte', xa - d*al, ya, xa + d*al, ya); Lw('porte', xa + d*al, ya, xa + d*(al - 0.08), ya + 0.05); Lw('porte', xa + d*al, ya, xa + d*(al - 0.08), ya - 0.05);
+      }
+    } else if (w > 0.4) {                                            // 2.71: cerniere sul bordo dell'anta dal lato q.hl, maniglia dall'altro a 1 m
+      const hx = q.hl ? x0 + st : x1 - st;
+      [[y0 + 0.23, y0 + 0.35], [y1 - 0.37, y1 - 0.25]].forEach(([ya, yb]) => { if (yb - ya > 0 && ya > y0) { const C = cap(hx - 0.015, ya, hx + 0.015, yb); fill(C, pc); put('porte', C, true); } });
+      const mx = q.hl ? x1 - st - 0.09 : x0 + st + 0.09, my = y0 + 1.0, dl = q.hl ? -0.10 : 0.10;
+      if (my + 0.03 < y1 - st && Math.min(ceil(mx), ceil(mx + dl)) > my + 0.03) {
+        const D = []; for (let k = 0; k < 12; k++) D.push({x:mx + 0.02*Math.cos(k*Math.PI/6), y:my + 0.02*Math.sin(k*Math.PI/6)});
+        Lw('porte', mx, my, mx + dl, my); fill(D, pc); put('porte', D, true);
+      }
+    }
   } else if (op.type==='V') {                                     // varco: contorno del foro, aperto in basso
     const a = op.arco, zs = a ? Math.min(H, (+a.zi || 0) + (+a.rialzo || 0)) : H, f = H - zs;
     if (a && f > 0.005 && w > 0.01) {                             // 2.68: varco ad arco: piedritti fino all'imposta (+ rialzo), poi l'arco fino alla sommita'
@@ -10891,7 +10927,7 @@ function prospOpPrims(q, ox, oy, prof, Lw, Pl) {
 function prospBounds(G) {
   const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}, add = (x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
   G.forEach(p => {
-    if (p.t==='IE') return;                        // 2.67: i simboli dell'impianto stanno sulla parete: l'impaginazione non cambia quando si spostano
+    if (p.t==='IE' || p.t==='F') return;           // 2.67: i simboli dell'impianto stanno sulla parete: l'impaginazione non cambia quando si spostano; 2.71: i fondi stanno dentro i contorni
     if (p.t==='L') { add(p.x1, p.y1); add(p.x2, p.y2); }
     else if (p.t==='P') p.pts.forEach(q => add(q.x, q.y));
     else { const tw = String(p.s).length*p.h*0.6, x = p.att===1 ? p.x : p.x - tw/2; add(x, p.y - p.h); add(x + tw, p.y + (p.att===1 ? 0 : p.h)); }
@@ -10901,6 +10937,7 @@ function prospBounds(G) {
 // DXF: le stesse primitive, spostate di dx, dy
 function prospDxf(D, G, dx, dy) {
   G.forEach(p => {
+    if (p.t==='F') return;                         // 2.71: nel DXF solo le linee, niente fondi
     if (p.t==='L') D.line(p.ly, p.x1+dx, p.y1+dy, p.x2+dx, p.y2+dy);
     else if (p.t==='P') D.poly(p.ly, p.pts.map(q => ({x:q.x+dx, y:q.y+dy})), p.cl);
     else if (p.t==='IE') ieGeoDxf(D, p.geo, IE_LAYER, (x, y) => ({x:x+p.dx+dx, y:y+p.dy+dy}));      // 2.67: blocchi del template sul layer dell'impianto
@@ -10910,13 +10947,21 @@ function prospDxf(D, G, dx, dy) {
 // canvas: k = pixel per metro, (ox, oy) = pixel dell'origine
 function prospRender(c2, G, k, ox, oy) {
   const X = x => ox + x*k, Y = y => oy - y*k;
+  G.forEach(p => {                                 // 2.71: prima i fondi dei serramenti, sotto linee, testi e simboli dell'impianto
+    if (p.t!=='F') return;
+    c2.fillStyle = p.fill; c2.beginPath(); p.pts.forEach((q, j) => j ? c2.lineTo(X(q.x), Y(q.y)) : c2.moveTo(X(q.x), Y(q.y))); c2.closePath(); c2.fill();
+  });
   G.forEach(p => {
-    c2.strokeStyle = c2.fillStyle = PROSP_COL[p.ly] || '#000'; c2.lineWidth = p.ly==='Linea di terra' ? 2 : 1;
+    if (p.t==='F') return;
+    c2.strokeStyle = c2.fillStyle = PROSP_COL[p.ly] || '#000'; c2.lineWidth = p.ly==='Linea di terra' ? 2 : (p.lw || 1);      // 2.71: lw = linea spessa
     if (p.t==='L') { c2.beginPath(); c2.moveTo(X(p.x1), Y(p.y1)); c2.lineTo(X(p.x2), Y(p.y2)); c2.stroke(); }
     else if (p.t==='P') { c2.beginPath(); p.pts.forEach((q, j) => j ? c2.lineTo(X(q.x), Y(q.y)) : c2.moveTo(X(q.x), Y(q.y))); if (p.cl) c2.closePath(); c2.stroke(); }
     else if (p.t==='IE') ieGeoDraw(p.geo, (x, y) => ({x:X(x+p.dx), y:Y(y+p.dy)}), k, IE_COL[1], 1, c2);      // 2.67: stessa geometria del DXF
     else {
-      c2.font = Math.max(10, p.h*k).toFixed(1)+'px Calibri, Carlito, Arial, sans-serif';      // 2.67: sul telefono almeno 10 px
+      const fp = Math.max(10, p.h*k);
+      c2.font = fp.toFixed(1)+'px Calibri, Carlito, Arial, sans-serif';      // 2.67: sul telefono almeno 10 px
+      if (p.fw && (c2.measureText(p.s).width > p.fw*k || fp > p.fh*k)) return;      // 2.71: scritta che a questa scala non ci sta: si salta
+      if (p.col) c2.fillStyle = p.col;
       c2.textAlign = p.att===1 || p.att===7 ? 'left' : 'center'; c2.textBaseline = p.att===1 ? 'top' : p.att===7 ? 'bottom' : 'middle';
       c2.fillText(p.s, X(p.x), Y(p.y));
     }
@@ -16193,8 +16238,8 @@ else {
 //  WEBAPP INSTALLABILE (solo se servita da internet, non da file locale)
 // ═══════════════════════════════════════════════════════════
 // versione e novita' vengono scritte da pubblica_app.py leggendo la prima voce di CHANGELOG.md
-const APP_VERSION = '2.70';
-const APP_NOTE = ["Impianto elettrico: le scritte dei simboli restano sempre dritte a video, in stampa e nel DXF (nel DXF la presa Schuko capovolta diventa un blocco senza testo più la scritta a parte).", "In pianta è tolto il disegno della zona 2 della doccia (resta nei prospetti); resta l'avviso, che scatta in tutti i modi di posa.", "Legenda dei simboli presenti nel disegno: a video si apre all'accensione del modulo e si richiude allo spegnimento; compare anche nel piede della tavola. Simboli in pianta al 60%; nel DXF alla scala del template.", "Il nome dell'ambiente prevale sulla destinazione d'uso; rinominando l'ambiente, la destinazione d'uso automatica segue il nome (una scelta fatta a mano resta).", "Limiti di posa: fondo scatola ad almeno 30 cm da terra, lato del frutto ad almeno 10 cm dagli spigoli veri della parete. Il trascinamento si ferma al limite, Modifica rifiuta i valori fuori limite, i simboli già posati fuori limite danno solo un avviso.", "Nuovi tipi di simbolo: deviatore, invertitore, pulsante, campanello, presa 10 A e presa 16 A; la presa bivalente mostra la scritta 10/16; nei corridoi i comandi alle due porte diventano deviatori.", "Correzioni: il comando della porta non finisce più dentro il vano; il campanello messo a mano resta quando si rifà la proposta; un solo avviso per simbolo in zona 2; nel PDF del confronto la legenda non taglia più il disegno."];
+const APP_VERSION = '2.71';
+const APP_NOTE = ["Prospetti: serramenti con la grafica dell'abaco della relazione. Telaio a doppia linea con le specchiature vere e i pannelli ciechi dai dati energetici; sottofinestra da terra al davanzale a doppia linea, con la scritta; porte con anta, cerniere, maniglia dal lato giusto e freccia per le scorrevoli. A video i fondi sono colorati, nel DXF ci sono solo le linee."];
 const IS_LOCAL = APP_VERSION.startsWith('__');
 document.getElementById('menu-version').textContent = IS_LOCAL ? 'Versione locale' : 'ℹ Versione '+APP_VERSION+' - novità';
 // finestra con un elenco puntato (novita', note di aggiornamento del progetto); extra = secondo elenco con titoletto
